@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gujarat News Live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2f5; --panel:#ffffff; --ink:#0e1b2c; --muted:#5b6b7e; --line:#d9e0e7;
+  --accent:#2a3d9c; --accent-ink:#ffffff; --fresh:#e8a300; --bad:#b3261e;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0f1722; --panel:#16202e; --ink:#e8edf3; --muted:#93a3b6; --line:#263446;
+         --accent:#8ea2ff; --accent-ink:#0f1722; --fresh:#f2b92b; --bad:#ff8a80; color-scheme: dark; }
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:150px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hind Vadodara","Noto Sans Gujarati",system-ui,sans-serif;font-size:17px;line-height:1.45}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+header{padding:22px 0 10px}
+h1{margin:0;font-size:34px;font-weight:700;letter-spacing:-.01em}
+.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;margin-top:4px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--fresh);flex:none}
+.dot.pulse{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.dot.pulse{animation:none}}
+.bar{position:sticky;top:0;background:var(--bg);padding:10px 0 12px;border-bottom:1px solid var(--line);z-index:5}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row+.row{margin-top:8px}
+input[type=search],select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+input[type=search]{flex:1 1 220px;min-width:0}
+button.chip{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 14px;cursor:pointer}
+button.chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.count{color:var(--muted);font-size:15px;margin:14px 0 4px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:76px 1fr;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+time{color:var(--muted);font-size:14px;padding-top:4px;white-space:nowrap}
+li.fresh time{color:var(--ink);font-weight:600}
+li.fresh time::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--fresh);margin-right:6px}
+a.t{color:var(--ink);text-decoration:none;font-weight:600;font-size:19px;line-height:1.35}
+a.t:hover{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+a.t:visited{color:var(--muted)}
+.meta{color:var(--muted);font-size:14px;margin-top:2px}
+.meta b{color:var(--accent);font-weight:600}
+.sum{color:var(--muted);font-size:15px;margin-top:4px}
+.msg{padding:40px 0;color:var(--muted)}
+.msg.err{color:var(--bad)}
+footer{padding:22px 0 50px;color:var(--muted);font-size:14px}
+details summary{cursor:pointer}
+footer li{display:block;padding:4px 0;border:0}
+.ok{color:var(--accent)} .no{color:var(--bad)}
+@media (max-width:560px){li{grid-template-columns:1fr}time{padding:0}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Gujarat News Live</h1>
+    <div class="status"><span class="dot" id="dot"></span><span id="status">Loading…</span></div>
+  </header>
+
+  <div class="bar">
+    <div class="row">
+      <input type="search" id="q" placeholder="Search headlines" aria-label="Search headlines">
+      <select id="src" aria-label="Filter by source"><option value="">All sources</option></select>
+    </div>
+    <div class="row" id="cities" role="group" aria-label="Filter by city"></div>
+    <div class="row" id="langs" role="group" aria-label="Filter by language"></div>
+  </div>
+
+  <div class="count" id="count" aria-live="polite"></div>
+  <main><ul id="list"></ul><div class="msg" id="msg" hidden></div></main>
+
+  <footer>
+    <details><summary id="health">Sources</summary><ul id="feeds"></ul></details>
+  </footer>
+</div>
+
+<script>
+const CITIES=["Ahmedabad","Surat","Vadodara","Rajkot","Gandhinagar"];
+const LANGS=[["","All languages"],["en","English"],["gu","ગુજરાતી"],["hi","हिन्दी"]];
+const REFRESH_MS=120000;       // check for a new news.json every 2 minutes
+const state={data:null,city:"",lang:"",src:"",q:""};
+const $=id=>document.getElementById(id);
+
+function chips(el,opts,key){
+  el.innerHTML="";
+  opts.forEach(([val,label])=>{
+    const b=document.createElement("button");
+    b.className="chip";b.type="button";b.textContent=label;
+    b.setAttribute("aria-pressed",state[key]===val);
+    b.onclick=()=>{state[key]=val;chips(el,opts,key);render();};
+    el.appendChild(b);
+  });
+}
+chips($("cities"),[["","All Gujarat"],...CITIES.map(c=>[c,c])],"city");
+chips($("langs"),LANGS,"lang");
+
+function ago(iso){
+  const m=Math.max(0,Math.round((Date.now()-new Date(iso))/60000));
+  if(m<1)return"just now";
+  if(m<60)return m+" min ago";
+  const h=Math.floor(m/60);
+  if(h<24)return h+" hr ago";
+  return Math.floor(h/24)+" d ago";
+}
+
+function render(){
+  const d=state.data; if(!d)return;
+  const q=state.q.trim().toLowerCase();
+  const rows=d.items.filter(i=>
+    (!state.city||i.cities.includes(state.city))&&
+    (!state.lang||i.lang===state.lang)&&
+    (!state.src||i.source===state.src)&&
+    (!q||i.title.toLowerCase().includes(q)||(i.summary||"").toLowerCase().includes(q)));
+  const ul=$("list");ul.innerHTML="";
+  const frag=document.createDocumentFragment();
+  rows.forEach(i=>{
+    const li=document.createElement("li");
+    if(Date.now()-new Date(i.published)<3600000)li.className="fresh";
+    const t=document.createElement("time");
+    t.dateTime=i.published;t.textContent=ago(i.published);
+    t.title=new Date(i.published).toLocaleString();
+    const box=document.createElement("div");
+    const a=document.createElement("a");
+    a.className="t";a.href=i.link;a.target="_blank";a.rel="noopener noreferrer";a.textContent=i.title;
+    const meta=document.createElement("div");meta.className="meta";
+    const s=document.createElement("b");s.textContent=i.source;
+    meta.append(s,i.cities.length?" · "+i.cities.join(", "):"");
+    box.append(a,meta);
+    if(i.summary){const p=document.createElement("div");p.className="sum";p.textContent=i.summary;box.append(p);}
+    li.append(t,box);frag.append(li);
+  });
+  ul.append(frag);
+  $("count").textContent=rows.length+" "+(rows.length===1?"story":"stories");
+  const m=$("msg");
+  m.hidden=rows.length>0;m.className="msg";
+  if(!rows.length)m.textContent="No stories match these filters. Clear the search or pick All Gujarat.";
+}
+
+function fillSources(d){
+  const sel=$("src"),cur=state.src;
+  const names=[...new Set(d.items.map(i=>i.source))].sort((a,b)=>a.localeCompare(b));
+  sel.innerHTML='<option value="">All sources</option>';
+  names.forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;sel.appendChild(o);});
+  sel.value=names.includes(cur)?cur:"";state.src=sel.value;
+}
+
+function renderHealth(d){
+  const ok=d.feeds.filter(f=>f.ok).length;
+  $("health").textContent=`Sources: ${ok} of ${d.feeds.length} working`;
+  const ul=$("feeds");ul.innerHTML="";
+  d.feeds.forEach(f=>{
+    const li=document.createElement("li");
+    li.innerHTML='<span class="'+(f.ok?"ok":"no")+'">'+(f.ok?"Working":"Not working")+"</span> ";
+    li.append(`${f.name} (${f.count} stories)`);
+    ul.appendChild(li);
+  });
+}
+
+function updateStatus(){
+  const d=state.data;if(!d)return;
+  $("status").textContent="Updated "+ago(d.updated)+" · refreshes about every 15 minutes";
+}
+
+async function load(){
+  try{
+    const r=await fetch("news.json?t="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    state.data=await r.json();
+    $("dot").classList.add("pulse");
+    fillSources(state.data);renderHealth(state.data);updateStatus();render();
+  }catch(e){
+    $("status").textContent="Could not load the news";
+    const m=$("msg");m.hidden=false;m.className="msg err";
+    m.textContent="The news file could not be loaded. If you opened this file directly from your computer, open the website link from GitHub instead.";
+  }
+}
+$("q").addEventListener("input",e=>{state.q=e.target.value;render();});
+$("src").addEventListener("change",e=>{state.src=e.target.value;render();});
+load();
+setInterval(load,REFRESH_MS);
+setInterval(()=>{updateStatus();render();},60000);
+</script>
+</body>
+</html>

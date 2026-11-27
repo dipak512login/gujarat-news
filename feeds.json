@@ -1,0 +1,31 @@
+{
+"_help": "To add a news source, copy one line, paste it below, and change the name and url. 'lang' is en, gu or hi. Set 'enabled' to false to switch a source off. Lines that use news.google.com get their news from Google News and the real publisher name is shown on each story.",
+"feeds": [
+  {"name": "Google News: Gujarat", "url": "https://news.google.com/rss/search?q=Gujarat%20when%3A1d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "Google News: Ahmedabad", "url": "https://news.google.com/rss/search?q=Ahmedabad%20when%3A1d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "Google News: Surat", "url": "https://news.google.com/rss/search?q=Surat%20when%3A1d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "Google News: Vadodara", "url": "https://news.google.com/rss/search?q=Vadodara%20when%3A1d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "Google News: Rajkot", "url": "https://news.google.com/rss/search?q=Rajkot%20when%3A1d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "Google News: Gandhinagar", "url": "https://news.google.com/rss/search?q=Gandhinagar%20when%3A1d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "Google News: ગુજરાત", "url": "https://news.google.com/rss/search?q=%E0%AA%97%E0%AB%81%E0%AA%9C%E0%AA%B0%E0%AA%BE%E0%AA%A4%20when%3A1d&hl=gu&gl=IN&ceid=IN:gu", "lang": "gu", "enabled": true},
+  {"name": "Google News: गुजरात", "url": "https://news.google.com/rss/search?q=%E0%A4%97%E0%A5%81%E0%A4%9C%E0%A4%B0%E0%A4%BE%E0%A4%A4%20when%3A1d&hl=hi&gl=IN&ceid=IN:hi", "lang": "hi", "enabled": true},
+  {"name": "Loktej", "url": "https://english.loktej.com/tag/16/rss", "lang": "en", "enabled": true},
+  {"name": "TV9 Gujarati", "url": "https://tv9gujarati.com/gujarat/feed", "lang": "gu", "enabled": true},
+  {"name": "Times of India Ahmedabad", "url": "https://timesofindia.indiatimes.com/rssfeeds/-2128821153.cms", "lang": "en", "enabled": true},
+  {"name": "Indian Express Ahmedabad", "url": "https://indianexpress.com/section/cities/ahmedabad/feed/", "lang": "en", "enabled": true},
+  {"name": "DeshGujarat", "url": "https://www.deshgujarat.com/feed/", "lang": "en", "enabled": true},
+  {"name": "Divya Bhaskar", "url": "https://news.google.com/rss/search?q=%E0%AA%97%E0%AB%81%E0%AA%9C%E0%AA%B0%E0%AA%BE%E0%AA%A4%20site%3Adivyabhaskar.co.in%20when%3A2d&hl=gu&gl=IN&ceid=IN:gu", "lang": "gu", "enabled": true},
+  {"name": "Gujarat Samachar", "url": "https://news.google.com/rss/search?q=%E0%AA%97%E0%AB%81%E0%AA%9C%E0%AA%B0%E0%AA%BE%E0%AA%A4%20site%3Agujaratsamachar.com%20when%3A2d&hl=gu&gl=IN&ceid=IN:gu", "lang": "gu", "enabled": true},
+  {"name": "VTV Gujarati", "url": "https://news.google.com/rss/search?q=%E0%AA%97%E0%AB%81%E0%AA%9C%E0%AA%B0%E0%AA%BE%E0%AA%A4%20site%3Avtvgujarati.com%20when%3A2d&hl=gu&gl=IN&ceid=IN:gu", "lang": "gu", "enabled": true},
+  {"name": "New Indian Express", "url": "https://news.google.com/rss/search?q=Gujarat%20site%3Anewindianexpress.com%20when%3A2d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "The Print", "url": "https://news.google.com/rss/search?q=Gujarat%20site%3Atheprint.in%20when%3A2d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "NDTV", "url": "https://news.google.com/rss/search?q=Gujarat%20site%3Andtv.com%20when%3A2d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "The Hindu", "url": "https://news.google.com/rss/search?q=Gujarat%20site%3Athehindu.com%20when%3A2d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "The Federal", "url": "https://news.google.com/rss/search?q=Gujarat%20site%3Athefederal.com%20when%3A2d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "Bhaskar Live English", "url": "https://news.google.com/rss/search?q=Gujarat%20site%3Abhaskarlive.in%20when%3A2d&hl=en-IN&gl=IN&ceid=IN:en", "lang": "en", "enabled": true},
+  {"name": "Navbharat Times", "url": "https://news.google.com/rss/search?q=%E0%A4%97%E0%A5%81%E0%A4%9C%E0%A4%B0%E0%A4%BE%E0%A4%A4%20site%3Anavbharattimes.indiatimes.com%20when%3A2d&hl=hi&gl=IN&ceid=IN:hi", "lang": "hi", "enabled": true},
+  {"name": "Live Hindustan", "url": "https://news.google.com/rss/search?q=%E0%A4%97%E0%A5%81%E0%A4%9C%E0%A4%B0%E0%A4%BE%E0%A4%A4%20site%3Alivehindustan.com%20when%3A2d&hl=hi&gl=IN&ceid=IN:hi", "lang": "hi", "enabled": true},
+  {"name": "Dainik Jagran", "url": "https://news.google.com/rss/search?q=%E0%A4%97%E0%A5%81%E0%A4%9C%E0%A4%B0%E0%A4%BE%E0%A4%A4%20site%3Ajagran.com%20when%3A2d&hl=hi&gl=IN&ceid=IN:hi", "lang": "hi", "enabled": true},
+  {"name": "Patrika", "url": "https://news.google.com/rss/search?q=%E0%A4%97%E0%A5%81%E0%A4%9C%E0%A4%B0%E0%A4%BE%E0%A4%A4%20site%3Apatrika.com%20when%3A2d&hl=hi&gl=IN&ceid=IN:hi", "lang": "hi", "enabled": true}
+]
+}
