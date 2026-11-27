@@ -1,11 +1,12 @@
 """Fetches every feed in feeds.json, groups headlines about the same story,
 and builds the website folder 'site/'. Uses only Python's standard library."""
-import json, re, html, shutil, sys, os, time
+import json, re, html, shutil, sys, os, time, threading
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 from urllib.parse import quote
+from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 
 MAX_AGE_DAYS = {"gujarat": 3, "national": 2, "business": 3, "angles": 14}
@@ -94,8 +95,27 @@ def parse_date(s):
 # Google News top-story items often list the other outlets covering the same story
 GN_RELATED = re.compile(r'<a href="([^"]+)"[^>]*>(.*?)</a>(?:&nbsp;|\s|\xa0)*<font[^>]*>(.*?)</font>', re.S)
 
+def parse_loose(data):
+    """Fallback for feeds with slightly broken XML: pull items out with simple pattern matching."""
+    text = data.decode("utf-8", errors="ignore")
+    text = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", text, flags=re.S)
+    def pick(block, tag):
+        m = re.search(r"<%s[^>]*>(.*?)</%s>" % (tag, tag), block, re.S | re.I)
+        return m.group(1).strip() if m else ""
+    out = []
+    for block in re.findall(r"<item\b.*?</item>", text, re.S | re.I):
+        title, link = clean(pick(block, "title")), pick(block, "link")
+        raw = pick(block, "description")
+        if title and link:
+            out.append({"title": title, "link": html.unescape(link), "date": parse_date(pick(block, "pubDate")),
+                        "source": "", "summary": clean(raw, 220), "related": []})
+    return out
+
 def parse_feed(data):
-    root = ET.fromstring(data)
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        return parse_loose(data)
     out = []
     for el in root.iter():
         if local(el.tag) not in ("item", "entry"):
@@ -122,13 +142,36 @@ def feed_url(feed):
         return feed["url"]
     return "https://news.google.com/rss/search?q=" + quote(feed["search"], safe="") + "&" + GN_LANG.get(feed.get("lang", "en"), GN_LANG["en"])
 
+_gn_lock = threading.Lock()
+_gn_last = [0.0]
+
+def throttle():
+    """Google News gets one request at a time, at least 0.8 seconds apart, so it does not say 'too many requests'."""
+    with _gn_lock:
+        wait = 0.8 - (time.time() - _gn_last[0])
+        if wait > 0:
+            time.sleep(wait)
+        _gn_last[0] = time.time()
+
 def fetch(feed):
+    url = feed_url(feed)
+    google = "news.google.com" in url
     err = None
-    for attempt in range(2):
+    for attempt in range(3):
         try:
-            req = Request(feed_url(feed), headers={"User-Agent": UA})
+            if google:
+                throttle()
+            req = Request(url, headers={"User-Agent": UA})
             with urlopen(req, timeout=25) as r:
                 return feed, parse_feed(r.read()), None
+        except HTTPError as e:
+            err = f"HTTPError: HTTP Error {e.code}"
+            if e.code == 429:
+                time.sleep(15 * (attempt + 1))      # too many requests: wait longer, then try again
+                continue
+            if e.code in (403, 404, 410):
+                break                               # retrying will not help
+            time.sleep(3)
         except Exception as e:
             err = f"{type(e).__name__}: {e}"[:200]
             time.sleep(3)
