@@ -6,101 +6,211 @@
 <title>Gujarat News Live</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Vadodara:wght@400;500;600;700&family=Playfair+Display:wght@700;800&family=Source+Serif+4:wght@400;600;700&family=Noto+Serif+Gujarati:wght@400;600;700&family=Noto+Serif+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#eef2f5; --panel:#ffffff; --ink:#0e1b2c; --muted:#5b6b7e; --line:#d9e0e7;
-  --accent:#2a3d9c; --accent-ink:#ffffff; --fresh:#e8a300; --bad:#b3261e;
-  color-scheme: light;
+  --bg:#f6f3ec; --panel:#ffffff; --ink:#16181d; --muted:#666a73; --line:#ddd7c9; --rule:#16181d; --on:#ffffff;
+  --c-guj:#c24e00; --c-nat:#2a3d9c; --c-crime:#b3261e; --c-pol:#0b7285; --c-biz:#16794a; --c-ang:#6d43c0;
+  --sec:var(--c-guj); --gold:#f2a900;
+  --serif:"Source Serif 4","Noto Serif Gujarati","Noto Serif Devanagari",Georgia,serif;
+  --sans:"Hind Vadodara","Noto Sans Gujarati",system-ui,sans-serif;
+  color-scheme:light;
 }
-@media (prefers-color-scheme: dark){
-  :root{ --bg:#0f1722; --panel:#16202e; --ink:#e8edf3; --muted:#93a3b6; --line:#263446;
-         --accent:#8ea2ff; --accent-ink:#0f1722; --fresh:#f2b92b; --bad:#ff8a80; color-scheme: dark; }
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#10141c; --panel:#181e29; --ink:#eceff4; --muted:#98a2b3; --line:#2a3342; --rule:#eceff4; --on:#10141c;
+    --c-guj:#ff9a4d; --c-nat:#8ea2ff; --c-crime:#ff8a80; --c-pol:#4dd0e1; --c-biz:#5fd49a; --c-ang:#b69cff; color-scheme:dark; }
 }
 *{box-sizing:border-box}
-html{scroll-padding-top:150px}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hind Vadodara","Noto Sans Gujarati",system-ui,sans-serif;font-size:17px;line-height:1.45}
-.wrap{max-width:860px;margin:0 auto;padding:0 16px}
-header{padding:22px 0 10px}
-h1{margin:0;font-size:34px;font-weight:700;letter-spacing:-.01em}
-.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;margin-top:4px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--fresh);flex:none}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.45}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--sec);outline-offset:2px}
+
+/* masthead */
+.mast{position:relative;overflow:hidden;color:#fff;background:linear-gradient(115deg,#1b2a6b 0%,#4a2a8c 55%,#c2410c 130%);border-bottom:4px solid var(--gold)}
+.mast::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.18) 1.5px,transparent 1.7px);background-size:18px 18px;-webkit-mask-image:linear-gradient(90deg,transparent 10%,#000 90%);mask-image:linear-gradient(90deg,transparent 10%,#000 90%)}
+.mast-in{position:relative;max-width:1180px;margin:0 auto;padding:24px 16px 18px}
+.eyebrow{font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:#ffd978;font-weight:600}
+h1{margin:2px 0 6px;font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:clamp(34px,6vw,56px);letter-spacing:-.01em;line-height:1.05}
+.mast-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:15px;color:#e8e6f5}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--gold);flex:none}
 .dot.pulse{animation:pulse 2s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.35}}
+@keyframes pulse{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){.dot.pulse{animation:none}}
-.bar{position:sticky;top:0;background:var(--bg);padding:10px 0 12px;border-bottom:1px solid var(--line);z-index:5}
+
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+/* view tabs */
+.views{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:6px;overflow-x:auto}
+button.view{font:inherit;font-size:18px;font-weight:700;color:var(--muted);background:none;border:0;border-bottom:4px solid transparent;padding:12px 18px 8px 0;margin-right:16px;cursor:pointer;white-space:nowrap}
+button.view[aria-selected=true]{color:var(--ink);border-bottom-color:var(--sec)}
+/* section pills */
+.secs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button.pill{font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:var(--panel);border:1.5px solid var(--line);border-radius:999px;padding:5px 16px 5px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button.pill::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--pc)}
+button.pill[aria-pressed=true]{background:var(--pc);border-color:var(--pc);color:var(--on)}
+button.pill[aria-pressed=true]::before{background:var(--on)}
+/* controls */
+.controls{margin-top:14px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row+.row{margin-top:8px}
+.row[hidden],select[hidden]{display:none}
 input[type=search],select{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
-input[type=search]{flex:1 1 220px;min-width:0}
-button.chip{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 14px;cursor:pointer}
-button.chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.count{color:var(--muted);font-size:15px;margin:14px 0 4px}
+input[type=search]{flex:1 1 240px;min-width:0}
+button.chip{font:inherit;font-size:14.5px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 13px;cursor:pointer}
+button.chip[aria-pressed=true]{background:var(--sec);color:var(--on);border-color:var(--sec)}
+.lbl{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.hint{color:var(--muted);font-size:14px;margin:16px 0 0}
+.count{color:var(--muted);font-size:14px;margin:4px 0 0}
+.msg{padding:44px 0;color:var(--muted);max-width:620px}
+.msg.err{color:var(--c-crime)}
+
+/* newspaper front page */
+.front{margin-top:14px}
+.front-top{display:grid;grid-template-columns:7fr 5fr;gap:0 30px;padding:20px 0 22px;border-top:5px solid var(--sec);border-bottom:3px double var(--rule)}
+.lead{padding-right:30px;border-right:1px solid var(--line)}
+.side .story{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.side .story:last-child{border:0;margin:0;padding:0}
+.rest{column-count:3;column-gap:30px;column-rule:1px solid var(--line);padding-top:22px}
+.rest .story{break-inside:avoid;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.kick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--sec);margin-bottom:6px}
+.badge{background:var(--sec);color:var(--on);border-radius:999px;padding:0 10px;letter-spacing:.02em;text-transform:none;font-size:13px}
+.hl{font-family:var(--serif);color:var(--ink);text-decoration:none;display:block;font-weight:600}
+.hl:hover{text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:var(--sec);text-underline-offset:4px}
+.lead .hl{font-size:clamp(27px,3.6vw,42px);line-height:1.14;font-weight:700}
+.side .hl{font-size:23px;line-height:1.22}
+.rest .hl{font-size:19.5px;line-height:1.28}
+.cov{display:flex;gap:4px;margin:10px 0 6px}
+.cov i{width:9px;height:9px;border-radius:50%;background:var(--sec)}
+.by{font-size:14px;color:var(--muted)}
+.by a{color:var(--ink);text-decoration:none;font-weight:600;border-bottom:1px dotted var(--muted)}
+.by a:hover{color:var(--sec);border-bottom-color:var(--sec)}
+.when{font-size:13.5px;color:var(--muted);margin-top:4px}
+
+/* angles */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--c-ang);border-radius:6px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.card .hl{font-size:20px;line-height:1.28}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12.5px;font-weight:600;color:var(--c-ang);border:1px solid var(--c-ang);border-radius:999px;padding:0 9px}
+.card .by{margin-top:auto}
+
+/* all news list */
 ul{list-style:none;margin:0;padding:0}
-li{display:grid;grid-template-columns:76px 1fr;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
+li.row-item{display:grid;grid-template-columns:84px 1fr;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
 time{color:var(--muted);font-size:14px;padding-top:4px;white-space:nowrap}
 li.fresh time{color:var(--ink);font-weight:600}
-li.fresh time::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--fresh);margin-right:6px}
-a.t{color:var(--ink);text-decoration:none;font-weight:600;font-size:19px;line-height:1.35}
-a.t:hover{text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
-a.t:visited{color:var(--muted)}
+li.fresh time::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-right:6px}
+li .hl{font-size:19px;line-height:1.35;font-family:var(--sans)}
 .meta{color:var(--muted);font-size:14px;margin-top:2px}
-.meta b{color:var(--accent);font-weight:600}
+.meta b{color:var(--sec);font-weight:600}
 .sum{color:var(--muted);font-size:15px;margin-top:4px}
-.msg{padding:40px 0;color:var(--muted)}
-.msg.err{color:var(--bad)}
-footer{padding:22px 0 50px;color:var(--muted);font-size:14px}
+
+footer{padding:26px 0 56px;color:var(--muted);font-size:14px}
 details summary{cursor:pointer}
-footer li{display:block;padding:4px 0;border:0}
-.ok{color:var(--accent)} .no{color:var(--bad)}
-@media (max-width:560px){li{grid-template-columns:1fr}time{padding:0}h1{font-size:28px}}
+footer li{display:block;padding:3px 0;border:0}
+.ok{color:var(--c-biz)} .no{color:var(--c-crime)}
+
+@media (max-width:980px){.rest{column-count:2}}
+@media (max-width:760px){
+  .front-top{grid-template-columns:1fr}
+  .lead{padding-right:0;border-right:0;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+  .rest{column-count:1}
+  li.row-item{grid-template-columns:1fr}time{padding:0}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Gujarat News Live</h1>
-    <div class="status"><span class="dot" id="dot"></span><span id="status">Loading…</span></div>
-  </header>
+<header class="mast"><div class="mast-in">
+  <div class="eyebrow">Newsroom dashboard</div>
+  <h1>Gujarat News Live</h1>
+  <div class="mast-sub"><span id="today"></span><span>·</span><span class="dot" id="dot"></span><span id="status">Loading…</span></div>
+</div></header>
 
-  <div class="bar">
+<div class="wrap" id="app">
+  <nav class="views" role="tablist" aria-label="Main sections">
+    <button class="view" role="tab" id="v-top" aria-selected="true">Top News</button>
+    <button class="view" role="tab" id="v-angles" aria-selected="false">Angles</button>
+    <button class="view" role="tab" id="v-all" aria-selected="false">All News</button>
+  </nav>
+  <div class="secs" id="secs" role="group" aria-label="Top news category"></div>
+
+  <div class="controls">
     <div class="row">
       <input type="search" id="q" placeholder="Search headlines" aria-label="Search headlines">
-      <select id="src" aria-label="Filter by source"><option value="">All sources</option></select>
+      <select id="src" aria-label="Filter by source" hidden><option value="">All sources</option></select>
     </div>
-    <div class="row" id="cities" role="group" aria-label="Filter by city"></div>
-    <div class="row" id="langs" role="group" aria-label="Filter by language"></div>
+    <div class="row" id="windows" role="group" aria-label="Time window"></div>
+    <div class="row" id="mins" role="group" aria-label="Minimum outlets"></div>
+    <div class="row" id="ages" role="group" aria-label="How old"></div>
+    <div class="row" id="themes" role="group" aria-label="Theme"></div>
+    <div class="row" id="cities" role="group" aria-label="City"></div>
+    <div class="row" id="langs" role="group" aria-label="Language"></div>
   </div>
 
+  <div class="hint" id="hint"></div>
   <div class="count" id="count" aria-live="polite"></div>
-  <main><ul id="list"></ul><div class="msg" id="msg" hidden></div></main>
+  <main id="page"></main>
+  <div class="msg" id="msg" hidden></div>
 
-  <footer>
-    <details><summary id="health">Sources</summary><ul id="feeds"></ul></details>
-  </footer>
+  <footer><details><summary id="health">Sources</summary><ul id="feeds"></ul></details></footer>
 </div>
 
 <script>
+const IST=19800000;                     // India time = UTC+5:30
+const REFRESH_MS=120000;
 const CITIES=["Ahmedabad","Surat","Vadodara","Rajkot","Gandhinagar"];
 const LANGS=[["","All languages"],["en","English"],["gu","ગુજરાતી"],["hi","हिन्दी"]];
-const REFRESH_MS=120000;       // check for a new news.json every 2 minutes
-const state={data:null,city:"",lang:"",src:"",q:""};
+const WINDOWS=[["1h","Last hour"],["2h","Last 2 hours"],["3h","Last 3 hours"],["morning","Morning (since 6 PM)"],["today","Today (since 6 AM)"]];
+const MINS=[["1","Any"],["2","2+ outlets"],["3","3+ outlets"],["4","4+ outlets"]];
+const AGES=[["3","Last 3 days"],["7","Last 7 days"],["14","Last 14 days"]];
+const THEMES=["","Environment & Energy","Farming & Rural","Women","Economy & Work","Society & Culture","Health & Education","Cities & Infra"];
+const SECS={
+  gujarat:{label:"Gujarat",src:"gujarat",topic:"",lang:true,city:true,win:"2h",min:"2",color:"--c-guj",hint:"Gujarat stories that several outlets are covering, in English, Gujarati and Hindi. Headlines are matched within each language, so the same event may appear once per language."},
+  national:{label:"National",src:"national",topic:"",lang:false,city:false,win:"1h",min:"2",color:"--c-nat",hint:"India's biggest stories right now, English outlets only, ranked by how many outlets are covering them."},
+  crime:{label:"Crime",src:"gujarat",topic:"crime",lang:true,city:true,win:"2h",min:"1",color:"--c-crime",hint:"Gujarat crime and law-and-order stories, picked by keywords such as arrest, police, fraud and court."},
+  politics:{label:"Politics",src:"gujarat",topic:"politics",lang:true,city:true,win:"2h",min:"1",color:"--c-pol",hint:"Gujarat political stories, picked by keywords such as BJP, Congress, minister and election."},
+  business:{label:"Business & Wealth",src:"business",topic:"",lang:false,city:false,win:"today",min:"1",color:"--c-biz",hint:"All-India personal finance and wealth stories, English only: investing, tax, savings, loans and money."}
+};
+const state={data:null,view:"top",sec:"gujarat",win:"2h",min:"2",age:"7",theme:"",city:"",lang:"",src:"",q:""};
 const $=id=>document.getElementById(id);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 
-function chips(el,opts,key){
-  el.innerHTML="";
-  opts.forEach(([val,label])=>{
-    const b=document.createElement("button");
-    b.className="chip";b.type="button";b.textContent=label;
-    b.setAttribute("aria-pressed",state[key]===val);
-    b.onclick=()=>{state[key]=val;chips(el,opts,key);render();};
-    el.appendChild(b);
+const chipRows={};
+function chips(id,opts,key){
+  const row=$(id);chipRows[id]=[opts,key];row.innerHTML="";
+  opts.forEach(o=>{
+    const val=Array.isArray(o)?o[0]:o,label=Array.isArray(o)?o[1]:(o||"All themes");
+    const b=el("button","chip",label);b.type="button";
+    b.setAttribute("aria-pressed",String(state[key]===val));
+    b.onclick=()=>{state[key]=val;chips(id,opts,key);render();};
+    row.appendChild(b);
   });
 }
-chips($("cities"),[["","All Gujarat"],...CITIES.map(c=>[c,c])],"city");
-chips($("langs"),LANGS,"lang");
+function allChips(){
+  chips("windows",WINDOWS,"win");chips("mins",MINS,"min");chips("ages",AGES,"age");chips("themes",THEMES,"theme");
+  chips("cities",[["","All Gujarat"],...CITIES.map(c=>[c,c])],"city");chips("langs",LANGS,"lang");
+}
 
+const secBtns={};
+Object.keys(SECS).forEach(k=>{
+  const b=el("button","pill",SECS[k].label);b.type="button";b.style.setProperty("--pc","var("+SECS[k].color+")");
+  b.onclick=()=>{state.sec=k;state.win=SECS[k].win;state.min=SECS[k].min;allChips();render();};
+  secBtns[k]=b;$("secs").appendChild(b);
+});
+const viewBtns={top:$("v-top"),angles:$("v-angles"),all:$("v-all")};
+Object.keys(viewBtns).forEach(k=>viewBtns[k].onclick=()=>{state.view=k;render();});
+
+function startIST(daysBack,hour){
+  const d=new Date(Date.now()+IST);d.setUTCHours(hour,0,0,0);
+  return d.getTime()-IST-daysBack*86400000;
+}
+function windowStart(){
+  const n=Date.now();
+  if(state.win==="1h")return n-3600000;
+  if(state.win==="2h")return n-7200000;
+  if(state.win==="3h")return n-10800000;
+  if(state.win==="morning")return startIST(1,18);
+  const t=startIST(0,6);return t>n?startIST(1,6):t;
+}
 function ago(iso){
   const m=Math.max(0,Math.round((Date.now()-new Date(iso))/60000));
   if(m<1)return"just now";
@@ -109,65 +219,133 @@ function ago(iso){
   if(h<24)return h+" hr ago";
   return Math.floor(h/24)+" d ago";
 }
+function show(id,on){$(id).hidden=!on;}
 
 function render(){
-  const d=state.data; if(!d)return;
-  const q=state.q.trim().toLowerCase();
-  const rows=d.items.filter(i=>
-    (!state.city||i.cities.includes(state.city))&&
-    (!state.lang||i.lang===state.lang)&&
-    (!state.src||i.source===state.src)&&
-    (!q||i.title.toLowerCase().includes(q)||(i.summary||"").toLowerCase().includes(q)));
-  const ul=$("list");ul.innerHTML="";
-  const frag=document.createDocumentFragment();
-  rows.forEach(i=>{
-    const li=document.createElement("li");
-    if(Date.now()-new Date(i.published)<3600000)li.className="fresh";
-    const t=document.createElement("time");
-    t.dateTime=i.published;t.textContent=ago(i.published);
-    t.title=new Date(i.published).toLocaleString();
-    const box=document.createElement("div");
-    const a=document.createElement("a");
-    a.className="t";a.href=i.link;a.target="_blank";a.rel="noopener noreferrer";a.textContent=i.title;
-    const meta=document.createElement("div");meta.className="meta";
-    const s=document.createElement("b");s.textContent=i.source;
-    meta.append(s,i.cities.length?" · "+i.cities.join(", "):"");
-    box.append(a,meta);
-    if(i.summary){const p=document.createElement("div");p.className="sum";p.textContent=i.summary;box.append(p);}
-    li.append(t,box);frag.append(li);
+  const d=state.data;if(!d)return;
+  const v=state.view,cfg=SECS[state.sec];
+  Object.keys(viewBtns).forEach(k=>viewBtns[k].setAttribute("aria-selected",String(k===v)));
+  Object.keys(secBtns).forEach(k=>secBtns[k].setAttribute("aria-pressed",String(k===state.sec)));
+  const color=v==="top"?cfg.color:v==="angles"?"--c-ang":"--c-nat";
+  $("app").style.setProperty("--sec","var("+color+")");
+  show("secs",v==="top");
+  show("windows",v==="top");show("mins",v==="top");
+  show("ages",v==="angles");show("themes",v==="angles");
+  show("cities",v==="all"||(v==="top"&&cfg.city));
+  show("langs",v==="all"||(v==="top"&&cfg.lang));
+  $("src").hidden=v!=="all";
+  $("page").innerHTML="";
+  if(v==="top")renderTop(d,cfg);else if(v==="angles")renderAngles(d);else renderAll(d);
+}
+function setMsg(text){const m=$("msg");m.hidden=!text;m.className="msg";m.textContent=text||"";}
+
+function story(r,cfg){
+  const a=el("article","story");
+  const kick=el("div","kick");
+  kick.append(cfg.label+(r.c.cities.length&&cfg.city?" · "+r.c.cities.join(", "):""));
+  kick.append(el("span","badge",r.items.length+(r.items.length===1?" outlet":" outlets")));
+  const h=el("a","hl",r.items[0].title);h.href=r.items[0].link;h.target="_blank";h.rel="noopener noreferrer";
+  const cov=el("div","cov");for(let i=0;i<Math.min(r.items.length,10);i++)cov.append(el("i"));
+  const by=el("div","by","Reported by ");
+  r.items.forEach((i,n)=>{
+    const x=el("a",null,i.source);x.href=i.link;x.target="_blank";x.rel="noopener noreferrer";x.title=i.title;
+    by.append(x);if(n<r.items.length-1)by.append(" · ");
   });
-  ul.append(frag);
-  $("count").textContent=rows.length+" "+(rows.length===1?"story":"stories");
-  const m=$("msg");
-  m.hidden=rows.length>0;m.className="msg";
-  if(!rows.length)m.textContent="No stories match these filters. Clear the search or pick All Gujarat.";
+  const when=el("div","when","Latest "+ago(r.items[0].published));
+  a.append(kick,h,cov,by,when);
+  return a;
+}
+
+function renderTop(d,cfg){
+  const q=state.q.trim().toLowerCase(),from=windowStart(),min=+state.min,rows=[];
+  (d.clusters||[]).forEach(c=>{
+    if(c.section!==cfg.src)return;
+    if(cfg.topic&&!c.topics.includes(cfg.topic))return;
+    if(cfg.city&&state.city&&!c.cities.includes(state.city))return;
+    if(cfg.lang&&state.lang&&c.lang!==state.lang)return;
+    const items=c.items.filter(i=>new Date(i.published)>=from);
+    if(items.length<min)return;
+    if(q&&!items.some(i=>i.title.toLowerCase().includes(q)))return;
+    rows.push({c,items});
+  });
+  rows.sort((a,b)=>b.items.length-a.items.length||new Date(b.items[0].published)-new Date(a.items[0].published));
+  const top=rows.slice(0,25);
+  $("hint").textContent=cfg.hint;
+  $("count").textContent=top.length+(top.length===1?" story":" stories");
+  if(!top.length){setMsg("Nothing matches yet. Try a longer time window, fewer required outlets, or a different language.");return;}
+  setMsg("");
+  const front=el("div","front"),grid=el("div","front-top");
+  const lead=el("div","lead");lead.append(story(top[0],cfg));
+  const side=el("div","side");top.slice(1,4).forEach(r=>side.append(story(r,cfg)));
+  grid.append(lead,side);front.append(grid);
+  if(top.length>4){const rest=el("div","rest");top.slice(4).forEach(r=>rest.append(story(r,cfg)));front.append(rest);}
+  $("page").append(front);
+}
+
+function renderAngles(d){
+  const q=state.q.trim().toLowerCase(),from=Date.now()-(+state.age)*86400000;
+  const rows=d.items.filter(i=>i.section==="angles"&&new Date(i.published)>=from&&
+    (!state.theme||(i.themes||[]).includes(state.theme))&&(!q||i.title.toLowerCase().includes(q)));
+  $("hint").textContent="Features, explainers and ground reports about Gujarat that other outlets have already published. Use them as inspiration for your own angles.";
+  $("count").textContent=rows.length+(rows.length===1?" story":" stories");
+  if(!rows.length){setMsg("No angle stories match. Try a longer time range or All themes.");return;}
+  setMsg("");
+  const cards=el("div","cards");
+  rows.forEach(i=>{
+    const c=el("article","card");
+    const tags=el("div","tags");(i.themes||[]).forEach(t=>tags.append(el("span","tag",t)));
+    const h=el("a","hl",i.title);h.href=i.link;h.target="_blank";h.rel="noopener noreferrer";
+    const by=el("div","by");const o=el("b",null,i.source);
+    by.append(o," · "+new Date(i.published).toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"}));
+    c.append(tags,h,by);cards.append(c);
+  });
+  $("page").append(cards);
+}
+
+function renderAll(d){
+  const q=state.q.trim().toLowerCase();
+  const rows=d.items.filter(i=>i.section==="gujarat"&&
+    (!state.city||i.cities.includes(state.city))&&(!state.lang||i.lang===state.lang)&&
+    (!state.src||i.source===state.src)&&(!q||i.title.toLowerCase().includes(q)||(i.summary||"").toLowerCase().includes(q)));
+  $("hint").textContent="Every Gujarat headline from all sources, newest first.";
+  $("count").textContent=rows.length+(rows.length===1?" story":" stories");
+  if(!rows.length){setMsg("No stories match these filters.");return;}
+  setMsg("");
+  const ul=el("ul");
+  rows.forEach(i=>{
+    const li=el("li","row-item");if(Date.now()-new Date(i.published)<3600000)li.classList.add("fresh");
+    const t=el("time",null,ago(i.published));t.dateTime=i.published;t.title=new Date(i.published).toLocaleString();
+    const box=el("div");
+    const a=el("a","hl",i.title);a.href=i.link;a.target="_blank";a.rel="noopener noreferrer";
+    const meta=el("div","meta");meta.append(el("b",null,i.source),i.cities.length?" · "+i.cities.join(", "):"");
+    box.append(a,meta);
+    if(i.summary)box.append(el("div","sum",i.summary));
+    li.append(t,box);ul.append(li);
+  });
+  $("page").append(ul);
 }
 
 function fillSources(d){
   const sel=$("src"),cur=state.src;
-  const names=[...new Set(d.items.map(i=>i.source))].sort((a,b)=>a.localeCompare(b));
+  const names=[...new Set(d.items.filter(i=>i.section==="gujarat").map(i=>i.source))].sort((a,b)=>a.localeCompare(b));
   sel.innerHTML='<option value="">All sources</option>';
-  names.forEach(n=>{const o=document.createElement("option");o.value=n;o.textContent=n;sel.appendChild(o);});
+  names.forEach(n=>{const o=el("option",null,n);o.value=n;sel.appendChild(o);});
   sel.value=names.includes(cur)?cur:"";state.src=sel.value;
 }
-
 function renderHealth(d){
   const ok=d.feeds.filter(f=>f.ok).length;
-  $("health").textContent=`Sources: ${ok} of ${d.feeds.length} working`;
+  $("health").textContent="Sources: "+ok+" of "+d.feeds.length+" working";
   const ul=$("feeds");ul.innerHTML="";
   d.feeds.forEach(f=>{
-    const li=document.createElement("li");
-    li.innerHTML='<span class="'+(f.ok?"ok":"no")+'">'+(f.ok?"Working":"Not working")+"</span> ";
-    li.append(`${f.name} (${f.count} stories)`);
-    ul.appendChild(li);
+    const li=el("li");const s=el("span",f.ok?"ok":"no",f.ok?"Working":"Not working");
+    li.append(s," "+f.name+" ["+f.section+"] ("+f.count+" stories)");ul.appendChild(li);
   });
 }
-
 function updateStatus(){
   const d=state.data;if(!d)return;
   $("status").textContent="Updated "+ago(d.updated)+" · refreshes about every 15 minutes";
+  $("today").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date());
 }
-
 async function load(){
   try{
     const r=await fetch("news.json?t="+Date.now(),{cache:"no-store"});
@@ -183,6 +361,7 @@ async function load(){
 }
 $("q").addEventListener("input",e=>{state.q=e.target.value;render();});
 $("src").addEventListener("change",e=>{state.src=e.target.value;render();});
+allChips();
 load();
 setInterval(load,REFRESH_MS);
 setInterval(()=>{updateStatus();render();},60000);
