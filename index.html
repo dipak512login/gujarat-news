@@ -113,8 +113,10 @@ button.chip[aria-pressed=true]{background:var(--sec);color:var(--on);border-colo
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px;margin-top:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--c-ang);border-radius:6px;padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px}
 .card .hl{font-size:20px;line-height:1.28}
-.tags{display:flex;flex-wrap:wrap;gap:6px}
-.card .by{margin-top:auto}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+.tag.type{background:var(--c-ang);color:var(--on);border-color:var(--c-ang)}
+.tag.place{color:var(--muted);border-color:var(--line)}
+.card .by b{color:var(--ink)}
 
 /* all news list */
 ul{list-style:none;margin:0;padding:0}
@@ -174,7 +176,9 @@ footer li{display:block;padding:3px 0;border:0}
     <div class="row" id="windows" role="group" aria-label="Time window"></div>
     <div class="row" id="mins" role="group" aria-label="Minimum outlets"></div>
     <div class="row" id="ages" role="group" aria-label="How old"></div>
+    <div class="row" id="types" role="group" aria-label="Angle type"></div>
     <div class="row" id="themes" role="group" aria-label="Theme"></div>
+    <div class="row" id="regions" role="group" aria-label="Region"></div>
     <div class="row" id="cities" role="group" aria-label="City"></div>
     <div class="row" id="langs" role="group" aria-label="Language"></div>
   </div>
@@ -195,8 +199,11 @@ const CITIES=["Ahmedabad","Surat","Vadodara","Rajkot","Gandhinagar"];
 const LANGS=[["","All languages"],["en","English"],["gu","ગુજરાતી"]];
 const WINDOWS=[["1h","Last hour"],["2h","Last 2 hours"],["3h","Last 3 hours"],["24h","Last 24 hours"]];
 const MINS=[["1","Any"],["2","2+ outlets"],["3","3+ outlets"],["4","4+ outlets"]];
-const AGES=[["1","Last 24 hours"],["3","Last 3 days"],["7","Last 7 days"],["14","Last 14 days"]];
-const THEMES=["","Environment & Energy","Farming & Rural","Women","Economy & Work","Society & Culture","Health & Education","Cities & Infra"];
+const AGES=[["1","Last 24 hours"],["3","Last 3 days"],["7","Last 7 days"],["14","Last 14 days"],["30","Last 30 days"]];
+const opts=(list,all)=>list.map(x=>x===""?["",all]:[x,x]);
+const TYPES=opts(["","Explainer","Human story","Impact","Data & analysis","Debate","Feature"],"All angle types");
+const THEMES=opts(["","Women","Environment & Energy","Farming & Rural","Economy & Work","Society & Culture","Health & Education","Cities & Infra"],"All themes");
+const REGIONS=opts(["","Statewide","Kutch","Saurashtra","North Gujarat","Central Gujarat","South Gujarat","Ahmedabad & Gandhinagar"],"All regions");
 const MIN_STORIES=10;
 const SECS={
   gujarat:{label:"Gujarat",src:"gujarat",topic:"",lang:true,city:true,win:"2h",min:"2",color:"--c-guj",hint:"Gujarat stories that several outlets are covering, in English and Gujarati. Headlines are matched within each language, so the same event may appear once per language."},
@@ -206,14 +213,14 @@ const SECS={
   business:{label:"Business & Wealth",src:"business",topic:"",lang:false,city:false,win:"24h",min:"1",color:"--c-biz",hint:"All-India personal finance and wealth stories, English only: investing, tax, savings, loans and money."}
 };
 const SEC_COLOR={gujarat:"--c-guj",national:"--c-nat",crime:"--c-crime",politics:"--c-pol",business:"--c-biz"};
-const state={data:null,caps:{morning:null,evening:null},view:"top",sec:"gujarat",win:"2h",min:"2",age:"7",theme:"",city:"",lang:"",src:"",q:""};
+const state={data:null,caps:{morning:null,evening:null},view:"top",sec:"gujarat",win:"2h",min:"2",age:"14",type:"",theme:"",region:"",city:"",lang:"",src:"",q:""};
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 
 function chips(id,opts,key){
   const row=$(id);row.innerHTML="";
   opts.forEach(o=>{
-    const val=Array.isArray(o)?o[0]:o,label=Array.isArray(o)?o[1]:(o||"All themes");
+    const val=o[0],label=o[1];
     const b=el("button","chip",label);b.type="button";
     b.setAttribute("aria-pressed",String(state[key]===val));
     b.onclick=()=>{state[key]=val;chips(id,opts,key);render();};
@@ -221,7 +228,7 @@ function chips(id,opts,key){
   });
 }
 function allChips(){
-  chips("windows",WINDOWS,"win");chips("mins",MINS,"min");chips("ages",AGES,"age");chips("themes",THEMES,"theme");
+  chips("windows",WINDOWS,"win");chips("mins",MINS,"min");chips("ages",AGES,"age");chips("types",TYPES,"type");chips("themes",THEMES,"theme");chips("regions",REGIONS,"region");
   chips("cities",[["","All Gujarat"],...CITIES.map(c=>[c,c])],"city");chips("langs",LANGS,"lang");
 }
 const secBtns={};
@@ -261,9 +268,9 @@ function render(){
   $("app").style.setProperty("--sec","var("+color+")");
   show("secs",v==="top");show("controls",!cap);
   show("windows",v==="top");show("mins",v==="top");
-  show("ages",v==="angles");show("themes",v==="angles");
+  show("ages",v==="angles");show("types",v==="angles");show("themes",v==="angles");show("regions",v==="angles");
   show("cities",v==="all"||(v==="top"&&cfg.city));
-  show("langs",v==="all"||(v==="top"&&cfg.lang));
+  show("langs",v==="all"||v==="angles"||(v==="top"&&cfg.lang));
   $("src").hidden=v!=="all";
   $("page").innerHTML="";setNote("");$("count").textContent="";
   if(v==="top")renderTop(d,cfg);
@@ -402,19 +409,30 @@ function renderCapsule(kind){
 
 function renderAngles(d){
   const q=state.q.trim().toLowerCase(),from=Date.now()-(+state.age)*86400000;
-  const rows=d.items.filter(i=>i.section==="angles"&&new Date(i.published)>=from&&
-    (!state.theme||(i.themes||[]).includes(state.theme))&&(!q||i.title.toLowerCase().includes(q)));
-  $("hint").textContent="Features, explainers and ground reports about Gujarat that other outlets have already published. Use them as inspiration for your own angles.";
+  let rows=d.items.filter(i=>i.section==="angles"&&new Date(i.published)>=from&&
+    (!state.type||(i.types||[]).includes(state.type))&&(!state.theme||(i.themes||[]).includes(state.theme))&&
+    (!state.region||i.region===state.region)&&(!state.lang||i.lang===state.lang)&&
+    (!q||i.title.toLowerCase().includes(q)||(i.summary||"").toLowerCase().includes(q)));
+  // mix the outlets: one story from each outlet first, then the second story from each, and so on
+  const seen={};
+  rows=rows.map(i=>{seen[i.source]=(seen[i.source]||0)+1;return {i,rank:seen[i.source]};})
+    .sort((a,b)=>a.rank-b.rank||new Date(b.i.published)-new Date(a.i.published)).map(x=>x.i);
+  $("hint").textContent="Features, explainers and ground reports about Gujarat that other outlets have already published, framed the way newsrooms like the BBC do: Explainer (why and how), Human story (real people), Impact (consequences), Data & analysis, and Debate (perspectives). Use them as inspiration for your own angles.";
   $("count").textContent=rows.length+(rows.length===1?" story":" stories");
-  if(!rows.length){setMsg("No angle stories match. Try a longer time range or All themes.");return;}
+  if(!rows.length){setMsg("No angle stories match. Try a longer time range, All themes, All regions or All angle types.");return;}
   setMsg("");
   const cards=el("div","cards");
   rows.forEach(i=>{
     const c=el("article","card");
-    const tags=el("div","tags");(i.themes||[]).forEach(t=>tags.append(el("span","tag",t)));
+    const tags=el("div","tags");
+    (i.types||[]).forEach(t=>tags.append(el("span","tag type",t)));
+    (i.themes||[]).forEach(t=>tags.append(el("span","tag",t)));
+    if(i.region&&i.region!=="Statewide")tags.append(el("span","tag place",i.region));
+    const by=el("div","by");by.append(el("b",null,i.source)," · "+ago(i.published)+(i.lang==="gu"?" · ગુજરાતી":""));
     const h=el("a","hl",i.title);h.href=i.link;h.target="_blank";h.rel="noopener noreferrer";
-    const by=el("div","by");by.append(el("b",null,i.source)," · "+ago(i.published));
-    c.append(tags,h);if(i.summary)c.append(el("p","sum",i.summary));c.append(by);cards.append(c);
+    c.append(by,h);if(i.summary)c.append(el("p","sum",i.summary));
+    if(tags.children.length)c.append(tags);
+    cards.append(c);
   });
   $("page").append(cards);
 }
@@ -455,7 +473,7 @@ function renderHealth(d){
   const ul=$("feeds");ul.innerHTML="";
   d.feeds.forEach(f=>{
     const li=el("li");const s=el("span",f.ok?"ok":"no",f.ok?"Working":"Not working");
-    li.append(s," "+f.name+" ["+f.section+" · "+(f.engine||"")+"] ("+f.count+" stories)"+(f.ok||!f.error?"":" "+f.error));ul.appendChild(li);
+    li.append(s," "+f.name+" ["+f.section+" · "+(f.engine||"")+"] ("+f.count+" stories)"+(f.cached?" · saved from the last 3-hour check":"")+(f.ok||!f.error?"":" "+f.error));ul.appendChild(li);
   });
 }
 function updateStatus(){
