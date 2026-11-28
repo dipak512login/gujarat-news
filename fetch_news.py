@@ -1,35 +1,36 @@
 """Fetches every feed in feeds.json, groups headlines about the same story,
-and builds the website folder 'site/'. Uses only Python's standard library."""
+adds summaries, prepares the Morning / Evening News Capsules, and builds the
+website folder 'site/'. Uses only Python's standard library."""
 import json, re, html, shutil, sys, os, time, threading
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlparse, parse_qs
 from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 
+IST = timezone(timedelta(hours=5, minutes=30))
 MAX_AGE_DAYS = {"gujarat": 3, "national": 2, "business": 3, "angles": 14}
-MAX_ITEMS = {"gujarat": 600, "national": 250, "business": 200, "angles": 150}
-MAX_CLUSTERS = {"gujarat": 250, "national": 150, "business": 120}
-UA = "Mozilla/5.0 (compatible; GujaratNewsDashboard/2.0)"
-GN_LANG = {"en": "hl=en-IN&gl=IN&ceid=IN:en", "gu": "hl=gu&gl=IN&ceid=IN:gu", "hi": "hl=hi&gl=IN&ceid=IN:hi"}
+MAX_ITEMS = {"gujarat": 700, "national": 300, "business": 200, "angles": 150}
+MAX_CLUSTERS = {"gujarat": 300, "national": 200, "business": 120}
+UA = "Mozilla/5.0 (compatible; GujaratNewsDashboard/3.0)"
+GN_LANG = {"en": "hl=en-IN&gl=IN&ceid=IN:en", "gu": "hl=gu&gl=IN&ceid=IN:gu"}
+GAPS = {"google": 0.8, "bing": 1.0, "yahoo": 1.0}
 
 CITIES = {
-    "Ahmedabad":   ["ahmedabad", "અમદાવાદ", "अहमदाबाद"],
-    "Surat":       ["surat", "સુરત", "सूरत"],
-    "Vadodara":    ["vadodara", "baroda", "વડોદરા", "वडोदरा"],
-    "Rajkot":      ["rajkot", "રાજકોટ", "राजकोट"],
-    "Gandhinagar": ["gandhinagar", "ગાંધીનગર", "गांधीनगर"],
+    "Ahmedabad":   ["ahmedabad", "અમદાવાદ"],
+    "Surat":       ["surat", "સુરત"],
+    "Vadodara":    ["vadodara", "baroda", "વડોદરા"],
+    "Rajkot":      ["rajkot", "રાજકોટ"],
+    "Gandhinagar": ["gandhinagar", "ગાંધીનગર"],
 }
 
 # ---- topic detection (keywords) ----
 CRIME_EN = re.compile(r"\b(arrest\w*|murder\w*|kill\w*|dead|death|police|fir|accused|robbery|theft|loot\w*|fraud\w*|scam|rape\w*|assault\w*|kidnap\w*|abduct\w*|drugs?|narcotics?|seiz\w*|smuggl\w*|cheat\w*|cyber ?crime|crime|probe|custody|jail|court|bail|stabb\w*|gang|extort\w*|bootleg\w*|liquor|hooch|suicide)\b", re.I)
-CRIME_IN = ["ધરપકડ", "હત્યા", "પોલીસ", "દુષ્કર્મ", "છેતરપિંડી", "ચોરી", "લૂંટ", "ગુનો", "આરોપી", "એફઆઈઆર", "અપહરણ", "દારૂ", "ડ્રગ્સ", "કોર્ટ", "જેલ",
-            "गिरफ्तार", "हत्या", "पुलिस", "दुष्कर्म", "धोखाधड़ी", "चोरी", "लूट", "आरोपी", "अपहरण", "शराब", "ड्रग्स", "कोर्ट", "एफआईआर", "जेल", "बलात्कार"]
+CRIME_GU = ["ધરપકડ", "હત્યા", "પોલીસ", "દુષ્કર્મ", "છેતરપિંડી", "ચોરી", "લૂંટ", "ગુનો", "આરોપી", "એફઆઈઆર", "અપહરણ", "દારૂ", "ડ્રગ્સ", "કોર્ટ", "જેલ"]
 POL_EN = re.compile(r"\b(bjp|congress|aap|aam aadmi|election\w*|polls?|minister\w*|chief minister|cm|mla|mlas|mp|assembly|opposition|party|campaign|cabinet|rally|vote\w*|voter\w*|panchayat|municipal|corporation|sarpanch|governor|bhupendra patel|modi|rahul gandhi|kejriwal|speaker|ordinance|manifesto)\b", re.I)
-POL_IN = ["ભાજપ", "કોંગ્રેસ", "ચૂંટણી", "મુખ્યમંત્રી", "વિધાનસભા", "મંત્રી", "ધારાસભ્ય", "સાંસદ", "વિપક્ષ", "રેલી", "મતદાન", "પંચાયત", "મહાનગરપાલિકા", "ભૂપેન્દ્ર પટેલ",
-          "भाजपा", "कांग्रेस", "चुनाव", "मुख्यमंत्री", "विधानसभा", "मंत्री", "विधायक", "सांसद", "विपक्ष", "रैली", "मतदान", "पंचायत", "नगर निगम", "भूपेंद्र पटेल"]
+POL_GU = ["ભાજપ", "કોંગ્રેસ", "ચૂંટણી", "મુખ્યમંત્રી", "વિધાનસભા", "મંત્રી", "ધારાસભ્ય", "સાંસદ", "વિપક્ષ", "રેલી", "મતદાન", "પંચાયત", "મહાનગરપાલિકા", "ભૂપેન્દ્ર પટેલ"]
 PF_RE = re.compile(r"\b(invest\w*|mutual funds?|sip|stocks?|shares?|sensex|nifty|ipo|tax\w*|itr|savings?|fixed deposits?|fd|ppf|nps|epf|pension|retire\w*|loans?|emi|credit card|credit score|cibil|insurance|gold|silver|wealth\w*|rich\w*|billionaires?|millionaires?|net worth|salary|personal finance|financial plann\w*|real estate|property|interest rates?|rbi|banks?|money|rupee|inflation|budget|dividend|bonds?|etf|crypto\w*|bitcoin)\b", re.I)
 ANGLE_RE = re.compile(r"\b(why|how|explained|explainer|explains|ground report|analysis|inside|behind|decoded|what it means|what next|lifeline|struggl\w*|crisis|migrat\w*|livelihoods?|vanish\w*|dying|fading|revive\w*|story of|stranded|forgotten|untold|special report|investigation|interview|opinion|editorial)\b", re.I)
 NOT_ANGLE = re.compile(r"\b(titans|ipl|cricket|score|live updates?|horoscope)\b", re.I)
@@ -43,13 +44,20 @@ THEMES = [
     ("Cities & Infra", r"\bcity\b|cities|urban|housing|traffic|metro|slum|road|bridge|infrastructure|redevelop"),
 ]
 
+# ---- outlet names ----
 CANON = [("businessline", "The Hindu BusinessLine"), ("the hindu", "The Hindu"), ("times of india", "Times of India"), ("timesofindia", "Times of India"),
-         ("indian express", "The Indian Express"), ("ndtv", "NDTV"), ("hindustan times", "Hindustan Times"), ("livemint", "Mint"),
-         ("economic times", "The Economic Times"), ("business standard", "Business Standard"), ("moneycontrol", "Moneycontrol"),
+         ("new indian express", "New Indian Express"), ("indian express", "The Indian Express"), ("ndtv", "NDTV"), ("hindustan times", "Hindustan Times"),
+         ("livemint", "Mint"), ("economic times", "The Economic Times"), ("business standard", "Business Standard"), ("moneycontrol", "Moneycontrol"),
          ("financial express", "The Financial Express"), ("divya bhaskar", "Divya Bhaskar"), ("gujarat samachar", "Gujarat Samachar"),
          ("tv9", "TV9 Gujarati"), ("news18", "News18"), ("india today", "India Today"), ("theprint", "ThePrint"), ("the print", "ThePrint"),
-         ("navbharat", "Navbharat Times"), ("jagran", "Dainik Jagran"), ("live hindustan", "Live Hindustan"), ("livehindustan", "Live Hindustan"),
-         ("patrika", "Patrika"), ("new indian express", "New Indian Express"), ("the federal", "The Federal"), ("vtv", "VTV Gujarati")]
+         ("the federal", "The Federal"), ("vtv", "VTV Gujarati")]
+DOMAINS = [("newindianexpress.com", "New Indian Express"), ("indianexpress.com", "The Indian Express"), ("thehindubusinessline.com", "The Hindu BusinessLine"),
+           ("thehindu.com", "The Hindu"), ("timesofindia.indiatimes.com", "Times of India"), ("economictimes.indiatimes.com", "The Economic Times"),
+           ("ndtv.com", "NDTV"), ("hindustantimes.com", "Hindustan Times"), ("livemint.com", "Mint"), ("business-standard.com", "Business Standard"),
+           ("moneycontrol.com", "Moneycontrol"), ("financialexpress.com", "The Financial Express"), ("divyabhaskar.co.in", "Divya Bhaskar"),
+           ("gujaratsamachar.com", "Gujarat Samachar"), ("vtvgujarati.com", "VTV Gujarati"), ("tv9gujarati.com", "TV9 Gujarati"), ("news18.com", "News18"),
+           ("indiatoday.in", "India Today"), ("theprint.in", "ThePrint"), ("thefederal.com", "The Federal"), ("deshgujarat.com", "DeshGujarat"),
+           ("loktej.com", "Loktej"), ("scroll.in", "Scroll"), ("thewire.in", "The Wire")]
 
 def canon(name):
     low = name.lower().strip()
@@ -60,8 +68,31 @@ def canon(name):
             return nice
     return name.strip()
 
+def source_from_link(link):
+    host = urlparse(link).netloc.lower()
+    for dom, name in DOMAINS:
+        if host == dom or host.endswith("." + dom):
+            return name
+    return host[4:] if host.startswith("www.") else host
+
+def unwrap_link(link):
+    """Bing and Yahoo wrap article links in their own redirect; use the real article address."""
+    try:
+        if "bing.com/news/apiclick" in link:
+            u = parse_qs(urlparse(link).query).get("url")
+            if u:
+                return u[0]
+        if "r.search.yahoo.com" in link:
+            m = re.search(r"/RU=([^/]+)/R[KV]=", link)
+            if m:
+                return unquote(m.group(1))
+    except Exception:
+        pass
+    return link
+
+# ---- reading feeds ----
 def local(tag):
-    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+    return tag.rsplit("}", 1)[-1].lower() if isinstance(tag, str) else ""
 
 def child(el, *names):
     for c in el:
@@ -76,7 +107,10 @@ def text_of(el, *names):
 def clean(s, limit=None):
     s = re.sub(r"<[^>]+>", " ", html.unescape(s or ""))
     s = re.sub(r"\s+", " ", s).strip()
-    return s[:limit].rstrip() + "…" if limit and len(s) > limit else s
+    if limit and len(s) > limit:
+        cut = s[:limit].rsplit(" ", 1)[0]
+        return cut.rstrip(" ,;:-") + "…"
+    return s
 
 def parse_date(s):
     if not s:
@@ -105,10 +139,9 @@ def parse_loose(data):
     out = []
     for block in re.findall(r"<item\b.*?</item>", text, re.S | re.I):
         title, link = clean(pick(block, "title")), pick(block, "link")
-        raw = pick(block, "description")
         if title and link:
             out.append({"title": title, "link": html.unescape(link), "date": parse_date(pick(block, "pubDate")),
-                        "source": "", "summary": clean(raw, 220), "related": []})
+                        "source": "", "summary": clean(pick(block, "description"), 260), "related": []})
     return out
 
 def parse_feed(data):
@@ -129,54 +162,68 @@ def parse_feed(data):
                         link = c.get("href")
                         break
         raw = text_of(el, "description", "summary", "encoded")
-        related = []
-        for href, t, src in GN_RELATED.findall(raw):
-            related.append({"link": html.unescape(href), "title": clean(t), "source": clean(src)})
+        related = [{"link": html.unescape(h), "title": clean(t), "source": clean(s)} for h, t, s in GN_RELATED.findall(raw)]
         if title and link:
             out.append({"title": title, "link": link, "date": parse_date(text_of(el, "pubDate", "published", "updated", "date")),
-                        "source": clean(text_of(el, "source")), "summary": clean(raw, 220), "related": related})
+                        "source": clean(text_of(el, "source")), "summary": clean(raw, 260), "related": related})
     return out
 
 def feed_url(feed):
     if feed.get("url"):
         return feed["url"]
-    return "https://news.google.com/rss/search?q=" + quote(feed["search"], safe="") + "&" + GN_LANG.get(feed.get("lang", "en"), GN_LANG["en"])
+    q = quote(feed["search"], safe="")
+    eng = feed.get("engine", "google")
+    if eng == "bing":
+        return "https://www.bing.com/news/search?q=" + q + "&format=rss&setmkt=en-IN"
+    if eng == "yahoo":
+        return "https://news.search.yahoo.com/rss?p=" + q + "&ei=UTF-8"
+    return "https://news.google.com/rss/search?q=" + q + "&" + GN_LANG.get(feed.get("lang", "en"), GN_LANG["en"])
 
-_gn_lock = threading.Lock()
-_gn_last = [0.0]
+def engine_of(feed):
+    u = feed_url(feed)
+    if "news.google.com" in u:
+        return "google"
+    if "bing.com" in u:
+        return "bing"
+    if "yahoo.com" in u:
+        return "yahoo"
+    return "direct"
 
-def throttle():
-    """Google News gets one request at a time, at least 0.8 seconds apart, so it does not say 'too many requests'."""
-    with _gn_lock:
-        wait = 0.8 - (time.time() - _gn_last[0])
+_locks = {k: threading.Lock() for k in GAPS}
+_last = {k: 0.0 for k in GAPS}
+
+def throttle(engine):
+    """Search engines get one request at a time, spaced out, so they do not say 'too many requests'."""
+    with _locks[engine]:
+        wait = GAPS[engine] - (time.time() - _last[engine])
         if wait > 0:
             time.sleep(wait)
-        _gn_last[0] = time.time()
+        _last[engine] = time.time()
 
 def fetch(feed):
-    url = feed_url(feed)
-    google = "news.google.com" in url
+    url, eng = feed_url(feed), engine_of(feed)
     err = None
     for attempt in range(3):
         try:
-            if google:
-                throttle()
+            if eng in GAPS:
+                throttle(eng)
             req = Request(url, headers={"User-Agent": UA})
             with urlopen(req, timeout=25) as r:
                 return feed, parse_feed(r.read()), None
         except HTTPError as e:
             err = f"HTTPError: HTTP Error {e.code}"
             if e.code == 429:
-                time.sleep(15 * (attempt + 1))      # too many requests: wait longer, then try again
+                time.sleep(15 * (attempt + 1))
                 continue
             if e.code in (403, 404, 410):
-                break                               # retrying will not help
+                break
             time.sleep(3)
         except Exception as e:
             err = f"{type(e).__name__}: {e}"[:200]
             time.sleep(3)
     return feed, [], err
 
+# ---- helpers ----
 def norm(t):
     return re.sub(r"[^\w\u0A80-\u0AFF\u0900-\u097F]+", "", t.lower())[:70]
 
@@ -189,9 +236,9 @@ def detect_lang(t):
 
 def find_topics(title):
     topics = []
-    if CRIME_EN.search(title) or any(w in title for w in CRIME_IN):
+    if CRIME_EN.search(title) or any(w in title for w in CRIME_GU):
         topics.append("crime")
-    if POL_EN.search(title) or any(w in title for w in POL_IN):
+    if POL_EN.search(title) or any(w in title for w in POL_GU):
         topics.append("politics")
     return topics
 
@@ -199,9 +246,17 @@ def find_themes(title):
     low = title.lower()
     return [name for name, rx in THEMES if re.search(rx, low)][:3]
 
+def good_summary(summary, title):
+    s = (summary or "").strip()
+    if len(s) < 40:
+        return ""
+    if norm(s)[:50] == norm(title)[:50]:
+        return ""
+    return s
+
 STOP = set("""the and for with from that this has have had are was were will its into over after before
 about amid says said say news live update updates latest today new man woman police gujarat ahmedabad surat
-vadodara rajkot gandhinagar ગુજરાત અમદાવાદ સુરત વડોદરા રાજકોટ ગાંધીનગર गुजरात अहमदाबाद सूरत वडोदरा राजकोट गांधीनगर""".split())
+vadodara rajkot gandhinagar ગુજરાત અમદાવાદ સુરત વડોદરા રાજકોટ ગાંધીનગર""".split())
 
 def tokens(t):
     words = re.split(r"[\s\-–—:;,.!?\"'‘’“”()\[\]|/]+", t.lower())
@@ -233,8 +288,10 @@ def make_clusters(recs, section, limit):
         for r in g:                     # keep the newest story per outlet
             by_source.setdefault(r["source"], r)
         rows = sorted(by_source.values(), key=lambda x: x["published"], reverse=True)
+        sums = [r["summary"] for r in g if r.get("summary")]
         out.append({
             "section": section, "title": rows[0]["title"], "lang": rows[0]["lang"], "latest": rows[0]["published"],
+            "summary": max(sums, key=len) if sums else "",
             "cities": sorted({c for r in g for c in r["cities"]}),
             "topics": sorted({t for r in g for t in r["topics"]}),
             "items": [{"title": r["title"], "link": r["link"], "source": r["source"], "published": r["published"]} for r in rows],
@@ -242,6 +299,120 @@ def make_clusters(recs, section, limit):
     out.sort(key=lambda c: (len(c["items"]), c["latest"]), reverse=True)
     return out[:limit]
 
+# ---- summaries from the article page's own description ----
+META_RES = [re.compile(p, re.I | re.S) for p in (
+    r'<meta[^>]+(?:property|name)=["\'](?:og:description|twitter:description|description)["\'][^>]*content=["\']([^"\']+)["\']',
+    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]*(?:property|name)=["\'](?:og:description|twitter:description|description)["\']')]
+
+def page_description(url):
+    try:
+        req = Request(url, headers={"User-Agent": UA, "Accept-Language": "en-IN,en;q=0.8,gu;q=0.6"})
+        with urlopen(req, timeout=8) as r:
+            page = r.read(300000).decode("utf-8", errors="ignore")
+        for rx in META_RES:
+            m = rx.search(page)
+            if m:
+                return clean(m.group(1), 260)
+    except Exception:
+        pass
+    return ""
+
+def add_summaries(clusters, now):
+    recent = (now - timedelta(hours=36)).isoformat()
+    pool, seen = [], set()
+    def take(cs, k):
+        cs = sorted(cs, key=lambda c: (len(c["items"]), c["latest"]), reverse=True)[:k]
+        for c in cs:
+            if id(c) not in seen:
+                seen.add(id(c))
+                pool.append(c)
+    need = lambda c: not c["summary"] and c["latest"] >= recent
+    for sec, k in (("gujarat", 60), ("national", 35), ("business", 20)):
+        take([c for c in clusters if c["section"] == sec and need(c)], k)
+    for topic in ("crime", "politics"):
+        take([c for c in clusters if c["section"] == "gujarat" and topic in c["topics"] and need(c)], 15)
+    deadline = time.time() + 150
+    def work(c):
+        for it in c["items"][:3]:
+            if time.time() > deadline:
+                return
+            if "news.google.com" in it["link"]:
+                continue                        # Google redirect pages have no description
+            s = good_summary(page_description(it["link"]), c["title"])
+            if s:
+                c["summary"] = s
+                return
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        list(ex.map(work, pool))
+    return sum(1 for c in pool if c["summary"])
+
+# ---- News Capsules ----
+CAPSULE_PLAN = [("gujarat", "Gujarat", 12, ""), ("national", "National", 6, ""), ("crime", "Crime (Gujarat)", 4, "crime"),
+                ("politics", "Politics (Gujarat)", 4, "politics"), ("business", "Business & Wealth", 3, "")]
+
+def iso(s):
+    return datetime.fromisoformat(s)
+
+def build_capsule(kind, clusters, now):
+    now_ist = now.astimezone(IST)
+    if kind == "morning":
+        start = (now_ist - timedelta(days=1)).replace(hour=18, minute=0, second=0, microsecond=0)
+    else:
+        start = now_ist.replace(hour=6, minute=0, second=0, microsecond=0)
+        if start > now_ist:
+            start -= timedelta(days=1)
+    frm, to = start.astimezone(timezone.utc), now
+    day_ago = to - timedelta(hours=24)
+    used, sections = set(), []
+    for key, label, n, topic in CAPSULE_PLAN:
+        src = key if key in ("national", "business") else "gujarat"
+        ok = lambda c: c["section"] == src and id(c) not in used and (not topic or topic in c["topics"])
+        main = []
+        for c in clusters:
+            if ok(c):
+                its = [i for i in c["items"] if frm <= iso(i["published"]) <= to]
+                if its:
+                    main.append((len(its), c["latest"], c, its))
+        main.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        chosen = [(c, its, False) for _, _, c, its in main[:n]]
+        if len(chosen) < n:                     # not enough in the window: add the next best from the last 24 hours
+            have = {id(c) for c, _, _ in chosen}
+            fill = []
+            for c in clusters:
+                if ok(c) and id(c) not in have:
+                    its = [i for i in c["items"] if iso(i["published"]) >= day_ago]
+                    if its:
+                        fill.append((len(its), c["latest"], c, its))
+            fill.sort(key=lambda x: (x[0], x[1]), reverse=True)
+            chosen += [(c, its, True) for _, _, c, its in fill[:n - len(chosen)]]
+        stories = []
+        for c, its, is_fill in chosen:
+            used.add(id(c))
+            stories.append({"title": its[0]["title"], "link": its[0]["link"], "summary": c["summary"], "count": len(its),
+                            "sources": [{"name": i["source"], "link": i["link"]} for i in its], "latest": its[0]["published"],
+                            "cities": c["cities"], "lang": c["lang"], "fill": is_fill})
+        sections.append({"key": key, "label": label, "stories": stories})
+    return {"kind": kind, "title": "Morning News Capsule" if kind == "morning" else "Evening News Capsule",
+            "built": now.isoformat(), "from": frm.isoformat(), "to": to.isoformat(), "date_ist": now_ist.strftime("%Y-%m-%d"), "sections": sections}
+
+def update_capsules(clusters, now):
+    force = os.environ.get("CAPSULE_FORCE", "none").strip().lower()
+    now_ist = now.astimezone(IST)
+    today, hour = now_ist.strftime("%Y-%m-%d"), now_ist.hour
+    os.makedirs("capsules", exist_ok=True)
+    for kind, lo, hi in (("morning", 7, 12), ("evening", 13, 24)):      # prepared from 7:00 AM and from 1:00 PM India time
+        path = f"capsules/{kind}.json"
+        try:
+            done = json.load(open(path, encoding="utf-8")).get("date_ist")
+        except Exception:
+            done = None
+        if (lo <= hour < hi and done != today) or force in (kind, "both"):
+            cap = build_capsule(kind, clusters, now)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(cap, f, ensure_ascii=False)
+            print(f"Prepared the {cap['title']}: " + ", ".join(f"{s['label']} {len(s['stories'])}" for s in cap["sections"]))
+
+# ---- main ----
 def main():
     cfg = json.load(open("feeds.json", encoding="utf-8"))
     feeds = [f for f in cfg["feeds"] if f.get("enabled", True)]
@@ -250,57 +421,63 @@ def main():
     with ThreadPoolExecutor(max_workers=12) as ex:
         results = list(ex.map(fetch, feeds))
 
-    sections = {s: {"items": [], "extra": [], "seen": set()} for s in MAX_AGE_DAYS}
+    sections = {s: {"items": [], "extra": [], "seen": {}} for s in MAX_AGE_DAYS}
     status = []
     for feed, got, err in results:
         sec = feed.get("section", "gujarat")
-        status.append({"name": feed["name"], "section": sec, "ok": err is None and len(got) > 0, "count": len(got), "error": err})
+        eng = engine_of(feed)
+        status.append({"name": feed["name"], "section": sec, "engine": eng, "ok": err is None and len(got) > 0, "count": len(got), "error": err})
         bucket = sections[sec]
-        google = "news.google.com" in feed_url(feed)
         for it in got:
             d = it["date"] or now
             if d < now - timedelta(days=MAX_AGE_DAYS[sec]):
                 continue
+            link = unwrap_link(it["link"])
             title, source = it["title"], it["source"]
-            if google and " - " in title:           # Google News: "Headline - Publisher"
+            if eng == "google" and " - " in title:      # Google News: "Headline - Publisher"
                 head, tail = title.rsplit(" - ", 1)
                 title, source = head, (source or tail)
-            source = canon(source or feed["name"])
+            if not source:
+                source = source_from_link(link) if eng in ("bing", "yahoo") else feed["name"]
+            source = canon(source)
             lang = detect_lang(title)
+            if lang == "hi":
+                continue                                # no Hindi
             if sec != "gujarat" and lang != "en":
                 continue
+            summary = "" if eng == "google" else good_summary(it["summary"], title)
             topics = find_topics(title) if sec == "gujarat" else []
             themes = []
-            if sec == "business":
-                if not PF_RE.search(title + " " + it["summary"]):
-                    continue
+            if sec == "business" and not PF_RE.search(title + " " + it["summary"]):
+                continue
             if sec == "angles":
                 if NOT_ANGLE.search(title) or (feed.get("angle_filter") and not ANGLE_RE.search(title)):
                     continue
                 themes = find_themes(title)
             low = title.lower()
             rec = {
-                "title": title, "link": it["link"], "source": source, "published": d.isoformat(), "lang": lang,
+                "title": title, "link": link, "source": source, "published": d.isoformat(), "lang": lang,
                 "cities": [c for c, ws in CITIES.items() if any(w in low or w in title for w in ws)] if sec == "gujarat" else [],
-                "topics": topics, "themes": themes, "section": sec,
-                "summary": "" if google else it["summary"],
+                "topics": topics, "themes": themes, "section": sec, "summary": summary,
             }
             key = norm(title)
             if not key:
                 continue
             if key in bucket["seen"]:
-                bucket["extra"].append(rec)         # same headline, another outlet: counted, not listed twice
+                first = bucket["seen"][key]             # same headline, another outlet: counted, not listed twice
+                if summary and not first["summary"]:
+                    first["summary"] = summary
+                bucket["extra"].append(rec)
             else:
-                bucket["seen"].add(key)
+                bucket["seen"][key] = rec
                 bucket["items"].append(rec)
-            for rel in it["related"]:               # other outlets Google lists for the same story
-                rsrc = canon(rel["source"])
-                rtitle = rel["title"]
-                if rsrc and rtitle and rsrc != source and sec in ("gujarat", "national"):
-                    bucket["extra"].append({**rec, "title": rtitle, "link": rel["link"], "source": rsrc, "topics": find_topics(rtitle) if sec == "gujarat" else []})
+            for rel in it["related"]:                   # other outlets Google lists for the same story
+                rsrc, rtitle = canon(rel["source"]), rel["title"]
+                if rsrc and rtitle and rsrc != source and sec in ("gujarat", "national") and detect_lang(rtitle) != "hi":
+                    bucket["extra"].append({**rec, "title": rtitle, "link": rel["link"], "source": rsrc, "summary": "",
+                                            "topics": find_topics(rtitle) if sec == "gujarat" else []})
 
-    total = sum(len(b["items"]) for b in sections.values())
-    if total == 0:
+    if sum(len(b["items"]) for b in sections.values()) == 0:
         print("No news could be fetched from any source. Keeping the previous site.", file=sys.stderr)
         sys.exit(1)
 
@@ -315,16 +492,22 @@ def main():
     for r in items:
         r.pop("_tk", None)
 
+    got_summaries = add_summaries(clusters, now)
+    update_capsules(clusters, now)
+
     payload = {"updated": now.isoformat(), "items": items, "clusters": clusters, "feeds": status}
     os.makedirs("site", exist_ok=True)
     with open("site/news.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
     shutil.copy("index.html", "site/index.html")
+    if os.path.isdir("capsules"):
+        shutil.copytree("capsules", "site/capsules", dirs_exist_ok=True)
     ok = sum(1 for s in status if s["ok"])
-    print(f"Saved {len(items)} stories and {len(clusters)} story groups from {ok}/{len(status)} sources.")
+    withsum = sum(1 for c in clusters if c["summary"])
+    print(f"Saved {len(items)} stories and {len(clusters)} story groups ({withsum} with summaries) from {ok}/{len(status)} sources.")
     for s in status:
         if not s["ok"]:
-            print("  not working:", s["name"], "|", s["error"] or "no items")
+            print("  not working:", s["name"], f"[{s['engine']}]", "|", s["error"] or "no items")
 
 if __name__ == "__main__":
     main()
