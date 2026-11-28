@@ -1,7 +1,7 @@
 """Fetches every feed in feeds.json, groups headlines about the same story,
 adds summaries, prepares the Morning / Evening News Capsules, and builds the
 website folder 'site/'. Uses only Python's standard library."""
-import json, re, html, shutil, sys, os, time, threading
+import json, re, html, shutil, sys, os, time, threading, hashlib
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor
@@ -11,12 +11,17 @@ from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 
 IST = timezone(timedelta(hours=5, minutes=30))
-MAX_AGE_DAYS = {"gujarat": 3, "national": 2, "business": 3, "angles": 14}
-MAX_ITEMS = {"gujarat": 700, "national": 300, "business": 200, "angles": 150}
+MAX_AGE_DAYS = {"gujarat": 3, "national": 2, "business": 3, "angles": 30}
+MAX_ITEMS = {"gujarat": 700, "national": 300, "business": 200, "angles": 220}
 MAX_CLUSTERS = {"gujarat": 300, "national": 200, "business": 120}
 UA = "Mozilla/5.0 (compatible; GujaratNewsDashboard/3.0)"
 GN_LANG = {"en": "hl=en-IN&gl=IN&ceid=IN:en", "gu": "hl=gu&gl=IN&ceid=IN:gu"}
 GAPS = {"google": 0.8, "bing": 1.0, "yahoo": 1.0}
+ANGLES_CACHE = "cache/angles.json"      # angle stories are checked every 3 hours and saved here
+ANGLES_REFRESH_HOURS = 3
+ANGLE_LOGIC_VERSION = 2
+ANGLE_CAP = {"Scroll": 2, "The Wire": 2}  # no outlet may fill the Angles tab
+ANGLE_CAP_DEFAULT = 6
 
 CITIES = {
     "Ahmedabad":   ["ahmedabad", "અમદાવાદ"],
@@ -32,16 +37,34 @@ CRIME_GU = ["ધરપકડ", "હત્યા", "પોલીસ", "દુષ�
 POL_EN = re.compile(r"\b(bjp|congress|aap|aam aadmi|election\w*|polls?|minister\w*|chief minister|cm|mla|mlas|mp|assembly|opposition|party|campaign|cabinet|rally|vote\w*|voter\w*|panchayat|municipal|corporation|sarpanch|governor|bhupendra patel|modi|rahul gandhi|kejriwal|speaker|ordinance|manifesto)\b", re.I)
 POL_GU = ["ભાજપ", "કોંગ્રેસ", "ચૂંટણી", "મુખ્યમંત્રી", "વિધાનસભા", "મંત્રી", "ધારાસભ્ય", "સાંસદ", "વિપક્ષ", "રેલી", "મતદાન", "પંચાયત", "મહાનગરપાલિકા", "ભૂપેન્દ્ર પટેલ"]
 PF_RE = re.compile(r"\b(invest\w*|mutual funds?|sip|stocks?|shares?|sensex|nifty|ipo|tax\w*|itr|savings?|fixed deposits?|fd|ppf|nps|epf|pension|retire\w*|loans?|emi|credit card|credit score|cibil|insurance|gold|silver|wealth\w*|rich\w*|billionaires?|millionaires?|net worth|salary|personal finance|financial plann\w*|real estate|property|interest rates?|rbi|banks?|money|rupee|inflation|budget|dividend|bonds?|etf|crypto\w*|bitcoin)\b", re.I)
-ANGLE_RE = re.compile(r"\b(why|how|explained|explainer|explains|ground report|analysis|inside|behind|decoded|what it means|what next|lifeline|struggl\w*|crisis|migrat\w*|livelihoods?|vanish\w*|dying|fading|revive\w*|story of|stranded|forgotten|untold|special report|investigation|interview|opinion|editorial)\b", re.I)
-NOT_ANGLE = re.compile(r"\b(titans|ipl|cricket|score|live updates?|horoscope)\b", re.I)
+NOT_ANGLE = re.compile(r"\b(titans|ipl|cricket|score|live updates?|horoscope|weather|rain alert)\b", re.I)
+JUNK_TITLE = re.compile(r"^(search results|tag:|author:|archives?|page \d+|category:)|\|\s*page \d+|\bpage \d+$", re.I)
+PLACE_RE = re.compile(r"\b(gujarat\w*|kutch|kachchh|saurashtra|ahmedabad|surat|vadodara|baroda|rajkot|gandhinagar|bhavnagar|jamnagar|junagadh|gir (?:lions?|forest|national park)|somnath|dwarka|porbandar|morbi|bharuch|navsari|valsad|narmada|sabarmati|mehsana|banaskantha|sabarkantha|aravalli|kheda|panchmahal|dahod|godhra|bilkis|mundra|kandla|dholera|sanand|gift city|little rann|rann of kutch|maldhari|bhuj|amreli|surendranagar|botad|vibrant gujarat)\b", re.I)
+
+# BBC-style ways of framing a story: explain it, show the people, show the consequences, show the numbers, show the debate
+ANGLE_TYPES = [
+    ("Explainer", re.compile(r"\b(explained|explainer|explains|what is|what are|what we know|what it means|what next|why|how|decoded|understanding|behind)\b", re.I), ["સમજો", "શું છે", "કેમ", "શા માટે", "કઈ રીતે"]),
+    ("Human story", re.compile(r"\b(ground report|lives?|living|families|family|villagers?|women|woman|girls?|farmers?|workers?|migrants?|residents|survivors?|stories|voices?|diary|diaries|journey|livelihoods?|fishermen|artisans?|weavers?|herders?|pastoral\w*|tribal|adivasi|mothers?|daughters?|widows?)\b", re.I), ["મહિલા", "ખેડૂત", "પરિવાર", "ગ્રામજનો", "જીવન", "મજૂર", "દીકરી"]),
+    ("Impact", re.compile(r"\b(impact|effects?|fallout|cost|consequences?|hits?|toll|losses|loss|affect\w*|threat\w*|risks?|crisis|decline|shortage|struggl\w*|lifeline)\b", re.I), ["અસર", "નુકસાન", "સંકટ"]),
+    ("Data & analysis", re.compile(r"\b(data|analysis|numbers?|study|survey|figures|records?|ranks?|ranking|per cent|percent|index|audit|report finds?|research)\b", re.I), ["આંકડા", "અભ્યાસ", "સર્વે"]),
+    ("Debate", re.compile(r"\b(opinion|editorial|debate|divided?|row|controvers\w*|critics?|questions?|perspectives?|interview|views?)\b", re.I), ["વિવાદ", "અભિપ્રાય"]),
+]
+REGIONS = [
+    ("Kutch", r"kutch|kachchh|bhuj|mundra|kandla|rann|gandhidham|anjar"),
+    ("Saurashtra", r"saurashtra|rajkot|jamnagar|junagadh|bhavnagar|porbandar|dwarka|somnath|morbi|amreli|surendranagar|botad|gir |maldhari"),
+    ("South Gujarat", r"surat|valsad|navsari|bharuch|dang|tapi|vapi|daman"),
+    ("Central Gujarat", r"vadodara|baroda|anand|kheda|panchmahal|dahod|godhra|chhota udepur|mahisagar"),
+    ("North Gujarat", r"banaskantha|sabarkantha|mehsana|patan|aravalli|palanpur"),
+    ("Ahmedabad & Gandhinagar", r"ahmedabad|gandhinagar|sanand|dholera|gift city|sabarmati"),
+]
 THEMES = [
-    ("Environment & Energy", r"climate|water|drought|flood|pollut|forest|wildlife|lion|solar|renewable|energy|coast|salt|pastoral|maldhari|desert|rann|environment|wetland|bird|sanctuary|green"),
-    ("Farming & Rural", r"farm|crop|cotton|groundnut|irrigation|millet|dairy|cattle|village|rural|agri|pastoral|shepherd"),
-    ("Women", r"women|woman|girl|mahila|self-help|female|mother"),
-    ("Economy & Work", r"\bjobs?\b|industr|diamond|textile|msme|startup|gift city|labou?r|worker|business|factory|export|migrant|wage|unemploy"),
-    ("Society & Culture", r"caste|dalit|tribal|adivasi|communit|festival|culture|heritage|temple|muslim|language|identity|craft|artisan"),
-    ("Health & Education", r"health|hospital|school|student|education|teacher|doctor|nutrition|college|university"),
-    ("Cities & Infra", r"\bcity\b|cities|urban|housing|traffic|metro|slum|road|bridge|infrastructure|redevelop"),
+    ("Environment & Energy", r"climate|water|drought|flood|pollut|forest|wildlife|lion|solar|renewable|energy|coast|salt|pastoral|maldhari|desert|rann|environment|wetland|bird|sanctuary|green|wind power|fishermen"),
+    ("Farming & Rural", r"farm|crop|cotton|groundnut|irrigation|millet|dairy|cattle|village|rural|agri|pastoral|shepherd|milk|cooperative|amul"),
+    ("Women", r"women|woman|girls?|mahila|self-help|\bshg\b|female|mothers?|maternal|widows?|daughters?|brides?|gender|anganwadi|asha worker|sakhi|ladies|મહિલા|દીકરી"),
+    ("Economy & Work", r"\bjobs?\b|industr|diamond|textile|msme|startup|gift city|labou?r|worker|business|factory|export|migrant|wage|unemploy|salt pan|artisan|craft"),
+    ("Society & Culture", r"caste|dalit|tribal|adivasi|communit|festival|culture|heritage|temple|muslim|language|identity|craft|artisan|minority|bilkis"),
+    ("Health & Education", r"health|hospital|school|student|education|teacher|doctor|nutrition|malnutrition|college|university|dropout"),
+    ("Cities & Infra", r"\bcity\b|cities|urban|housing|traffic|metro|slum|road|bridge|infrastructure|redevelop|riverfront"),
 ]
 
 # ---- outlet names ----
@@ -50,8 +73,14 @@ CANON = [("businessline", "The Hindu BusinessLine"), ("the hindu", "The Hindu"),
          ("livemint", "Mint"), ("economic times", "The Economic Times"), ("business standard", "Business Standard"), ("moneycontrol", "Moneycontrol"),
          ("financial express", "The Financial Express"), ("divya bhaskar", "Divya Bhaskar"), ("gujarat samachar", "Gujarat Samachar"),
          ("tv9", "TV9 Gujarati"), ("news18", "News18"), ("india today", "India Today"), ("theprint", "ThePrint"), ("the print", "ThePrint"),
-         ("the federal", "The Federal"), ("vtv", "VTV Gujarati")]
-DOMAINS = [("newindianexpress.com", "New Indian Express"), ("indianexpress.com", "The Indian Express"), ("thehindubusinessline.com", "The Hindu BusinessLine"),
+         ("the federal", "The Federal"), ("vtv", "VTV Gujarati"),
+         ("mongabay", "Mongabay India"), ("down to earth", "Down To Earth"), ("indiaspend", "IndiaSpend"), ("better india", "The Better India"),
+         ("frontline", "Frontline"), ("bbc", "BBC"), ("firstpost", "Firstpost"), ("news minute", "The News Minute"), ("newslaundry", "Newslaundry"),
+         ("people's archive", "People's Archive of Rural India")]
+DOMAINS = [("frontline.thehindu.com", "Frontline"), ("india.mongabay.com", "Mongabay India"), ("downtoearth.org.in", "Down To Earth"),
+           ("indiaspend.com", "IndiaSpend"), ("thebetterindia.com", "The Better India"), ("bbc.com", "BBC"), ("bbc.co.uk", "BBC"),
+           ("firstpost.com", "Firstpost"), ("thenewsminute.com", "The News Minute"), ("newslaundry.com", "Newslaundry"),
+           ("ruralindiaonline.org", "People's Archive of Rural India"), ("newindianexpress.com", "New Indian Express"), ("indianexpress.com", "The Indian Express"), ("thehindubusinessline.com", "The Hindu BusinessLine"),
            ("thehindu.com", "The Hindu"), ("timesofindia.indiatimes.com", "Times of India"), ("economictimes.indiatimes.com", "The Economic Times"),
            ("ndtv.com", "NDTV"), ("hindustantimes.com", "Hindustan Times"), ("livemint.com", "Mint"), ("business-standard.com", "Business Standard"),
            ("moneycontrol.com", "Moneycontrol"), ("financialexpress.com", "The Financial Express"), ("divyabhaskar.co.in", "Divya Bhaskar"),
@@ -63,6 +92,10 @@ def canon(name):
     low = name.lower().strip()
     if low == "mint":
         return "Mint"
+    if low in ("scroll", "scroll.in"):
+        return "Scroll"
+    if low in ("the wire", "thewire.in"):
+        return "The Wire"
     for needle, nice in CANON:
         if needle in low:
             return nice
@@ -254,6 +287,45 @@ def good_summary(summary, title):
         return ""
     return s
 
+def find_types(title):
+    found = [name for name, rx, gu in ANGLE_TYPES if rx.search(title) or any(w in title for w in gu)]
+    return found[:3]
+
+def find_region(text):
+    low = text.lower()
+    for name, rx in REGIONS:
+        if re.search(r"\b(?:" + rx + r")", low):
+            return name
+    return "Statewide"
+
+def title_ok(title):
+    return len(title.split()) >= 5 and not JUNK_TITLE.search(title)
+
+def angle_check(title, summary, lang, feed):
+    """Returns the angle types for a real, Gujarat-related feature story, or None for author pages, search pages and off-topic items."""
+    if not title_ok(title) or NOT_ANGLE.search(title):
+        return None
+    if lang == "en" and not PLACE_RE.search(title + " " + summary):
+        return None
+    types = find_types(title)
+    if feed.get("angle_filter"):
+        if not types:
+            return None
+        if CRIME_EN.search(title) and "Explainer" not in types:
+            return None
+    elif not types:
+        types = ["Feature"]
+    return types
+
+def cap_angles(items):
+    counts, out = {}, []
+    for r in items:                         # newest first
+        n = counts.get(r["source"], 0)
+        if n < ANGLE_CAP.get(r["source"], ANGLE_CAP_DEFAULT):
+            out.append(r)
+            counts[r["source"]] = n + 1
+    return out
+
 STOP = set("""the and for with from that this has have had are was were will its into over after before
 about amid says said say news live update updates latest today new man woman police gujarat ahmedabad surat
 vadodara rajkot gandhinagar ગુજરાત અમદાવાદ સુરત વડોદરા રાજકોટ ગાંધીનગર""".split())
@@ -346,6 +418,29 @@ def add_summaries(clusters, now):
         list(ex.map(work, pool))
     return sum(1 for c in pool if c["summary"])
 
+def add_item_summaries(items):
+    todo = [r for r in items if not r["summary"] and "news.google.com" not in r["link"]][:60]
+    deadline = time.time() + 90
+    def work(r):
+        if time.time() > deadline:
+            return
+        s = good_summary(page_description(r["link"]), r["title"])
+        if s:
+            r["summary"] = s
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        list(ex.map(work, todo))
+
+def load_angles_cache():
+    try:
+        return json.load(open(ANGLES_CACHE, encoding="utf-8"))
+    except Exception:
+        return None
+
+def save_angles_cache(sig, now, items, status):
+    os.makedirs("cache", exist_ok=True)
+    with open(ANGLES_CACHE, "w", encoding="utf-8") as f:
+        json.dump({"sig": sig, "fetched": now.isoformat(), "items": items, "status": status}, f, ensure_ascii=False)
+
 # ---- News Capsules ----
 CAPSULE_PLAN = [("gujarat", "Gujarat", 12, ""), ("national", "National", 6, ""), ("crime", "Crime (Gujarat)", 4, "crime"),
                 ("politics", "Politics (Gujarat)", 4, "politics"), ("business", "Business & Wealth", 3, "")]
@@ -417,9 +512,18 @@ def main():
     cfg = json.load(open("feeds.json", encoding="utf-8"))
     feeds = [f for f in cfg["feeds"] if f.get("enabled", True)]
     now = datetime.now(timezone.utc)
+    force = os.environ.get("CAPSULE_FORCE", "none").strip().lower()
+
+    # Angle stories change slowly, so they are checked every 3 hours and saved; the other sections are checked every run.
+    angle_feeds = [f for f in feeds if f.get("section") == "angles"]
+    other_feeds = [f for f in feeds if f.get("section") != "angles"]
+    sig = hashlib.md5((str(ANGLE_LOGIC_VERSION) + json.dumps(angle_feeds, sort_keys=True, ensure_ascii=False)).encode()).hexdigest()
+    cache = load_angles_cache()
+    fresh = bool(cache) and cache.get("sig") == sig and (now - iso(cache["fetched"])) < timedelta(hours=ANGLES_REFRESH_HOURS)
+    refresh = bool(angle_feeds) and (not fresh or force == "angles")
 
     with ThreadPoolExecutor(max_workers=12) as ex:
-        results = list(ex.map(fetch, feeds))
+        results = list(ex.map(fetch, other_feeds + (angle_feeds if refresh else [])))
 
     sections = {s: {"items": [], "extra": [], "seen": {}} for s in MAX_AGE_DAYS}
     status = []
@@ -443,23 +547,27 @@ def main():
             lang = detect_lang(title)
             if lang == "hi":
                 continue                                # no Hindi
-            if sec != "gujarat" and lang != "en":
+            if sec != "gujarat" and lang != "en" and not (sec == "angles" and lang == "gu"):
                 continue
             summary = "" if eng == "google" else good_summary(it["summary"], title)
             topics = find_topics(title) if sec == "gujarat" else []
-            themes = []
+            themes, types, region = [], [], ""
             if sec == "business" and not PF_RE.search(title + " " + it["summary"]):
                 continue
             if sec == "angles":
-                if NOT_ANGLE.search(title) or (feed.get("angle_filter") and not ANGLE_RE.search(title)):
+                types = angle_check(title, it["summary"], lang, feed)
+                if types is None:
                     continue
-                themes = find_themes(title)
+                themes = find_themes(title + " " + it["summary"])
+                region = find_region(title + " " + it["summary"])
             low = title.lower()
             rec = {
                 "title": title, "link": link, "source": source, "published": d.isoformat(), "lang": lang,
                 "cities": [c for c, ws in CITIES.items() if any(w in low or w in title for w in ws)] if sec == "gujarat" else [],
                 "topics": topics, "themes": themes, "section": sec, "summary": summary,
             }
+            if sec == "angles":
+                rec["types"], rec["region"] = types, region
             key = norm(title)
             if not key:
                 continue
@@ -477,6 +585,18 @@ def main():
                     bucket["extra"].append({**rec, "title": rtitle, "link": rel["link"], "source": rsrc, "summary": "",
                                             "topics": find_topics(rtitle) if sec == "gujarat" else []})
 
+    if refresh:
+        ang = sections["angles"]
+        ang["items"].sort(key=lambda x: x["published"], reverse=True)
+        ang["items"] = cap_angles(ang["items"])[:MAX_ITEMS["angles"]]
+        add_item_summaries(ang["items"])
+        save_angles_cache(sig, now, ang["items"], [s for s in status if s["section"] == "angles"])
+        print(f"Angle stories refreshed: {len(ang['items'])} kept")
+    elif cache and angle_feeds:
+        sections["angles"]["items"] = cache["items"]
+        status += [{**s, "cached": True} for s in cache["status"]]
+        print(f"Angle stories reused from {cache['fetched'][:16]} (next check after {ANGLES_REFRESH_HOURS} hours)")
+
     if sum(len(b["items"]) for b in sections.values()) == 0:
         print("No news could be fetched from any source. Keeping the previous site.", file=sys.stderr)
         sys.exit(1)
@@ -492,7 +612,7 @@ def main():
     for r in items:
         r.pop("_tk", None)
 
-    got_summaries = add_summaries(clusters, now)
+    add_summaries(clusters, now)
     update_capsules(clusters, now)
 
     payload = {"updated": now.isoformat(), "items": items, "clusters": clusters, "feeds": status}
