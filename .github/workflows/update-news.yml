@@ -4,15 +4,25 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
+    inputs:
+      capsule:
+        description: "Prepare a News Capsule right now (optional)"
+        type: choice
+        default: none
+        options:
+          - none
+          - morning
+          - evening
+          - both
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -23,7 +33,19 @@ jobs:
         with:
           python-version: "3.12"
       - name: Fetch news
+        env:
+          CAPSULE_FORCE: ${{ github.event.inputs.capsule }}
         run: python fetch_news.py
+      - name: Save the capsules
+        run: |
+          git config user.name "news-bot"
+          git config user.email "news-bot@users.noreply.github.com"
+          git add capsules || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Update news capsule"
+            git pull --rebase || true
+            git push || echo "Could not save the capsule this time"
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
