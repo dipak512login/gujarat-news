@@ -19,7 +19,7 @@ GN_LANG = {"en": "hl=en-IN&gl=IN&ceid=IN:en", "gu": "hl=gu&gl=IN&ceid=IN:gu"}
 GAPS = {"google": 0.8, "bing": 1.0, "yahoo": 1.0}
 ANGLES_CACHE = "cache/angles.json"      # angle stories are checked every 3 hours and saved here
 ANGLES_REFRESH_HOURS = 3
-ANGLE_LOGIC_VERSION = 3
+ANGLE_LOGIC_VERSION = 2
 ANGLE_CAP = {"Scroll": 2, "The Wire": 2}  # no outlet may fill the Angles tab
 ANGLE_CAP_DEFAULT = 6
 
@@ -40,8 +40,6 @@ PF_RE = re.compile(r"\b(invest\w*|mutual funds?|sip|stocks?|shares?|sensex|nifty
 NOT_ANGLE = re.compile(r"\b(titans|ipl|cricket|score|live updates?|horoscope|weather|rain alert)\b", re.I)
 JUNK_TITLE = re.compile(r"^(search results|tag:|author:|archives?|page \d+|category:)|\|\s*page \d+|\bpage \d+$", re.I)
 PLACE_RE = re.compile(r"\b(gujarat\w*|kutch|kachchh|saurashtra|ahmedabad|surat|vadodara|baroda|rajkot|gandhinagar|bhavnagar|jamnagar|junagadh|gir (?:lions?|forest|national park)|somnath|dwarka|porbandar|morbi|bharuch|navsari|valsad|narmada|sabarmati|mehsana|banaskantha|sabarkantha|aravalli|kheda|panchmahal|dahod|godhra|bilkis|mundra|kandla|dholera|sanand|gift city|little rann|rann of kutch|maldhari|bhuj|amreli|surendranagar|botad|vibrant gujarat)\b", re.I)
-
-PLACE_GU = ["ગુજરાત", "કચ્છ", "સૌરાષ્ટ્ર", "અમદાવાદ", "સુરત", "વડોદરા", "રાજકોટ", "ગાંધીનગર", "ભાવનગર", "જામનગર", "જૂનાગઢ", "ભુજ", "નર્મદા", "ગીર"]
 
 # BBC-style ways of framing a story: explain it, show the people, show the consequences, show the numbers, show the debate
 ANGLE_TYPES = [
@@ -70,14 +68,14 @@ THEMES = [
 ]
 
 # ---- outlet names ----
-CANON = [("businessline", "The Hindu BusinessLine"), ("the hindu", "The Hindu"), ("times of india", "Times of India"), ("timesofindia", "Times of India"), ("indian express gujarati", "Indian Express Gujarati"),
+CANON = [("businessline", "The Hindu BusinessLine"), ("the hindu", "The Hindu"), ("times of india", "Times of India"), ("timesofindia", "Times of India"),
          ("new indian express", "New Indian Express"), ("indian express", "The Indian Express"), ("ndtv", "NDTV"), ("hindustan times", "Hindustan Times"),
          ("livemint", "Mint"), ("economic times", "The Economic Times"), ("business standard", "Business Standard"), ("moneycontrol", "Moneycontrol"),
          ("financial express", "The Financial Express"), ("divya bhaskar", "Divya Bhaskar"), ("gujarat samachar", "Gujarat Samachar"),
          ("tv9", "TV9 Gujarati"), ("news18", "News18"), ("india today", "India Today"), ("theprint", "ThePrint"), ("the print", "ThePrint"),
          ("the federal", "The Federal"), ("vtv", "VTV Gujarati"),
          ("mongabay", "Mongabay India"), ("down to earth", "Down To Earth"), ("indiaspend", "IndiaSpend"), ("better india", "The Better India"),
-         ("frontline", "Frontline"), ("bbc gujarati", "BBC Gujarati"), ("bbc", "BBC"), ("firstpost", "Firstpost"), ("news minute", "The News Minute"), ("newslaundry", "Newslaundry"),
+         ("frontline", "Frontline"), ("bbc", "BBC"), ("firstpost", "Firstpost"), ("news minute", "The News Minute"), ("newslaundry", "Newslaundry"),
          ("people's archive", "People's Archive of Rural India")]
 DOMAINS = [("frontline.thehindu.com", "Frontline"), ("india.mongabay.com", "Mongabay India"), ("downtoearth.org.in", "Down To Earth"),
            ("indiaspend.com", "IndiaSpend"), ("thebetterindia.com", "The Better India"), ("bbc.com", "BBC"), ("bbc.co.uk", "BBC"),
@@ -235,7 +233,8 @@ def throttle(engine):
             time.sleep(wait)
         _last[engine] = time.time()
 
-def fetch_url(url, eng):
+def fetch(feed):
+    url, eng = feed_url(feed), engine_of(feed)
     err = None
     for attempt in range(3):
         try:
@@ -243,7 +242,7 @@ def fetch_url(url, eng):
                 throttle(eng)
             req = Request(url, headers={"User-Agent": UA})
             with urlopen(req, timeout=25) as r:
-                return parse_feed(r.read()), None
+                return feed, parse_feed(r.read()), None
         except HTTPError as e:
             err = f"HTTPError: HTTP Error {e.code}"
             if e.code == 429:
@@ -255,18 +254,7 @@ def fetch_url(url, eng):
         except Exception as e:
             err = f"{type(e).__name__}: {e}"[:200]
             time.sleep(3)
-    return [], err
-
-def fetch(feed):
-    """Direct feed first. If it fails and the feed has a "fallback" search, use Google News for that one source."""
-    eng = engine_of(feed)
-    got, err = fetch_url(feed_url(feed), eng)
-    if (err or not got) and feed.get("fallback"):
-        backup = {"search": feed["fallback"], "lang": feed.get("lang", "en")}
-        got2, err2 = fetch_url(feed_url(backup), "google")
-        if got2:
-            return feed, got2, None, "google", True
-    return feed, got, err, eng, False
+    return feed, [], err
 
 # ---- helpers ----
 def norm(t):
@@ -317,12 +305,8 @@ def angle_check(title, summary, lang, feed):
     """Returns the angle types for a real, Gujarat-related feature story, or None for author pages, search pages and off-topic items."""
     if not title_ok(title) or NOT_ANGLE.search(title):
         return None
-    if not feed.get("local"):               # a feed marked "local" is already about Gujarat only
-        text = title + " " + summary
-        if lang == "en" and not PLACE_RE.search(text):
-            return None
-        if lang == "gu" and not any(w in text for w in PLACE_GU):
-            return None
+    if lang == "en" and not PLACE_RE.search(title + " " + summary):
+        return None
     types = find_types(title)
     if feed.get("angle_filter"):
         if not types:
@@ -501,4 +485,149 @@ def build_capsule(kind, clusters, now):
             used.add(id(c))
             stories.append({"title": its[0]["title"], "link": its[0]["link"], "summary": c["summary"], "count": len(its),
                             "sources": [{"name": i["source"], "link": i["link"]} for i in its], "latest": its[0]["published"],
-                            "cities": c["cities"],
+                            "cities": c["cities"], "lang": c["lang"], "fill": is_fill})
+        sections.append({"key": key, "label": label, "stories": stories})
+    return {"kind": kind, "title": "Morning News Capsule" if kind == "morning" else "Evening News Capsule",
+            "built": now.isoformat(), "from": frm.isoformat(), "to": to.isoformat(), "date_ist": now_ist.strftime("%Y-%m-%d"), "sections": sections}
+
+def update_capsules(clusters, now):
+    force = os.environ.get("CAPSULE_FORCE", "none").strip().lower()
+    now_ist = now.astimezone(IST)
+    today, hour = now_ist.strftime("%Y-%m-%d"), now_ist.hour
+    os.makedirs("capsules", exist_ok=True)
+    for kind, lo, hi in (("morning", 7, 12), ("evening", 13, 24)):      # prepared from 7:00 AM and from 1:00 PM India time
+        path = f"capsules/{kind}.json"
+        try:
+            done = json.load(open(path, encoding="utf-8")).get("date_ist")
+        except Exception:
+            done = None
+        if (lo <= hour < hi and done != today) or force in (kind, "both"):
+            cap = build_capsule(kind, clusters, now)
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(cap, f, ensure_ascii=False)
+            print(f"Prepared the {cap['title']}: " + ", ".join(f"{s['label']} {len(s['stories'])}" for s in cap["sections"]))
+
+# ---- main ----
+def main():
+    cfg = json.load(open("feeds.json", encoding="utf-8"))
+    feeds = [f for f in cfg["feeds"] if f.get("enabled", True)]
+    now = datetime.now(timezone.utc)
+    force = os.environ.get("CAPSULE_FORCE", "none").strip().lower()
+
+    # Angle stories change slowly, so they are checked every 3 hours and saved; the other sections are checked every run.
+    angle_feeds = [f for f in feeds if f.get("section") == "angles"]
+    other_feeds = [f for f in feeds if f.get("section") != "angles"]
+    sig = hashlib.md5((str(ANGLE_LOGIC_VERSION) + json.dumps(angle_feeds, sort_keys=True, ensure_ascii=False)).encode()).hexdigest()
+    cache = load_angles_cache()
+    fresh = bool(cache) and cache.get("sig") == sig and (now - iso(cache["fetched"])) < timedelta(hours=ANGLES_REFRESH_HOURS)
+    refresh = bool(angle_feeds) and (not fresh or force == "angles")
+
+    with ThreadPoolExecutor(max_workers=12) as ex:
+        results = list(ex.map(fetch, other_feeds + (angle_feeds if refresh else [])))
+
+    sections = {s: {"items": [], "extra": [], "seen": {}} for s in MAX_AGE_DAYS}
+    status = []
+    for feed, got, err in results:
+        sec = feed.get("section", "gujarat")
+        eng = engine_of(feed)
+        status.append({"name": feed["name"], "section": sec, "engine": eng, "ok": err is None and len(got) > 0, "count": len(got), "error": err})
+        bucket = sections[sec]
+        for it in got:
+            d = it["date"] or now
+            if d < now - timedelta(days=MAX_AGE_DAYS[sec]):
+                continue
+            link = unwrap_link(it["link"])
+            title, source = it["title"], it["source"]
+            if eng == "google" and " - " in title:      # Google News: "Headline - Publisher"
+                head, tail = title.rsplit(" - ", 1)
+                title, source = head, (source or tail)
+            if not source:
+                source = source_from_link(link) if eng in ("bing", "yahoo") else feed["name"]
+            source = canon(source)
+            lang = detect_lang(title)
+            if lang == "hi":
+                continue                                # no Hindi
+            if sec != "gujarat" and lang != "en" and not (sec == "angles" and lang == "gu"):
+                continue
+            summary = "" if eng == "google" else good_summary(it["summary"], title)
+            topics = find_topics(title) if sec == "gujarat" else []
+            themes, types, region = [], [], ""
+            if sec == "business" and not PF_RE.search(title + " " + it["summary"]):
+                continue
+            if sec == "angles":
+                types = angle_check(title, it["summary"], lang, feed)
+                if types is None:
+                    continue
+                themes = find_themes(title + " " + it["summary"])
+                region = find_region(title + " " + it["summary"])
+            low = title.lower()
+            rec = {
+                "title": title, "link": link, "source": source, "published": d.isoformat(), "lang": lang,
+                "cities": [c for c, ws in CITIES.items() if any(w in low or w in title for w in ws)] if sec == "gujarat" else [],
+                "topics": topics, "themes": themes, "section": sec, "summary": summary,
+            }
+            if sec == "angles":
+                rec["types"], rec["region"] = types, region
+            key = norm(title)
+            if not key:
+                continue
+            if key in bucket["seen"]:
+                first = bucket["seen"][key]             # same headline, another outlet: counted, not listed twice
+                if summary and not first["summary"]:
+                    first["summary"] = summary
+                bucket["extra"].append(rec)
+            else:
+                bucket["seen"][key] = rec
+                bucket["items"].append(rec)
+            for rel in it["related"]:                   # other outlets Google lists for the same story
+                rsrc, rtitle = canon(rel["source"]), rel["title"]
+                if rsrc and rtitle and rsrc != source and sec in ("gujarat", "national") and detect_lang(rtitle) != "hi":
+                    bucket["extra"].append({**rec, "title": rtitle, "link": rel["link"], "source": rsrc, "summary": "",
+                                            "topics": find_topics(rtitle) if sec == "gujarat" else []})
+
+    if refresh:
+        ang = sections["angles"]
+        ang["items"].sort(key=lambda x: x["published"], reverse=True)
+        ang["items"] = cap_angles(ang["items"])[:MAX_ITEMS["angles"]]
+        add_item_summaries(ang["items"])
+        save_angles_cache(sig, now, ang["items"], [s for s in status if s["section"] == "angles"])
+        print(f"Angle stories refreshed: {len(ang['items'])} kept")
+    elif cache and angle_feeds:
+        sections["angles"]["items"] = cache["items"]
+        status += [{**s, "cached": True} for s in cache["status"]]
+        print(f"Angle stories reused from {cache['fetched'][:16]} (next check after {ANGLES_REFRESH_HOURS} hours)")
+
+    if sum(len(b["items"]) for b in sections.values()) == 0:
+        print("No news could be fetched from any source. Keeping the previous site.", file=sys.stderr)
+        sys.exit(1)
+
+    items, clusters = [], []
+    for sec, b in sections.items():
+        b["items"].sort(key=lambda x: x["published"], reverse=True)
+        b["items"] = b["items"][:MAX_ITEMS[sec]]
+        if sec in MAX_CLUSTERS:
+            pool = sorted(b["items"] + b["extra"], key=lambda x: x["published"], reverse=True)
+            clusters += make_clusters(pool, sec, MAX_CLUSTERS[sec])
+        items += b["items"]
+    for r in items:
+        r.pop("_tk", None)
+
+    add_summaries(clusters, now)
+    update_capsules(clusters, now)
+
+    payload = {"updated": now.isoformat(), "items": items, "clusters": clusters, "feeds": status}
+    os.makedirs("site", exist_ok=True)
+    with open("site/news.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False)
+    shutil.copy("index.html", "site/index.html")
+    if os.path.isdir("capsules"):
+        shutil.copytree("capsules", "site/capsules", dirs_exist_ok=True)
+    ok = sum(1 for s in status if s["ok"])
+    withsum = sum(1 for c in clusters if c["summary"])
+    print(f"Saved {len(items)} stories and {len(clusters)} story groups ({withsum} with summaries) from {ok}/{len(status)} sources.")
+    for s in status:
+        if not s["ok"]:
+            print("  not working:", s["name"], f"[{s['engine']}]", "|", s["error"] or "no items")
+
+if __name__ == "__main__":
+    main()
