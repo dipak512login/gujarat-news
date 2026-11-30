@@ -1,0 +1,14 @@
+{
+  "_help": "Put the big stories of the day here. Each topic: name (shown on the page), keywords (English and Gujarati words; a story that contains any of them is a priority story), weight (1 to 5, higher goes first), until (optional last day, like 2026-12-15, after which the topic switches itself off), sections (optional: gujarat, national, angles). Priority stories are shown first in Top News, in the capsules and in Angles, whatever the number of outlets.",
+  "topics": [
+    {
+      "name": "Delimitation",
+      "keywords": [
+        "delimitation",
+        "સીમાંકન",
+        "પુનઃસીમાંકન"
+      ],
+      "weight": 5
+    }
+  ]
+}
