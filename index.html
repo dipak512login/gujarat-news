@@ -69,6 +69,7 @@ button.chip[aria-pressed=true]{background:var(--sec);color:var(--on);border-colo
 .rest .story{break-inside:avoid;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
 .kick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:700;color:var(--sec);margin-bottom:6px}
 .badge{background:var(--sec);color:var(--on);border-radius:999px;padding:0 10px;letter-spacing:.02em;text-transform:none;font-size:13px}
+.badge.prio{background:var(--gold);color:#16181d}
 .badge.soft{background:none;color:var(--muted);border:1px solid var(--line)}
 .hl{font-family:var(--serif);color:var(--ink);text-decoration:none;display:block;font-weight:600}
 .hl:hover{text-decoration:underline;text-decoration-thickness:2px;text-decoration-color:var(--sec);text-underline-offset:4px}
@@ -115,6 +116,7 @@ button.chip[aria-pressed=true]{background:var(--sec);color:var(--on);border-colo
 .card .hl{font-size:20px;line-height:1.28}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .tag.type{background:var(--c-ang);color:var(--on);border-color:var(--c-ang)}
+.tag.prio{background:var(--gold);color:#16181d;border-color:var(--gold)}
 .tag.place{color:var(--muted);border-color:var(--line)}
 .card .by b{color:var(--ink)}
 
@@ -181,6 +183,11 @@ footer li{display:block;padding:3px 0;border:0}
     <div class="row" id="regions" role="group" aria-label="Region"></div>
     <div class="row" id="cities" role="group" aria-label="City"></div>
     <div class="row" id="langs" role="group" aria-label="Language"></div>
+    <div class="row" id="allage" role="group" aria-label="How recent"></div>
+    <div class="row" id="prio" role="group" aria-label="Priority"></div>
+    <div class="row" id="boostrow">
+      <input type="search" id="boost" placeholder="Boost a topic for yourself, for example: delimitation" aria-label="Boost a topic">
+    </div>
   </div>
 
   <div class="hint" id="hint"></div>
@@ -204,6 +211,9 @@ const opts=(list,all)=>list.map(x=>x===""?["",all]:[x,x]);
 const TYPES=opts(["","Explainer","Human story","Impact","Data & analysis","Debate","Feature"],"All angle types");
 const THEMES=opts(["","Women","Environment & Energy","Farming & Rural","Economy & Work","Society & Culture","Health & Education","Cities & Infra"],"All themes");
 const REGIONS=opts(["","Statewide","Kutch","Saurashtra","North Gujarat","Central Gujarat","South Gujarat","Ahmedabad & Gandhinagar"],"All regions");
+const ALLAGES=[["6","Last 6 hours"],["12","Last 12 hours"],["24","Last 24 hours"],["36","Last 36 hours"]];
+const PRIOS=[["","All angle stories"],["1","★ Priority topics only"]];
+const FILL_HOURS=12;            // "Next best" stories are never older than this
 const MIN_STORIES=10;
 const SECS={
   gujarat:{label:"Gujarat",src:"gujarat",topic:"",lang:true,city:true,win:"2h",min:"2",color:"--c-guj",hint:"Gujarat stories that several outlets are covering, in English and Gujarati. Headlines are matched within each language, so the same event may appear once per language."},
@@ -212,8 +222,8 @@ const SECS={
   politics:{label:"Politics",src:"gujarat",topic:"politics",lang:true,city:true,win:"2h",min:"1",color:"--c-pol",hint:"Gujarat political stories, picked by keywords such as BJP, Congress, minister and election."},
   business:{label:"Business & Wealth",src:"business",topic:"",lang:false,city:false,win:"24h",min:"1",color:"--c-biz",hint:"All-India personal finance and wealth stories, English only: investing, tax, savings, loans and money."}
 };
-const SEC_COLOR={gujarat:"--c-guj",national:"--c-nat",crime:"--c-crime",politics:"--c-pol",business:"--c-biz"};
-const state={data:null,caps:{morning:null,evening:null},view:"top",sec:"gujarat",win:"2h",min:"2",age:"14",type:"",theme:"",region:"",city:"",lang:"",src:"",q:""};
+const SEC_COLOR={priority:"--c-cap",gujarat:"--c-guj",national:"--c-nat",crime:"--c-crime",politics:"--c-pol",business:"--c-biz"};
+const state={data:null,caps:{morning:null,evening:null},view:"top",sec:"gujarat",win:"2h",min:"2",age:"14",allage:"24",prio:"",boost:"",type:"",theme:"",region:"",city:"",lang:"",src:"",q:""};
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 
@@ -229,7 +239,7 @@ function chips(id,opts,key){
 }
 function allChips(){
   chips("windows",WINDOWS,"win");chips("mins",MINS,"min");chips("ages",AGES,"age");chips("types",TYPES,"type");chips("themes",THEMES,"theme");chips("regions",REGIONS,"region");
-  chips("cities",[["","All Gujarat"],...CITIES.map(c=>[c,c])],"city");chips("langs",LANGS,"lang");
+  chips("cities",[["","All Gujarat"],...CITIES.map(c=>[c,c])],"city");chips("langs",LANGS,"lang");chips("allage",ALLAGES,"allage");chips("prio",PRIOS,"prio");
 }
 const secBtns={};
 Object.keys(SECS).forEach(k=>{
@@ -270,7 +280,7 @@ function render(){
   show("windows",v==="top");show("mins",v==="top");
   show("ages",v==="angles");show("types",v==="angles");show("themes",v==="angles");show("regions",v==="angles");
   show("cities",v==="all"||(v==="top"&&cfg.city));
-  show("langs",v==="all"||v==="angles"||(v==="top"&&cfg.lang));
+  show("langs",v==="all"||v==="angles"||(v==="top"&&cfg.lang));show("allage",v==="all");show("prio",v==="angles");show("boostrow",v==="top");
   $("src").hidden=v!=="all";
   $("page").innerHTML="";setNote("");$("count").textContent="";
   if(v==="top")renderTop(d,cfg);
@@ -284,6 +294,7 @@ function story(r,cfg,extra){
   const kick=el("div","kick");
   kick.append(cfg.label+(r.c.cities.length&&cfg.city?" · "+r.c.cities.join(", "):""));
   kick.append(el("span","badge",r.items.length+(r.items.length===1?" outlet":" outlets")));
+  if(r.prio&&r.prio.length)kick.append(el("span","badge prio","★ Priority: "+r.prio.join(", ")));
   if(r.fill)kick.append(el("span","badge soft","Next best"));
   const h=el("a","hl",r.items[0].title);h.href=r.items[0].link;h.target="_blank";h.rel="noopener noreferrer";
   a.append(kick,h);
@@ -298,33 +309,45 @@ function story(r,cfg,extra){
   return a;
 }
 
+function boostWords(){return state.boost.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);}
+
 function topRows(d,cfg){
-  const q=state.q.trim().toLowerCase(),from=windowStart(),min=+state.min,day=Date.now()-86400000;
+  const q=state.q.trim().toLowerCase(),from=windowStart(),min=+state.min,fillFrom=Date.now()-FILL_HOURS*3600000,bw=boostWords();
   const ts=i=>new Date(i.published).getTime();
-  const t1=[],t2=[],t3=[];
+  const pr=[],t1=[],t2=[],t3=[];
   (d.clusters||[]).forEach(c=>{
     if(c.section!==cfg.src)return;
     if(cfg.topic&&!c.topics.includes(cfg.topic))return;
     if(cfg.city&&state.city&&!c.cities.includes(state.city))return;
     if(cfg.lang&&state.lang&&c.lang!==state.lang)return;
     if(q&&!c.items.some(i=>i.title.toLowerCase().includes(q))&&!(c.summary||"").toLowerCase().includes(q))return;
+    const names=(c.priority||[]).slice();let weight=c.boost||0;
+    if(bw.length){
+      const text=(c.title+" "+(c.summary||"")+" "+c.items.map(i=>i.title).join(" ")).toLowerCase();
+      bw.forEach(k=>{if(text.includes(k)){if(!names.includes(k))names.push(k);weight=Math.max(weight,3);}});
+    }
     const w=c.items.filter(i=>ts(i)>=from);
+    if(names.length){pr.push({c,items:w.length?w:c.items,fill:false,prio:names,weight});return;}
     if(w.length&&w.length>=min)t1.push({c,items:w,fill:false});
     else if(w.length)t2.push({c,items:w,fill:true});
-    else{const dd=c.items.filter(i=>ts(i)>=day);if(dd.length)t3.push({c,items:dd,fill:true});}
+    else{const dd=c.items.filter(i=>ts(i)>=fillFrom);if(dd.length)t3.push({c,items:dd,fill:true});}
   });
   const sorter=(a,b)=>b.items.length-a.items.length||ts(b.items[0])-ts(a.items[0]);
-  [t1,t2,t3].forEach(a=>a.sort(sorter));
-  let rows=t1.slice(0,25);const main=rows.length;
+  pr.sort((a,b)=>b.weight-a.weight||sorter(a,b));[t1,t2,t3].forEach(a=>a.sort(sorter));
+  const prio=pr.slice(0,8);
+  let rows=prio.concat(t1).slice(0,25);const main=rows.length;
   if(rows.length<MIN_STORIES)rows=rows.concat(t2,t3).slice(0,MIN_STORIES);
-  return {rows,main};
+  return {rows,main,prio:prio.length};
 }
 
 function renderTop(d,cfg){
-  const {rows,main}=topRows(d,cfg);
+  const {rows,main,prio}=topRows(d,cfg);
   $("hint").textContent=cfg.hint;
   $("count").textContent=rows.length+(rows.length===1?" story":" stories");
-  if(main<MIN_STORIES&&rows.length)setNote("Only "+main+" "+(main===1?"story matches":"stories match")+" your window and outlet filter. To reach "+MIN_STORIES+", the stories marked Next best have fewer outlets or are a little older.");
+  const notes=[];
+  if(prio)notes.push(prio+" priority "+(prio===1?"story is":"stories are")+" shown first, whatever the number of outlets.");
+  if(main<MIN_STORIES&&rows.length)notes.push("Only "+main+" "+(main===1?"story matches":"stories match")+" your window and outlet filter. To reach "+MIN_STORIES+", the stories marked Next best have fewer outlets or are up to "+FILL_HOURS+" hours older.");
+  setNote(notes.join(" "));
   if(!rows.length){setMsg("Nothing matches yet. Try a longer time window, fewer required outlets, or a different language.");}
   else{
     setMsg("");
@@ -344,7 +367,7 @@ function renderOutlets(d,cfg){
     (!cfg.topic||(i.topics||[]).includes(cfg.topic))&&(!cfg.city||!state.city||i.cities.includes(state.city))&&
     (!cfg.lang||!state.lang||i.lang===state.lang)&&(!q||i.title.toLowerCase().includes(q)));
   let label=WINDOWS.find(w=>w[0]===state.win)[1],rows=pick(windowStart());
-  if(rows.length<8){rows=pick(Date.now()-86400000);label="Last 24 hours";}
+  if(rows.length<8){rows=pick(Date.now()-FILL_HOURS*3600000);label="Last "+FILL_HOURS+" hours";}
   if(!rows.length)return;
   const by=new Map();
   rows.forEach(i=>{if(!by.has(i.source))by.set(i.source,[]);by.get(i.source).push(i);});
@@ -370,6 +393,7 @@ function capStory(st,n,lead,color){
   kick.append(el("span","badge",st.count+(st.count===1?" outlet":" outlets")));
   if(st.lang==="gu")kick.append(el("span","tag","ગુજરાતી"));
   if(st.cities&&st.cities.length)kick.append(st.cities.join(", "));
+  if(st.priority&&st.priority.length)kick.append(el("span","badge prio","★ "+st.priority.join(", ")));
   if(st.fill)kick.append(el("span","badge soft","Earlier"));
   const h=el("a","hl",st.title);h.href=st.link;h.target="_blank";h.rel="noopener noreferrer";
   a.append(kick,h);
@@ -411,12 +435,12 @@ function renderAngles(d){
   const q=state.q.trim().toLowerCase(),from=Date.now()-(+state.age)*86400000;
   let rows=d.items.filter(i=>i.section==="angles"&&new Date(i.published)>=from&&
     (!state.type||(i.types||[]).includes(state.type))&&(!state.theme||(i.themes||[]).includes(state.theme))&&
-    (!state.region||i.region===state.region)&&(!state.lang||i.lang===state.lang)&&
+    (!state.region||i.region===state.region)&&(!state.lang||i.lang===state.lang)&&(!state.prio||(i.priority||[]).length>0)&&
     (!q||i.title.toLowerCase().includes(q)||(i.summary||"").toLowerCase().includes(q)));
   // mix the outlets: one story from each outlet first, then the second story from each, and so on
   const seen={};
   rows=rows.map(i=>{seen[i.source]=(seen[i.source]||0)+1;return {i,rank:seen[i.source]};})
-    .sort((a,b)=>a.rank-b.rank||new Date(b.i.published)-new Date(a.i.published)).map(x=>x.i);
+    .sort((a,b)=>((b.i.priority||[]).length>0)-((a.i.priority||[]).length>0)||a.rank-b.rank||new Date(b.i.published)-new Date(a.i.published)).map(x=>x.i);
   $("hint").textContent="Features, explainers and ground reports about Gujarat that other outlets have already published, framed the way newsrooms like the BBC do: Explainer (why and how), Human story (real people), Impact (consequences), Data & analysis, and Debate (perspectives). Use them as inspiration for your own angles.";
   $("count").textContent=rows.length+(rows.length===1?" story":" stories");
   if(!rows.length){setMsg("No angle stories match. Try a longer time range, All themes, All regions or All angle types.");return;}
@@ -425,6 +449,7 @@ function renderAngles(d){
   rows.forEach(i=>{
     const c=el("article","card");
     const tags=el("div","tags");
+    (i.priority||[]).forEach(t=>tags.append(el("span","tag prio","★ "+t)));
     (i.types||[]).forEach(t=>tags.append(el("span","tag type",t)));
     (i.themes||[]).forEach(t=>tags.append(el("span","tag",t)));
     if(i.region&&i.region!=="Statewide")tags.append(el("span","tag place",i.region));
@@ -439,10 +464,11 @@ function renderAngles(d){
 
 function renderAll(d){
   const q=state.q.trim().toLowerCase();
-  const rows=d.items.filter(i=>i.section==="gujarat"&&
+  const since=Date.now()-(+state.allage)*3600000;
+  const rows=d.items.filter(i=>i.section==="gujarat"&&new Date(i.published)>=since&&
     (!state.city||i.cities.includes(state.city))&&(!state.lang||i.lang===state.lang)&&
     (!state.src||i.source===state.src)&&(!q||i.title.toLowerCase().includes(q)||(i.summary||"").toLowerCase().includes(q)));
-  $("hint").textContent="Every Gujarat headline from all sources, newest first.";
+  $("hint").textContent="Every Gujarat headline from all sources, newest first. Stories older than 36 hours are not kept.";
   $("count").textContent=rows.length+(rows.length===1?" story":" stories");
   if(!rows.length){setMsg("No stories match these filters.");return;}
   setMsg("");
@@ -453,6 +479,7 @@ function renderAll(d){
     const box=el("div");
     const a=el("a","hl",i.title);a.href=i.link;a.target="_blank";a.rel="noopener noreferrer";
     const meta=el("div","meta");meta.append(el("b",null,i.source),i.cities.length?" · "+i.cities.join(", "):"");
+    if((i.priority||[]).length)meta.append(" · ",el("span","tag prio","★ "+i.priority.join(", ")));
     box.append(a,meta);
     if(i.summary)box.append(el("p","sum",i.summary));
     li.append(t,box);ul.append(li);
@@ -501,6 +528,8 @@ async function load(){
     m.textContent="The news file could not be loaded. If you opened this file directly from your computer, open the website link from GitHub instead.";
   }
 }
+try{state.boost=localStorage.getItem("boost")||"";$("boost").value=state.boost;}catch(e){}
+$("boost").addEventListener("input",e=>{state.boost=e.target.value;try{localStorage.setItem("boost",state.boost);}catch(err){}render();});
 $("q").addEventListener("input",e=>{state.q=e.target.value;render();});
 $("src").addEventListener("change",e=>{state.src=e.target.value;render();});
 allChips();
