@@ -11,7 +11,7 @@ from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 
 IST = timezone(timedelta(hours=5, minutes=30))
-MAX_AGE_DAYS = {"gujarat": 3, "national": 2, "business": 3, "angles": 30}
+MAX_AGE_HOURS = {"gujarat": 36, "national": 30, "business": 48, "angles": 24 * 30}   # older stories are dropped
 MAX_ITEMS = {"gujarat": 700, "national": 300, "business": 200, "angles": 220}
 MAX_CLUSTERS = {"gujarat": 300, "national": 200, "business": 120}
 UA = "Mozilla/5.0 (compatible; GujaratNewsDashboard/3.0)"
@@ -19,9 +19,11 @@ GN_LANG = {"en": "hl=en-IN&gl=IN&ceid=IN:en", "gu": "hl=gu&gl=IN&ceid=IN:gu"}
 GAPS = {"google": 0.8, "bing": 1.0, "yahoo": 1.0}
 ANGLES_CACHE = "cache/angles.json"      # angle stories are checked every 3 hours and saved here
 ANGLES_REFRESH_HOURS = 3
-ANGLE_LOGIC_VERSION = 2
+ANGLE_LOGIC_VERSION = 4
 ANGLE_CAP = {"Scroll": 2, "The Wire": 2}  # no outlet may fill the Angles tab
 ANGLE_CAP_DEFAULT = 6
+PRIORITIES_FILE = "priorities.json"       # the big stories you want pushed to the top, whatever the outlet count
+PRIORITY_WEIGHTS = {}
 
 CITIES = {
     "Ahmedabad":   ["ahmedabad", "અમદાવાદ"],
@@ -40,6 +42,8 @@ PF_RE = re.compile(r"\b(invest\w*|mutual funds?|sip|stocks?|shares?|sensex|nifty
 NOT_ANGLE = re.compile(r"\b(titans|ipl|cricket|score|live updates?|horoscope|weather|rain alert)\b", re.I)
 JUNK_TITLE = re.compile(r"^(search results|tag:|author:|archives?|page \d+|category:)|\|\s*page \d+|\bpage \d+$", re.I)
 PLACE_RE = re.compile(r"\b(gujarat\w*|kutch|kachchh|saurashtra|ahmedabad|surat|vadodara|baroda|rajkot|gandhinagar|bhavnagar|jamnagar|junagadh|gir (?:lions?|forest|national park)|somnath|dwarka|porbandar|morbi|bharuch|navsari|valsad|narmada|sabarmati|mehsana|banaskantha|sabarkantha|aravalli|kheda|panchmahal|dahod|godhra|bilkis|mundra|kandla|dholera|sanand|gift city|little rann|rann of kutch|maldhari|bhuj|amreli|surendranagar|botad|vibrant gujarat)\b", re.I)
+
+PLACE_GU = ["ગુજરાત", "કચ્છ", "સૌરાષ્ટ્ર", "અમદાવાદ", "સુરત", "વડોદરા", "રાજકોટ", "ગાંધીનગર", "ભાવનગર", "જામનગર", "જૂનાગઢ", "ભુજ", "નર્મદા", "ગીર"]
 
 # BBC-style ways of framing a story: explain it, show the people, show the consequences, show the numbers, show the debate
 ANGLE_TYPES = [
@@ -256,6 +260,50 @@ def fetch(feed):
             time.sleep(3)
     return feed, [], err
 
+# ---- priority topics (editable in priorities.json) ----
+def load_priorities(now):
+    try:
+        data = json.load(open(PRIORITIES_FILE, encoding="utf-8"))
+    except Exception:
+        return []
+    today = now.astimezone(IST).strftime("%Y-%m-%d")
+    out = []
+    for t in data.get("topics", []):
+        kws = [k.strip() for k in t.get("keywords", []) if str(k).strip()]
+        if not t.get("name") or not kws:
+            continue
+        if t.get("until") and str(t["until"]) < today:      # expired topic
+            continue
+        rx = [re.compile(r"\b" + re.escape(k) + r"\b", re.I) if re.search(r"[A-Za-z]", k) else re.compile(re.escape(k)) for k in kws]
+        out.append({"name": t["name"], "keywords": kws, "weight": int(t.get("weight", 3)),
+                    "sections": t.get("sections", ["gujarat", "national", "angles"]), "rx": rx})
+    return out
+
+def match_priority(text, sec, topics):
+    return [t["name"] for t in topics if sec in t["sections"] and any(rx.search(text) for rx in t["rx"])]
+
+def priority_feeds(topics):
+    """For each priority topic, add searches so the topic is covered properly in every section."""
+    feeds = []
+    for t in topics:
+        en = [k for k in t["keywords"] if re.search(r"[A-Za-z]", k)]
+        gu = [k for k in t["keywords"] if not re.search(r"[A-Za-z]", k)]
+        q = lambda ws: "(" + " OR ".join('"%s"' % w if " " in w else w for w in ws) + ")"
+        tag, secs = t["name"], t["sections"]
+        angle_words = '(explained OR analysis OR impact OR "what it means" OR how OR why OR opinion)'
+        if en and "national" in secs:
+            feeds.append({"name": f"Priority: {tag} (national)", "section": "national", "lang": "en", "search": f"{q(en)} when:1d"})
+        if en and "gujarat" in secs:
+            feeds.append({"name": f"Priority: {tag} (Gujarat)", "section": "gujarat", "lang": "en", "search": f"Gujarat {q(en)} when:1d"})
+        if gu and "gujarat" in secs:
+            feeds.append({"name": f"Priority: {tag} (Gujarati)", "section": "gujarat", "lang": "gu", "search": f"{q(gu)} when:1d"})
+        if en and "angles" in secs:
+            feeds.append({"name": f"Priority angles: {tag}", "section": "angles", "lang": "en", "search": f"{q(en)} {angle_words} when:7d", "angle_filter": True, "any_place": True})
+            feeds.append({"name": f"Priority angles: {tag} and Gujarat", "section": "angles", "lang": "en", "search": f"Gujarat {q(en)} {angle_words} when:14d", "angle_filter": True})
+        if gu and "angles" in secs:
+            feeds.append({"name": f"Priority angles: {tag} (Gujarati)", "section": "angles", "lang": "gu", "search": f"{q(gu)} when:14d", "any_place": True})
+    return feeds
+
 # ---- helpers ----
 def norm(t):
     return re.sub(r"[^\w\u0A80-\u0AFF\u0900-\u097F]+", "", t.lower())[:70]
@@ -305,8 +353,11 @@ def angle_check(title, summary, lang, feed):
     """Returns the angle types for a real, Gujarat-related feature story, or None for author pages, search pages and off-topic items."""
     if not title_ok(title) or NOT_ANGLE.search(title):
         return None
-    if lang == "en" and not PLACE_RE.search(title + " " + summary):
-        return None
+    if not feed.get("any_place"):           # priority-topic searches are not limited to Gujarat places
+        if lang == "en" and not PLACE_RE.search(title + " " + summary):
+            return None
+        if lang == "gu" and not any(w in title + summary for w in PLACE_GU):
+            return None
     types = find_types(title)
     if feed.get("angle_filter"):
         if not types:
@@ -364,6 +415,8 @@ def make_clusters(recs, section, limit):
         out.append({
             "section": section, "title": rows[0]["title"], "lang": rows[0]["lang"], "latest": rows[0]["published"],
             "summary": max(sums, key=len) if sums else "",
+            "priority": sorted({p for r in g for p in r.get("priority", [])}),
+            "boost": max([PRIORITY_WEIGHTS.get(p, 1) for r in g for p in r.get("priority", [])], default=0),
             "cities": sorted({c for r in g for c in r["cities"]}),
             "topics": sorted({t for r in g for t in r["topics"]}),
             "items": [{"title": r["title"], "link": r["link"], "source": r["source"], "published": r["published"]} for r in rows],
@@ -442,7 +495,7 @@ def save_angles_cache(sig, now, items, status):
         json.dump({"sig": sig, "fetched": now.isoformat(), "items": items, "status": status}, f, ensure_ascii=False)
 
 # ---- News Capsules ----
-CAPSULE_PLAN = [("gujarat", "Gujarat", 12, ""), ("national", "National", 6, ""), ("crime", "Crime (Gujarat)", 4, "crime"),
+CAPSULE_PLAN = [("priority", "Priority topics", 6, ""), ("gujarat", "Gujarat", 12, ""), ("national", "National", 6, ""), ("crime", "Crime (Gujarat)", 4, "crime"),
                 ("politics", "Politics (Gujarat)", 4, "politics"), ("business", "Business & Wealth", 3, "")]
 
 def iso(s):
@@ -461,15 +514,19 @@ def build_capsule(kind, clusters, now):
     used, sections = set(), []
     for key, label, n, topic in CAPSULE_PLAN:
         src = key if key in ("national", "business") else "gujarat"
-        ok = lambda c: c["section"] == src and id(c) not in used and (not topic or topic in c["topics"])
+        if key == "priority":
+            ok = lambda c: c["section"] in ("gujarat", "national") and c.get("priority") and id(c) not in used
+        else:
+            ok = lambda c: c["section"] == src and id(c) not in used and (not topic or topic in c["topics"])
+        rank = (lambda c, its: (c.get("boost", 0), len(its), c["latest"])) if key == "priority" else (lambda c, its: (0, len(its), c["latest"]))
         main = []
         for c in clusters:
             if ok(c):
                 its = [i for i in c["items"] if frm <= iso(i["published"]) <= to]
                 if its:
-                    main.append((len(its), c["latest"], c, its))
-        main.sort(key=lambda x: (x[0], x[1]), reverse=True)
-        chosen = [(c, its, False) for _, _, c, its in main[:n]]
+                    main.append((rank(c, its), c, its))
+        main.sort(key=lambda x: x[0], reverse=True)
+        chosen = [(c, its, False) for _, c, its in main[:n]]
         if len(chosen) < n:                     # not enough in the window: add the next best from the last 24 hours
             have = {id(c) for c, _, _ in chosen}
             fill = []
@@ -477,15 +534,17 @@ def build_capsule(kind, clusters, now):
                 if ok(c) and id(c) not in have:
                     its = [i for i in c["items"] if iso(i["published"]) >= day_ago]
                     if its:
-                        fill.append((len(its), c["latest"], c, its))
-            fill.sort(key=lambda x: (x[0], x[1]), reverse=True)
-            chosen += [(c, its, True) for _, _, c, its in fill[:n - len(chosen)]]
+                        fill.append((rank(c, its), c, its))
+            fill.sort(key=lambda x: x[0], reverse=True)
+            chosen += [(c, its, True) for _, c, its in fill[:n - len(chosen)]]
         stories = []
         for c, its, is_fill in chosen:
             used.add(id(c))
             stories.append({"title": its[0]["title"], "link": its[0]["link"], "summary": c["summary"], "count": len(its),
                             "sources": [{"name": i["source"], "link": i["link"]} for i in its], "latest": its[0]["published"],
-                            "cities": c["cities"], "lang": c["lang"], "fill": is_fill})
+                            "cities": c["cities"], "lang": c["lang"], "fill": is_fill, "priority": c.get("priority", [])})
+        if key == "priority" and stories:
+            label = "Priority: " + ", ".join(sorted({p for st in stories for p in st["priority"]}))
         sections.append({"key": key, "label": label, "stories": stories})
     return {"kind": kind, "title": "Morning News Capsule" if kind == "morning" else "Evening News Capsule",
             "built": now.isoformat(), "from": frm.isoformat(), "to": to.isoformat(), "date_ist": now_ist.strftime("%Y-%m-%d"), "sections": sections}
@@ -513,11 +572,17 @@ def main():
     feeds = [f for f in cfg["feeds"] if f.get("enabled", True)]
     now = datetime.now(timezone.utc)
     force = os.environ.get("CAPSULE_FORCE", "none").strip().lower()
+    prios = load_priorities(now)
+    PRIORITY_WEIGHTS.clear()
+    PRIORITY_WEIGHTS.update({t["name"]: t["weight"] for t in prios})
+    feeds = feeds + priority_feeds(prios)
+    if prios:
+        print("Priority topics:", ", ".join(f"{t['name']} (weight {t['weight']})" for t in prios))
 
     # Angle stories change slowly, so they are checked every 3 hours and saved; the other sections are checked every run.
     angle_feeds = [f for f in feeds if f.get("section") == "angles"]
     other_feeds = [f for f in feeds if f.get("section") != "angles"]
-    sig = hashlib.md5((str(ANGLE_LOGIC_VERSION) + json.dumps(angle_feeds, sort_keys=True, ensure_ascii=False)).encode()).hexdigest()
+    sig = hashlib.md5((str(ANGLE_LOGIC_VERSION) + json.dumps(angle_feeds, sort_keys=True, ensure_ascii=False) + json.dumps([(t["name"], t["keywords"], t["weight"], t["sections"]) for t in prios], ensure_ascii=False)).encode()).hexdigest()
     cache = load_angles_cache()
     fresh = bool(cache) and cache.get("sig") == sig and (now - iso(cache["fetched"])) < timedelta(hours=ANGLES_REFRESH_HOURS)
     refresh = bool(angle_feeds) and (not fresh or force == "angles")
@@ -525,7 +590,7 @@ def main():
     with ThreadPoolExecutor(max_workers=12) as ex:
         results = list(ex.map(fetch, other_feeds + (angle_feeds if refresh else [])))
 
-    sections = {s: {"items": [], "extra": [], "seen": {}} for s in MAX_AGE_DAYS}
+    sections = {s: {"items": [], "extra": [], "seen": {}} for s in MAX_AGE_HOURS}
     status = []
     for feed, got, err in results:
         sec = feed.get("section", "gujarat")
@@ -534,7 +599,7 @@ def main():
         bucket = sections[sec]
         for it in got:
             d = it["date"] or now
-            if d < now - timedelta(days=MAX_AGE_DAYS[sec]):
+            if d < now - timedelta(hours=MAX_AGE_HOURS[sec]):
                 continue
             link = unwrap_link(it["link"])
             title, source = it["title"], it["source"]
@@ -561,8 +626,9 @@ def main():
                 themes = find_themes(title + " " + it["summary"])
                 region = find_region(title + " " + it["summary"])
             low = title.lower()
+            prio = match_priority(title + " " + it["summary"], sec, prios) if sec in ("gujarat", "national", "angles") else []
             rec = {
-                "title": title, "link": link, "source": source, "published": d.isoformat(), "lang": lang,
+                "title": title, "link": link, "source": source, "published": d.isoformat(), "lang": lang, "priority": prio,
                 "cities": [c for c, ws in CITIES.items() if any(w in low or w in title for w in ws)] if sec == "gujarat" else [],
                 "topics": topics, "themes": themes, "section": sec, "summary": summary,
             }
