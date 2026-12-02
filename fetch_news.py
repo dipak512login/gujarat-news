@@ -1,7 +1,6 @@
 """Fetches every feed in feeds.json, groups headlines about the same story,
-adds summaries, prepares the Morning / Evening News Capsules, fetches top Gujarati
-news YouTube videos by channel, and builds the website folder 'site/'.
-Uses only Python's standard library."""
+adds summaries, prepares the Morning / Evening News Capsules, and builds the
+website folder 'site/'. Uses only Python's standard library."""
 import json, re, html, shutil, sys, os, time, threading, hashlib
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -12,31 +11,24 @@ from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 
 IST = timezone(timedelta(hours=5, minutes=30))
-MAX_AGE_HOURS = {"gujarat": 24, "national": 24, "business": 24, "angles": 24 * 30}
-MAX_ITEMS = {"gujarat": 800, "national": 300, "business": 200, "angles": 220}
+MAX_AGE_HOURS = {"gujarat": 24, "national": 24, "business": 36, "angles": 24 * 30}   # older stories are dropped
+MAX_ITEMS = {"gujarat": 700, "national": 300, "business": 200, "angles": 220}
 MAX_CLUSTERS = {"gujarat": 300, "national": 200, "business": 120}
-
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+UA = "Mozilla/5.0 (compatible; GujaratNewsDashboard/3.0)"
 GN_LANG = {"en": "hl=en-IN&gl=IN&ceid=IN:en", "gu": "hl=gu&gl=IN&ceid=IN:gu"}
-GAPS = {"google": 1.8, "bing": 1.2, "yahoo": 1.2}
-
-ANGLES_CACHE = "cache/angles.json"
+GAPS = {"google": 0.8, "bing": 1.0, "yahoo": 1.0}
+ANGLES_CACHE = "cache/angles.json"      # angle stories are checked every 3 hours and saved here
 ANGLES_REFRESH_HOURS = 3
-ANGLE_LOGIC_VERSION = 6
-ANGLE_CAP = {"Scroll": 2, "The Wire": 2}
+ANGLE_LOGIC_VERSION = 5
+ANGLE_CAP = {"Scroll": 2, "The Wire": 2}  # no outlet may fill the Angles tab
 ANGLE_CAP_DEFAULT = 6
-
-YT_CHANNELS_FILE = "youtube_channels.json"
-YT_CACHE = "cache/youtube_top10.json"
-YT_REFRESH_MINUTES = 45
-
-PRIORITIES_FILE = "priorities.json"
+PRIORITIES_FILE = "priorities.json"       # the big stories you want pushed to the top, whatever the outlet count
 PRIORITY_WEIGHTS = {}
-TRUSTED_FILE = "trusted_sources.json"
+TRUSTED_FILE = "trusted_sources.json"     # only outlets on this list are kept
 TRENDS_FILE = "trends.json"
 EXPLAINER_CACHE = "cache/explainers.json"
 EXPLAINER_REFRESH_MINUTES = 90
-EXPLAINER_MODEL = os.environ.get("EXPLAINER_MODEL", "claude-sonnet-4-5")
+EXPLAINER_MODEL = os.environ.get("EXPLAINER_MODEL", "claude-sonnet-5-5")
 TRUSTED = set()
 
 CITIES = {
@@ -55,24 +47,11 @@ POL_GU = ["ભાજપ", "કોંગ્રેસ", "ચૂંટણી", "મ
 PF_RE = re.compile(r"\b(invest\w*|mutual funds?|sip|stocks?|shares?|sensex|nifty|ipo|tax\w*|itr|savings?|fixed deposits?|fd|ppf|nps|epf|pension|retire\w*|loans?|emi|credit card|credit score|cibil|insurance|gold|silver|wealth\w*|rich\w*|billionaires?|millionaires?|net worth|salary|personal finance|financial plann\w*|real estate|property|interest rates?|rbi|banks?|money|rupee|inflation|budget|dividend|bonds?|etf|crypto\w*|bitcoin)\b", re.I)
 NOT_ANGLE = re.compile(r"\b(titans|ipl|cricket|score|live updates?|horoscope|weather|rain alert)\b", re.I)
 JUNK_TITLE = re.compile(r"^(search results|tag:|author:|archives?|page \d+|category:)|\|\s*page \d+|\bpage \d+$", re.I)
+PLACE_RE = re.compile(r"\b(gujarat\w*|kutch|kachchh|saurashtra|ahmedabad|surat|vadodara|baroda|rajkot|gandhinagar|bhavnagar|jamnagar|junagadh|gir (?:lions?|forest|national park)|somnath|dwarka|porbandar|morbi|bharuch|navsari|valsad|vapi|nadiad|gandhidham|palanpur|narmada|sabarmati|mehsana|banaskantha|sabarkantha|aravalli|kheda|panchmahal|dahod|godhra|bilkis|mundra|kandla|dholera|sanand|gift city|little rann|rann of kutch|maldhari|bhuj|amreli|surendranagar|botad|vibrant gujarat)\b", re.I)
 
-PLACE_RE = re.compile(
-    r"\b(gujarat\w*|kutch|kachchh|saurashtra|ahmedabad|surat|vadodara|baroda|rajkot|gandhinagar|"
-    r"bhavnagar|jamnagar|junagadh|gir (?:lions?|forest|national park)|somnath|dwarka|porbandar|"
-    r"morbi|bharuch|navsari|valsad|vapi|nadiad|gandhidham|anjar|palanpur|mehsana|patan|banaskantha|"
-    r"sabarkantha|aravalli|kheda|anand|panchmahal|dahod|godhra|chhota udepur|mahisagar|tapi|dang|"
-    r"botad|surendranagar|amreli|bilkis|mundra|kandla|dholera|sanand|gift city|little rann|rann of kutch|"
-    r"maldhari|bhuj|vibrant gujarat)\b",
-    re.I,
-)
-PLACE_GU = [
-    "ગુજરાત", "કચ્છ", "સૌરાષ્ટ્ર", "અમદાવાદ", "સુરત", "વડોદરા", "રાજકોટ", "ગાંધીનગર",
-    "ભાવનગર", "જામનગર", "જૂનાગઢ", "પોરબંદર", "દ્વારકા", "સોમનાથ", "ગીર", "ભુજ", "મોરબી",
-    "અમરેલી", "સુરેન્દ્રનગર", "બોટાદ", "પાટણ", "મહેસાણા", "બનાસકાંઠા", "સાબરકાંઠા", "અરવલ્લી",
-    "ખેડા", "આણંદ", "નડિયાદ", "પંચમહાલ", "દાહોદ", "ગોધરા", "છોટા ઉદેપુર", "ભરૂચ", "નર્મદા",
-    "નવસારી", "વલસાડ", "વાપી", "તાપી", "ડાંગ", "મહીસાગર", "ગાંધીધામ", "અંજાર", "પાલનપુર"
-]
+PLACE_GU = ["ગુજરાત", "કચ્છ", "સૌરાષ્ટ્ર", "અમદાવાદ", "સુરત", "વડોદરા", "રાજકોટ", "ગાંધીનગર", "ભાવનગર", "જામનગર", "જૂનાગઢ", "પોરબંદર", "દ્વારકા", "સોમનાથ", "ગીર", "ભુજ", "મોરબી", "અમરેલી", "સુરેન્દ્રનગર", "બોટાદ", "પાટણ", "મહેસાણા", "બનાસકાંઠા", "સાબરકાંઠા", "અરવલ્લી", "ખેડા", "આણંદ", "નડિયાદ", "પંચમહાલ", "દાહોદ", "ગોધરા", "છોટા ઉદેપુર", "ભરૂચ", "નર્મદા", "નવસારી", "વલસાડ", "વાપી", "તાપી", "ડાંગ", "મહીસાગર", "ગાંધીધામ", "અંજાર", "પાલનપુર"]
 
+# BBC-style ways of framing a story: explain it, show the people, show the consequences, show the numbers, show the debate
 ANGLE_TYPES = [
     ("Explainer", re.compile(r"\b(explained|explainer|explains|what is|what are|what we know|what it means|what next|why|how|decoded|understanding|behind)\b", re.I), ["સમજો", "શું છે", "કેમ", "શા માટે", "કઈ રીતે"]),
     ("Human story", re.compile(r"\b(ground report|lives?|living|families|family|villagers?|women|woman|girls?|farmers?|workers?|migrants?|residents|survivors?|stories|voices?|diary|diaries|journey|livelihoods?|fishermen|artisans?|weavers?|herders?|pastoral\w*|tribal|adivasi|mothers?|daughters?|widows?)\b", re.I), ["મહિલા", "ખેડૂત", "પરિવાર", "ગ્રામજનો", "જીવન", "મજૂર", "દીકરી"]),
@@ -98,33 +77,21 @@ THEMES = [
     ("Cities & Infra", r"\bcity\b|cities|urban|housing|traffic|metro|slum|road|bridge|infrastructure|redevelop|riverfront"),
 ]
 
-# ---- blocklists: sports, social media, brokers/non-news, aggregators ----
-SPORTS_RE = re.compile(
-    r"\b(cricket\w*|cricbuzz|bcci|ipl|t20\w*|odi|test (?:match|series)|wickets?|innings|batsman|batter|bowler|"
-    r"football|fifa|kabaddi|hockey|tennis|badminton|olympics?|commonwealth games|premier league|la liga|nba|nfl|"
-    r"wwe|pro kabaddi|gujarat titans|gujarat giants|gujarat fortune ?giants|world cup|asia cup|ranji|fixtures?|playing xi|live score)\b",
-    re.I,
-)
+# ---- things we never want: sports, social media and news aggregators ----
+SPORTS_RE = re.compile(r"\b(cricket\w*|cricbuzz|ipl|t20\w*|odi|test (?:match|series)|wickets?|innings|bcci|icc|batsman|batter|bowler|football|fifa|kabaddi|hockey|tennis|badminton|olympics?|commonwealth games|premier league|la liga|nba|nfl|wwe|pro kabaddi|gujarat titans|gujarat giants|gujarat fortune ?giants|world cup|asia cup|ranji|fixtures?|playing xi|live score)\b", re.I)
 SPORTS_GU = ["ક્રિકેટ", "આઈપીએલ", "ફૂટબોલ", "કબડ્ડી", "હોકી", "ટેનિસ", "બેડમિન્ટન", "ઓલિમ્પિક", "વિકેટ", "બેટ્સમેન", "બોલર", "ટી20", "ગુજરાત ટાઈટન્સ"]
 SPORTS_PATH = re.compile(r"/(sports?|cricket|ipl|football|kabaddi)(/|-|\.|$)", re.I)
-
-BLOCKED_NAMES = (
-    "facebook", "instagram", "twitter", "youtube", "tiktok", "whatsapp", "telegram", "reddit", "quora",
-    "pinterest", "linkedin", "cricbuzz", "cricinfo", "bcci", "kotak neo", "kotak securities",
-    "sportskeeda", "sportstar", "dailyhunt", "newsbreak", "msn"
-)
-BLOCKED_HOSTS = (
-    "facebook.com", "instagram.com", "twitter.com", "x.com", "t.co", "youtube.com", "youtu.be",
-    "tiktok.com", "whatsapp.com", "t.me", "telegram.me", "reddit.com", "quora.com", "pinterest.com",
-    "linkedin.com", "cricbuzz.com", "espncricinfo.com", "bcci.tv", "kotakneo.com", "kotaksecurities.com",
-    "sportskeeda.com", "sportstar.thehindu.com", "dailyhunt.in", "msn.com", "newsbreak.com"
-)
+BLOCKED_NAMES = ("facebook", "instagram", "twitter", "youtube", "tiktok", "whatsapp", "telegram", "reddit", "quora", "pinterest", "linkedin",
+                 "cricbuzz", "cricinfo", "sportskeeda", "sportstar", "dailyhunt", "newsbreak", "msn")
+BLOCKED_HOSTS = ("facebook.com", "instagram.com", "twitter.com", "x.com", "t.co", "youtube.com", "youtu.be", "tiktok.com", "whatsapp.com", "t.me",
+                 "telegram.me", "reddit.com", "quora.com", "pinterest.com", "linkedin.com", "cricbuzz.com", "espncricinfo.com", "sportskeeda.com",
+                 "sportstar.thehindu.com", "dailyhunt.in", "msn.com", "newsbreak.com")
 
 def is_sports(title, link=""):
     return bool(SPORTS_RE.search(title)) or any(w in title for w in SPORTS_GU) or bool(link and SPORTS_PATH.search(urlparse(link).path))
 
 def blocked_source(name, *urls):
-    low = (name or "").lower()
+    low = name.lower()
     if any(w in low for w in BLOCKED_NAMES):
         return True
     for u in urls:
@@ -133,9 +100,9 @@ def blocked_source(name, *urls):
             return True
     return False
 
-# ---- trusted outlets ----
+# ---- the trusted list (editable in trusted_sources.json) ----
 def norm_name(n):
-    n = (n or "").lower().strip()
+    n = n.lower().strip()
     n = re.sub(r"^the\s+", "", n)
     return re.sub(r"[^a-z0-9\u0A80-\u0AFF]+", "", n)
 
@@ -150,68 +117,47 @@ def is_trusted(name):
     return (not TRUSTED) or norm_name(name) in TRUSTED
 
 def gujarat_relevant(title, summary, lang, feed):
+    """A Gujarat-section story must be about Gujarat: a Gujarat place in the headline or summary (unless the feed itself is Gujarat-only)."""
     if feed.get("local"):
         return True
-    text = f"{title} {summary}"
+    text = title + " " + summary
     if lang == "gu":
         return any(w in text for w in PLACE_GU)
     return bool(PLACE_RE.search(text))
 
-CANON = [
-    ("દિવ્ય ભાસ્કર", "Divya Bhaskar"), ("ગુજરાત સમાચાર", "Gujarat Samachar"), ("સંદેશ", "Sandesh"),
-    ("ટીવી9", "TV9 Gujarati"), ("ટીવી 9", "TV9 Gujarati"), ("ન્યૂઝ18", "News18 Gujarati"),
-    ("એબીપી અસ્મિતા", "ABP Asmita"), ("abp asmita", "ABP Asmita"), ("વીટીવી", "VTV Gujarati"),
-    ("ઝી 24 કલાક", "Zee 24 Kalak"), ("zee 24 kalak", "Zee 24 Kalak"), ("news18 gujarati", "News18 Gujarati"),
-    ("ahmedabad mirror", "Ahmedabad Mirror"), ("sandesh", "Sandesh"), ("deshgujarat", "DeshGujarat"),
-    ("loktej", "Loktej"), ("deccan herald", "Deccan Herald"), ("business today", "Business Today"),
-    ("outlook india", "Outlook India"), ("tribune", "The Tribune"), ("telegraph india", "The Telegraph"),
-    ("mid-day", "Mid-day"), ("press trust of india", "PTI"), ("asian news international", "ANI"),
-    ("press information bureau", "PIB"), ("dd news", "DD News"), ("all india radio", "All India Radio"),
-    ("news on air", "All India Radio"), ("reuters", "Reuters"), ("caravan", "The Caravan"),
-    ("article 14", "Article 14"), ("businessline", "The Hindu BusinessLine"), ("the hindu", "The Hindu"),
-    ("times of india", "Times of India"), ("timesofindia", "Times of India"),
-    ("new indian express", "New Indian Express"), ("indian express", "The Indian Express"),
-    ("ndtv", "NDTV"), ("hindustan times", "Hindustan Times"), ("livemint", "Mint"),
-    ("economic times", "The Economic Times"), ("business standard", "Business Standard"),
-    ("moneycontrol", "Moneycontrol"), ("financial express", "The Financial Express"),
-    ("divya bhaskar", "Divya Bhaskar"), ("gujarat samachar", "Gujarat Samachar"),
-    ("tv9", "TV9 Gujarati"), ("news18", "News18"), ("india today", "India Today"),
-    ("theprint", "ThePrint"), ("the print", "ThePrint"), ("the federal", "The Federal"),
-    ("vtv", "VTV Gujarati"), ("mongabay", "Mongabay India"), ("down to earth", "Down To Earth"),
-    ("indiaspend", "IndiaSpend"), ("better india", "The Better India"), ("frontline", "Frontline"),
-    ("bbc", "BBC"), ("firstpost", "Firstpost"), ("news minute", "The News Minute"),
-    ("newslaundry", "Newslaundry"), ("people's archive", "People's Archive of Rural India")
-]
-
-DOMAINS = [
-    ("gujarati.indianexpress.com", "Indian Express Gujarati"), ("gujarati.news18.com", "News18 Gujarati"),
-    ("gujarati.abplive.com", "ABP Asmita"), ("sandesh.com", "Sandesh"),
-    ("ahmedabadmirror.com", "Ahmedabad Mirror"), ("ddnews.gov.in", "DD News"),
-    ("pib.gov.in", "PIB"), ("newsonair.gov.in", "All India Radio"), ("reuters.com", "Reuters"),
-    ("ptinews.com", "PTI"), ("aninews.in", "ANI"), ("deccanherald.com", "Deccan Herald"),
-    ("outlookindia.com", "Outlook India"), ("tribuneindia.com", "The Tribune"),
-    ("telegraphindia.com", "The Telegraph"), ("businesstoday.in", "Business Today"),
-    ("caravanmagazine.in", "The Caravan"), ("article-14.com", "Article 14"),
-    ("mid-day.com", "Mid-day"), ("frontline.thehindu.com", "Frontline"),
-    ("india.mongabay.com", "Mongabay India"), ("downtoearth.org.in", "Down To Earth"),
-    ("indiaspend.com", "IndiaSpend"), ("thebetterindia.com", "The Better India"),
-    ("bbc.com", "BBC"), ("bbc.co.uk", "BBC"), ("firstpost.com", "Firstpost"),
-    ("thenewsminute.com", "The News Minute"), ("newslaundry.com", "Newslaundry"),
-    ("ruralindiaonline.org", "People's Archive of Rural India"),
-    ("newindianexpress.com", "New Indian Express"), ("indianexpress.com", "The Indian Express"),
-    ("thehindubusinessline.com", "The Hindu BusinessLine"), ("thehindu.com", "The Hindu"),
-    ("timesofindia.indiatimes.com", "Times of India"), ("economictimes.indiatimes.com", "The Economic Times"),
-    ("ndtv.com", "NDTV"), ("hindustantimes.com", "Hindustan Times"), ("livemint.com", "Mint"),
-    ("business-standard.com", "Business Standard"), ("moneycontrol.com", "Moneycontrol"),
-    ("financialexpress.com", "The Financial Express"), ("divyabhaskar.co.in", "Divya Bhaskar"),
-    ("gujaratsamachar.com", "Gujarat Samachar"), ("vtvgujarati.com", "VTV Gujarati"),
-    ("tv9gujarati.com", "TV9 Gujarati"), ("news18.com", "News18"), ("indiatoday.in", "India Today"),
-    ("theprint.in", "ThePrint"), ("thefederal.com", "The Federal"), ("deshgujarat.com", "DeshGujarat"),
-    ("loktej.com", "Loktej"), ("scroll.in", "Scroll"), ("thewire.in", "The Wire")
-]
+# ---- outlet names ----
+CANON = [("દિવ્ય ભાસ્કર", "Divya Bhaskar"), ("ગુજરાત સમાચાર", "Gujarat Samachar"), ("સંદેશ", "Sandesh"), ("ટીવી9", "TV9 Gujarati"), ("ટીવી 9", "TV9 Gujarati"),
+         ("ન્યૂઝ18", "News18 Gujarati"), ("એબીપી અસ્મિતા", "ABP Asmita"), ("abp asmita", "ABP Asmita"), ("વીટીવી", "VTV Gujarati"), ("ઝી 24 કલાક", "Zee 24 Kalak"), ("zee 24 kalak", "Zee 24 Kalak"),
+         ("news18 gujarati", "News18 Gujarati"), ("ahmedabad mirror", "Ahmedabad Mirror"), ("sandesh", "Sandesh"), ("deshgujarat", "DeshGujarat"), ("loktej", "Loktej"),
+         ("deccan herald", "Deccan Herald"), ("business today", "Business Today"), ("outlook india", "Outlook India"), ("tribune", "The Tribune"), ("telegraph india", "The Telegraph"),
+         ("mid-day", "Mid-day"), ("press trust of india", "PTI"), ("asian news international", "ANI"), ("press information bureau", "PIB"), ("dd news", "DD News"),
+         ("all india radio", "All India Radio"), ("news on air", "All India Radio"), ("reuters", "Reuters"), ("caravan", "The Caravan"), ("article 14", "Article 14"),
+         ("businessline", "The Hindu BusinessLine"), ("the hindu", "The Hindu"), ("times of india", "Times of India"), ("timesofindia", "Times of India"),
+         ("new indian express", "New Indian Express"), ("indian express", "The Indian Express"), ("ndtv", "NDTV"), ("hindustan times", "Hindustan Times"),
+         ("livemint", "Mint"), ("economic times", "The Economic Times"), ("business standard", "Business Standard"), ("moneycontrol", "Moneycontrol"),
+         ("financial express", "The Financial Express"), ("divya bhaskar", "Divya Bhaskar"), ("gujarat samachar", "Gujarat Samachar"),
+         ("tv9", "TV9 Gujarati"), ("news18", "News18"), ("india today", "India Today"), ("theprint", "ThePrint"), ("the print", "ThePrint"),
+         ("the federal", "The Federal"), ("vtv", "VTV Gujarati"),
+         ("mongabay", "Mongabay India"), ("down to earth", "Down To Earth"), ("indiaspend", "IndiaSpend"), ("better india", "The Better India"),
+         ("frontline", "Frontline"), ("bbc", "BBC"), ("firstpost", "Firstpost"), ("news minute", "The News Minute"), ("newslaundry", "Newslaundry"),
+         ("people's archive", "People's Archive of Rural India")]
+DOMAINS = [("gujarati.indianexpress.com", "Indian Express Gujarati"), ("gujarati.news18.com", "News18 Gujarati"), ("gujarati.abplive.com", "ABP Asmita"),
+           ("sandesh.com", "Sandesh"), ("ahmedabadmirror.com", "Ahmedabad Mirror"), ("ddnews.gov.in", "DD News"), ("pib.gov.in", "PIB"), ("newsonair.gov.in", "All India Radio"),
+           ("reuters.com", "Reuters"), ("ptinews.com", "PTI"), ("aninews.in", "ANI"), ("deccanherald.com", "Deccan Herald"), ("outlookindia.com", "Outlook India"),
+           ("tribuneindia.com", "The Tribune"), ("telegraphindia.com", "The Telegraph"), ("businesstoday.in", "Business Today"), ("caravanmagazine.in", "The Caravan"),
+           ("article-14.com", "Article 14"), ("mid-day.com", "Mid-day"), ("frontline.thehindu.com", "Frontline"), ("india.mongabay.com", "Mongabay India"), ("downtoearth.org.in", "Down To Earth"),
+           ("indiaspend.com", "IndiaSpend"), ("thebetterindia.com", "The Better India"), ("bbc.com", "BBC"), ("bbc.co.uk", "BBC"),
+           ("firstpost.com", "Firstpost"), ("thenewsminute.com", "The News Minute"), ("newslaundry.com", "Newslaundry"),
+           ("ruralindiaonline.org", "People's Archive of Rural India"), ("newindianexpress.com", "New Indian Express"), ("indianexpress.com", "The Indian Express"), ("thehindubusinessline.com", "The Hindu BusinessLine"),
+           ("thehindu.com", "The Hindu"), ("timesofindia.indiatimes.com", "Times of India"), ("economictimes.indiatimes.com", "The Economic Times"),
+           ("ndtv.com", "NDTV"), ("hindustantimes.com", "Hindustan Times"), ("livemint.com", "Mint"), ("business-standard.com", "Business Standard"),
+           ("moneycontrol.com", "Moneycontrol"), ("financialexpress.com", "The Financial Express"), ("divyabhaskar.co.in", "Divya Bhaskar"),
+           ("gujaratsamachar.com", "Gujarat Samachar"), ("vtvgujarati.com", "VTV Gujarati"), ("tv9gujarati.com", "TV9 Gujarati"), ("news18.com", "News18"),
+           ("indiatoday.in", "India Today"), ("theprint.in", "ThePrint"), ("thefederal.com", "The Federal"), ("deshgujarat.com", "DeshGujarat"),
+           ("loktej.com", "Loktej"), ("scroll.in", "Scroll"), ("thewire.in", "The Wire")]
 
 def canon(name):
-    low = (name or "").lower().strip()
+    low = name.lower().strip()
     if low == "mint":
         return "Mint"
     if low in ("scroll", "scroll.in"):
@@ -227,9 +173,10 @@ def canon(name):
     for needle, nice in CANON:
         if needle in low:
             return nice
-    return (name or "").strip()
+    return name.strip()
 
 def domain_name(url):
+    """The outlet's own web address is the most reliable way to name it ('' if we do not know the site)."""
     host = urlparse(url).netloc.lower() if url else ""
     for dom, name in DOMAINS:
         if host == dom or host.endswith("." + dom):
@@ -237,18 +184,19 @@ def domain_name(url):
     return ""
 
 def source_from_link(link):
-    host = urlparse(link).netloc.lower() if link else ""
+    host = urlparse(link).netloc.lower()
     for dom, name in DOMAINS:
         if host == dom or host.endswith("." + dom):
             return name
     return host[4:] if host.startswith("www.") else host
 
 def unwrap_link(link):
+    """Bing and Yahoo wrap article links in their own redirect; use the real article address."""
     try:
         if "bing.com/news/apiclick" in link:
             u = parse_qs(urlparse(link).query).get("url")
             if u:
-                return unquote(u[0])
+                return u[0]
         if "r.search.yahoo.com" in link:
             m = re.search(r"/RU=([^/]+)/R[KV]=", link)
             if m:
@@ -262,9 +210,8 @@ def local(tag):
     return tag.rsplit("}", 1)[-1].lower() if isinstance(tag, str) else ""
 
 def child(el, *names):
-    want = {n.lower() for n in names}
     for c in el:
-        if local(c.tag) in want:
+        if local(c.tag) in names:
             return c
     return None
 
@@ -283,48 +230,33 @@ def clean(s, limit=None):
 def parse_date(s):
     if not s:
         return None
-    s = html.unescape(str(s)).strip()
     try:
         d = parsedate_to_datetime(s)
     except Exception:
         try:
             d = datetime.fromisoformat(s.replace("Z", "+00:00"))
         except Exception:
-            for fmt in ("%a, %d %b %Y %H:%M:%S %Z", "%a, %d %b %Y %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
-                try:
-                    d = datetime.strptime(s, fmt)
-                    break
-                except Exception:
-                    d = None
-            if d is None:
-                return None
+            return None
     if d.tzinfo is None:
         d = d.replace(tzinfo=timezone.utc)
     return d.astimezone(timezone.utc)
 
-GN_RELATED = re.compile(r'<a href="([^"]+)"[^>]*>(.*?)</a>(?: |\s|\xa0)*<font[^>]*>(.*?)</font>', re.S)
+# Google News top-story items often list the other outlets covering the same story
+GN_RELATED = re.compile(r'<a href="([^"]+)"[^>]*>(.*?)</a>(?:&nbsp;|\s|\xa0)*<font[^>]*>(.*?)</font>', re.S)
 
 def parse_loose(data):
+    """Fallback for feeds with slightly broken XML: pull items out with simple pattern matching."""
     text = data.decode("utf-8", errors="ignore")
     text = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", text, flags=re.S)
-    def pick(block, tags):
-        for tag in tags:
-            m = re.search(r"<(?:[a-zA-Z0-9_]+:)?%s[^>]*>(.*?)</(?:[a-zA-Z0-9_]+:)?%s>" % (tag, tag), block, re.S | re.I)
-            if m and m.group(1).strip():
-                return m.group(1).strip()
-        return ""
+    def pick(block, tag):
+        m = re.search(r"<%s[^>]*>(.*?)</%s>" % (tag, tag), block, re.S | re.I)
+        return m.group(1).strip() if m else ""
     out = []
-    for block in re.findall(r"<(?:item|entry)\b.*?</(?:item|entry)>", text, re.S | re.I):
-        title = clean(pick(block, ("title",)))
-        link = pick(block, ("link",))
-        if not link:
-            lm = re.search(r"<link[^>]*href=[\"']([^\"']+)[\"']", block, re.I)
-            if lm:
-                link = lm.group(1)
-        raw_date = pick(block, ("pubDate", "pubdate", "date", "published", "updated"))
+    for block in re.findall(r"<item\b.*?</item>", text, re.S | re.I):
+        title, link = clean(pick(block, "title")), pick(block, "link")
         if title and link:
-            out.append({"title": title, "link": html.unescape(link), "date": parse_date(raw_date),
-                        "source": "", "source_url": "", "summary": clean(pick(block, ("description", "summary", "encoded")), 260), "related": []})
+            out.append({"title": title, "link": html.unescape(link), "date": parse_date(pick(block, "pubDate")),
+                        "source": "", "source_url": "", "summary": clean(pick(block, "description"), 260), "related": []})
     return out
 
 def parse_feed(data):
@@ -347,15 +279,10 @@ def parse_feed(data):
         raw = text_of(el, "description", "summary", "encoded")
         related = [{"link": html.unescape(h), "title": clean(t), "source": clean(s)} for h, t, s in GN_RELATED.findall(raw)]
         sc = child(el, "source")
-        d = parse_date(text_of(el, "pubDate", "pubdate", "date", "published", "updated"))
         if title and link:
-            out.append({"title": title, "link": link, "date": d,
+            out.append({"title": title, "link": link, "date": parse_date(text_of(el, "pubdate", "published", "updated", "date")),
                         "source": clean(text_of(el, "source")), "source_url": (sc.get("url") or "") if sc is not None else "",
                         "summary": clean(raw, 260), "related": related})
-    if out and all(x["date"] is None for x in out):
-        loose = parse_loose(data)
-        if any(x["date"] is not None for x in loose):
-            return loose
     return out
 
 def feed_url(feed):
@@ -383,6 +310,7 @@ _locks = {k: threading.Lock() for k in GAPS}
 _last = {k: 0.0 for k in GAPS}
 
 def throttle(engine):
+    """Search engines get one request at a time, spaced out, so they do not say 'too many requests'."""
     with _locks[engine]:
         wait = GAPS[engine] - (time.time() - _last[engine])
         if wait > 0:
@@ -396,13 +324,13 @@ def fetch(feed):
         try:
             if eng in GAPS:
                 throttle(eng)
-            req = Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/xml, text/xml, */*"})
+            req = Request(url, headers={"User-Agent": UA})
             with urlopen(req, timeout=25) as r:
                 return feed, parse_feed(r.read()), None
         except HTTPError as e:
             err = f"HTTPError: HTTP Error {e.code}"
             if e.code == 429:
-                time.sleep(12 * (attempt + 1))
+                time.sleep(15 * (attempt + 1))
                 continue
             if e.code in (403, 404, 410):
                 break
@@ -412,116 +340,7 @@ def fetch(feed):
             time.sleep(3)
     return feed, [], err
 
-# ---- Channel-based YouTube Top 10 (Gujarati / Gujarat news channels) ----
-def load_yt_channels():
-    try:
-        cfg = json.load(open(YT_CHANNELS_FILE, encoding="utf-8"))
-        chans = [c for c in cfg.get("channels", []) if c.get("enabled", True) and c.get("channel_id")]
-        return chans, int(cfg.get("max_results_per_channel", 15)), int(cfg.get("top_limit", 10))
-    except Exception:
-        return [], 15, 10
-
-def load_yt_cache():
-    try:
-        return json.load(open(YT_CACHE, encoding="utf-8"))
-    except Exception:
-        return None
-
-def save_yt_cache(now, payload):
-    os.makedirs("cache", exist_ok=True)
-    with open(YT_CACHE, "w", encoding="utf-8") as f:
-        json.dump({"fetched": now.isoformat(), "data": payload}, f, ensure_ascii=False)
-
-def fetch_yt_api(channels, per_channel, top_limit, api_key):
-    videos = []
-    for ch in channels:
-        cid = ch["channel_id"].strip()
-        ch_name = ch.get("name") or cid
-        try:
-            u1 = (f"https://www.googleapis.com/youtube/v3/search?part=snippet&channelId={quote(cid)}"
-                  f"&maxResults={min(per_channel, 25)}&order=date&type=video&key={quote(api_key)}")
-            with urlopen(Request(u1, headers={"User-Agent": UA}), timeout=20) as r:
-                d1 = json.loads(r.read().decode("utf-8", errors="ignore"))
-            ids = [it["id"]["videoId"] for it in d1.get("items", []) if it.get("id", {}).get("videoId")]
-            if not ids:
-                continue
-            u2 = f"https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&id={quote(','.join(ids))}&key={quote(api_key)}"
-            with urlopen(Request(u2, headers={"User-Agent": UA}), timeout=20) as r:
-                d2 = json.loads(r.read().decode("utf-8", errors="ignore"))
-            for v in d2.get("items", []):
-                title = clean((v.get("snippet") or {}).get("title", ""))
-                if not title or is_sports(title):
-                    continue
-                views = int((v.get("statistics") or {}).get("viewCount", 0) or 0)
-                pub = (v.get("snippet") or {}).get("publishedAt", "")
-                vid = v.get("id", "")
-                if not vid:
-                    continue
-                thumbs = (v.get("snippet") or {}).get("thumbnails") or {}
-                thumb = (thumbs.get("medium") or thumbs.get("high") or thumbs.get("default") or {}).get("url", "")
-                videos.append({
-                    "id": vid, "title": title, "url": f"https://www.youtube.com/watch?v={vid}",
-                    "channel": ch_name, "views": views, "published": pub, "thumbnail": thumb,
-                    "lang": ch.get("lang", "gu"),
-                })
-        except Exception as e:
-            print(f"YouTube API warning for {ch_name}: {type(e).__name__}: {str(e)[:120]}")
-    videos.sort(key=lambda x: (x["views"], x["published"]), reverse=True)
-    return {"mode": "views", "videos": videos[:top_limit]}
-
-def fetch_yt_rss(channels, top_limit):
-    videos = []
-    for ch in channels:
-        cid = ch["channel_id"].strip()
-        ch_name = ch.get("name") or cid
-        rss_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={quote(cid)}"
-        try:
-            with urlopen(Request(rss_url, headers={"User-Agent": UA}), timeout=20) as r:
-                root = ET.fromstring(r.read())
-            for el in root.iter():
-                if local(el.tag) != "entry":
-                    continue
-                title = clean(text_of(el, "title"))
-                if not title or is_sports(title):
-                    continue
-                vid = text_of(el, "videoid")
-                link = ""
-                for c in el:
-                    if local(c.tag) == "link" and c.get("href"):
-                        link = c.get("href")
-                        break
-                if not link and vid:
-                    link = f"https://www.youtube.com/watch?v={vid}"
-                pub = text_of(el, "published", "updated")
-                if title and link:
-                    videos.append({
-                        "id": vid or link, "title": title, "url": link, "channel": ch_name,
-                        "views": None, "published": pub,
-                        "thumbnail": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg" if vid else "",
-                        "lang": ch.get("lang", "gu"),
-                    })
-        except Exception as e:
-            print(f"YouTube RSS warning for {ch_name}: {type(e).__name__}: {str(e)[:120]}")
-    videos.sort(key=lambda x: x.get("published") or "", reverse=True)
-    return {"mode": "recent_rss", "videos": videos[:top_limit]}
-
-def get_youtube_top10(now):
-    channels, per_ch, top_limit = load_yt_channels()
-    if not channels:
-        return {"mode": "disabled", "videos": []}
-    cache = load_yt_cache()
-    if cache and (now - iso(cache["fetched"])).total_seconds() < YT_REFRESH_MINUTES * 60:
-        return cache["data"]
-    api_key = os.environ.get("YOUTUBE_API_KEY", "").strip()
-    data = fetch_yt_api(channels, per_ch, top_limit, api_key) if api_key else fetch_yt_rss(channels, top_limit)
-    if data.get("videos"):
-        save_yt_cache(now, data)
-        return data
-    if cache and cache.get("data", {}).get("videos"):
-        return cache["data"]
-    return data
-
-# ---- priority topics ----
+# ---- priority topics (editable in priorities.json) ----
 def load_priorities(now):
     try:
         data = json.load(open(PRIORITIES_FILE, encoding="utf-8"))
@@ -533,7 +352,7 @@ def load_priorities(now):
         kws = [k.strip() for k in t.get("keywords", []) if str(k).strip()]
         if not t.get("name") or not kws:
             continue
-        if t.get("until") and str(t["until"]) < today:
+        if t.get("until") and str(t["until"]) < today:      # expired topic
             continue
         rx = [re.compile(r"\b" + re.escape(k) + r"\b", re.I) if re.search(r"[A-Za-z]", k) else re.compile(re.escape(k)) for k in kws]
         out.append({"name": t["name"], "keywords": kws, "weight": int(t.get("weight", 3)),
@@ -544,6 +363,7 @@ def match_priority(text, sec, topics):
     return [t["name"] for t in topics if sec in t["sections"] and any(rx.search(text) for rx in t["rx"])]
 
 def priority_feeds(topics):
+    """For each priority topic, add searches so the topic is covered properly in every section."""
     feeds = []
     for t in topics:
         en = [k for k in t["keywords"] if re.search(r"[A-Za-z]", k)]
@@ -610,9 +430,10 @@ def title_ok(title):
     return len(title.split()) >= 5 and not JUNK_TITLE.search(title)
 
 def angle_check(title, summary, lang, feed):
+    """Returns the angle types for a real, Gujarat-related feature story, or None for author pages, search pages and off-topic items."""
     if not title_ok(title) or NOT_ANGLE.search(title):
         return None
-    if not feed.get("any_place"):
+    if not feed.get("any_place"):           # priority-topic searches are not limited to Gujarat places
         if lang == "en" and not PLACE_RE.search(title + " " + summary):
             return None
         if lang == "gu" and not any(w in title + summary for w in PLACE_GU):
@@ -629,7 +450,7 @@ def angle_check(title, summary, lang, feed):
 
 def cap_angles(items):
     counts, out = {}, []
-    for r in items:
+    for r in items:                         # newest first
         n = counts.get(r["source"], 0)
         if n < ANGLE_CAP.get(r["source"], ANGLE_CAP_DEFAULT):
             out.append(r)
@@ -653,7 +474,7 @@ def same_story(a, b):
 
 def make_clusters(recs, section, limit):
     groups = []
-    for r in recs:
+    for r in recs:                      # newest first
         tk = tokens(r["title"])
         r["_tk"] = tk
         home = None
@@ -668,7 +489,7 @@ def make_clusters(recs, section, limit):
     out = []
     for g in groups:
         by_source = {}
-        for r in g:
+        for r in g:                     # keep the newest story per outlet
             by_source.setdefault(r["source"], r)
         rows = sorted(by_source.values(), key=lambda x: x["published"], reverse=True)
         sums = [r["summary"] for r in g if r.get("summary")]
@@ -684,6 +505,7 @@ def make_clusters(recs, section, limit):
     out.sort(key=lambda c: (len(c["items"]), c["latest"]), reverse=True)
     return out[:limit]
 
+# ---- summaries from the article page's own description ----
 META_RES = [re.compile(p, re.I | re.S) for p in (
     r'<meta[^>]+(?:property|name)=["\'](?:og:description|twitter:description|description)["\'][^>]*content=["\']([^"\']+)["\']',
     r'<meta[^>]+content=["\']([^"\']+)["\'][^>]*(?:property|name)=["\'](?:og:description|twitter:description|description)["\']')]
@@ -721,7 +543,7 @@ def add_summaries(clusters, now):
             if time.time() > deadline:
                 return
             if "news.google.com" in it["link"]:
-                continue
+                continue                        # Google redirect pages have no description
             s = good_summary(page_description(it["link"]), c["title"])
             if s:
                 c["summary"] = s
@@ -753,7 +575,7 @@ def save_angles_cache(sig, now, items, status):
     with open(ANGLES_CACHE, "w", encoding="utf-8") as f:
         json.dump({"sig": sig, "fetched": now.isoformat(), "items": items, "status": status}, f, ensure_ascii=False)
 
-# ---- Google Trends ----
+# ---- Google Trends: what people in Gujarat (and elsewhere) are searching for ----
 def load_trend_geos():
     default = [{"name": "Gujarat", "geo": "IN-GJ"}, {"name": "India", "geo": "IN"}, {"name": "Maharashtra", "geo": "IN-MH"}]
     try:
@@ -770,7 +592,7 @@ def parse_trends(data):
         query = clean(text_of(el, "title"))
         if not query:
             continue
-        date = parse_date(text_of(el, "pubdate", "pubDate", "date"))
+        date = parse_date(text_of(el, "pubdate"))
         news, sporty = [], is_sports(query)
         for ni in el:
             if local(ni.tag) != "news_item":
@@ -778,13 +600,12 @@ def parse_trends(data):
             t, u = clean(text_of(ni, "news_item_title")), text_of(ni, "news_item_url")
             src = clean(text_of(ni, "news_item_source"))
             name = domain_name(u) or (canon(src) if src else source_from_link(u))
-            if is_sports(t, u) or any(w in name.lower() for w in ("cricbuzz", "cricinfo", "bcci", "sportskeeda", "sportstar")):
-                sporty = True
-            if t and u and not blocked_source(name, u) and is_trusted(name):
+            if is_sports(t, u) or any(w in name.lower() for w in ("cricbuzz", "cricinfo", "sportskeeda", "sportstar")):
+                sporty = True                                   # judged on every headline, even the ones we then hide
+            if t and u and not blocked_source(name, u) and is_trusted(name):    # only trusted outlets are shown as the reason
                 news.append({"title": t, "url": u, "source": name})
-        guj_tag = bool(PLACE_RE.search(query)) or any(w in query for w in PLACE_GU)
         out.append({"query": query, "traffic": text_of(el, "approx_traffic"), "published": date.isoformat() if date else "",
-                    "sports": sporty, "gujarat": guj_tag, "news": news[:3]})
+                    "sports": sporty, "news": news[:3]})
     return out
 
 def fetch_trends():
@@ -803,13 +624,10 @@ def fetch_trends():
         time.sleep(1)
     return results
 
-# ---- explainers for priority stories ----
+# ---- explainers for priority stories: Who, What, When, Where, Why, How, and angles ----
 NOT_NAMES = set("the a an and of in on for to with by at from as is are was be this that these those said says say new old big top first last next monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december gujarat india indian government union centre state states opposition party parties minister ministers news live update updates after before over amid why how what who when where will could may might would row plan bill act law".split())
 CAUSE_RE = re.compile(r"\b(because|due to|owing to|following|in response|amid|after|as a result|aims? to|in order to)\b", re.I)
 HOW_RE = re.compile(r"\b(through|under|formula|based on|process|will be|to be|by (?:using|redrawing|increasing|reducing)|according to|proposal|plan)\b", re.I)
-
-def iso(s):
-    return datetime.fromisoformat(s)
 
 def fmt_ist(s):
     return iso(s).astimezone(IST).strftime("%d %b, %I:%M %p").lstrip("0")
@@ -847,7 +665,7 @@ def ask_claude(user):
             return json.loads(text[text.find("{"): text.rfind("}") + 1])
         except HTTPError as e:
             if e.code == 400 and "temperature" in body:
-                continue
+                continue                                    # some models do not accept a temperature setting: retry without it
             print("Explainer: the AI service answered with an error", e.code)
             return None
         except Exception as e:
@@ -868,6 +686,7 @@ def ai_explainer(name, stories, angle_items):
             "where": data.get("where", ""), "why": data.get("why", ""), "how": data.get("how", ""), "angles": angles, "gaps": [g for g in data.get("gaps", []) if g][:4]}
 
 def auto_explainer(name, stories, angle_items):
+    """Without an AI key: only what can be read straight from the headlines, plus standard angle prompts."""
     NR = "Not clearly stated in the headlines. Open the stories."
     lead = stories[0]
     texts = [i["title"] for c in stories for i in c["items"]] + [c["summary"] for c in stories if c["summary"]]
@@ -937,6 +756,9 @@ def build_explainers(clusters, items, prios, now):
 CAPSULE_PLAN = [("priority", "Priority topics", 6, ""), ("gujarat", "Gujarat", 12, ""), ("national", "National", 6, ""), ("crime", "Crime (Gujarat)", 4, "crime"),
                 ("politics", "Politics (Gujarat)", 4, "politics"), ("business", "Business & Wealth", 3, "")]
 
+def iso(s):
+    return datetime.fromisoformat(s)
+
 def build_capsule(kind, clusters, now, explainers=()):
     now_ist = now.astimezone(IST)
     if kind == "morning":
@@ -963,7 +785,7 @@ def build_capsule(kind, clusters, now, explainers=()):
                     main.append((rank(c, its), c, its))
         main.sort(key=lambda x: x[0], reverse=True)
         chosen = [(c, its, False) for _, c, its in main[:n]]
-        if len(chosen) < n:
+        if len(chosen) < n:                     # not enough in the window: add the next best from the last 24 hours
             have = {id(c) for c, _, _ in chosen}
             fill = []
             for c in clusters:
@@ -990,7 +812,7 @@ def update_capsules(clusters, now, explainers=()):
     now_ist = now.astimezone(IST)
     today, hour = now_ist.strftime("%Y-%m-%d"), now_ist.hour
     os.makedirs("capsules", exist_ok=True)
-    for kind, lo, hi in (("morning", 7, 12), ("evening", 13, 24)):
+    for kind, lo, hi in (("morning", 7, 12), ("evening", 13, 24)):      # prepared from 7:00 AM and from 1:00 PM India time
         path = f"capsules/{kind}.json"
         try:
             done = json.load(open(path, encoding="utf-8")).get("date_ist")
@@ -1020,6 +842,7 @@ def main():
     if prios:
         print("Priority topics:", ", ".join(f"{t['name']} (weight {t['weight']})" for t in prios))
 
+    # Angle stories change slowly, so they are checked every 3 hours and saved; the other sections are checked every run.
     angle_feeds = [f for f in feeds if f.get("section") == "angles"]
     other_feeds = [f for f in feeds if f.get("section") != "angles"]
     sig = hashlib.md5((str(ANGLE_LOGIC_VERSION) + json.dumps(angle_feeds, sort_keys=True, ensure_ascii=False) + json.dumps([(t["name"], t["keywords"], t["weight"], t["sections"]) for t in prios], ensure_ascii=False)).encode()).hexdigest()
@@ -1027,7 +850,7 @@ def main():
     fresh = bool(cache) and cache.get("sig") == sig and (now - iso(cache["fetched"])) < timedelta(hours=ANGLES_REFRESH_HOURS)
     refresh = bool(angle_feeds) and (not fresh or force == "angles")
 
-    with ThreadPoolExecutor(max_workers=6) as ex:
+    with ThreadPoolExecutor(max_workers=12) as ex:
         results = list(ex.map(fetch, other_feeds + (angle_feeds if refresh else [])))
 
     sections = {s: {"items": [], "extra": [], "seen": {}} for s in MAX_AGE_HOURS}
@@ -1039,7 +862,7 @@ def main():
         bucket = sections[sec]
         for it in got:
             d = it["date"]
-            if d is None:
+            if d is None:                               # no publish time: we cannot tell how old it is, so it is dropped
                 count(skipped, "no publish time")
                 continue
             if d > now + timedelta(hours=2) or d < now - timedelta(hours=MAX_AGE_HOURS[sec]):
@@ -1047,14 +870,14 @@ def main():
                 continue
             link = unwrap_link(it["link"])
             title, source = it["title"], it["source"]
-            if eng == "google" and " - " in title:
+            if eng == "google" and " - " in title:      # Google News: "Headline - Publisher"
                 head, tail = title.rsplit(" - ", 1)
                 title, source = head, (source or tail)
             if not source:
                 source = source_from_link(link) if eng in ("bing", "yahoo") else feed["name"]
-            source = domain_name(it.get("source_url", "")) or canon(source)
+            source = domain_name(it.get("source_url", "")) or canon(source)     # the outlet's own web address is the most reliable name
             if blocked_source(source, link, it.get("source_url", "")):
-                count(skipped, "non-news / social / aggregator")
+                count(skipped, "social media and aggregators")
                 continue
             if is_sports(title, link):
                 count(skipped, "sports")
@@ -1064,7 +887,7 @@ def main():
                 continue
             lang = detect_lang(title)
             if lang == "hi":
-                continue
+                continue                                # no Hindi
             if sec != "gujarat" and lang != "en" and not (sec == "angles" and lang == "gu"):
                 continue
             if sec == "gujarat" and not gujarat_relevant(title, it["summary"], lang, feed):
@@ -1094,17 +917,17 @@ def main():
             if not key:
                 continue
             if key in bucket["seen"]:
-                first = bucket["seen"][key]
+                first = bucket["seen"][key]             # same headline, another outlet: counted, not listed twice
                 if summary and not first["summary"]:
                     first["summary"] = summary
                 bucket["extra"].append(rec)
             else:
                 bucket["seen"][key] = rec
                 bucket["items"].append(rec)
-            for rel in it["related"]:
+            for rel in it["related"]:                   # other outlets Google lists for the same story
                 rsrc, rtitle = canon(rel["source"]), rel["title"]
                 if (rsrc and rtitle and rsrc != source and sec in ("gujarat", "national") and detect_lang(rtitle) != "hi"
-                        and is_trusted(rsrc) and not blocked_source(rsrc, rel["link"]) and not is_sports(rtitle, rel["link"])):
+                        and is_trusted(rsrc) and not blocked_source(rsrc) and not is_sports(rtitle)):
                     bucket["extra"].append({**rec, "title": rtitle, "link": rel["link"], "source": rsrc, "summary": "",
                                             "topics": find_topics(rtitle) if sec == "gujarat" else []})
 
@@ -1121,9 +944,6 @@ def main():
         print(f"Angle stories reused from {cache['fetched'][:16]} (next check after {ANGLES_REFRESH_HOURS} hours)")
 
     if sum(len(b["items"]) for b in sections.values()) == 0:
-        print("Skipped breakdown:", skipped, file=sys.stderr)
-        for s in status:
-            print("  feed:", s["name"], f"[{s['engine']}]", "ok=", s["ok"], "raw_count=", s["count"], "|", s["error"], file=sys.stderr)
         print("No news could be fetched from any source. Keeping the previous site.", file=sys.stderr)
         sys.exit(1)
 
@@ -1135,7 +955,6 @@ def main():
             pool = sorted(b["items"] + b["extra"], key=lambda x: x["published"], reverse=True)
             clusters += make_clusters(pool, sec, MAX_CLUSTERS[sec])
         items += b["items"]
-
     for r in items:
         r.pop("_tk", None)
 
@@ -1143,19 +962,16 @@ def main():
     explainers = build_explainers(clusters, items, prios, now)
     update_capsules(clusters, now, explainers)
     trends = fetch_trends()
-    yt_top10 = get_youtube_top10(now)
     dropped = {"untrusted": [{"name": n, "count": c} for n, c in sorted(untrusted.items(), key=lambda x: -x[1])[:40]], "skipped": skipped}
-    payload = {
-        "updated": now.isoformat(), "items": items, "clusters": clusters, "feeds": status,
-        "explainers": explainers, "trends": trends, "youtube_top10": yt_top10, "dropped": dropped
-    }
+
+    payload = {"updated": now.isoformat(), "items": items, "clusters": clusters, "feeds": status,
+               "explainers": explainers, "trends": trends, "dropped": dropped}
     os.makedirs("site", exist_ok=True)
     with open("site/news.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
     shutil.copy("index.html", "site/index.html")
     if os.path.isdir("capsules"):
         shutil.copytree("capsules", "site/capsules", dirs_exist_ok=True)
-
     ok = sum(1 for s in status if s["ok"])
     withsum = sum(1 for c in clusters if c["summary"])
     print("Skipped:", ", ".join(f"{k} {v}" for k, v in sorted(skipped.items(), key=lambda x: -x[1])) or "nothing")
@@ -1163,7 +979,6 @@ def main():
         print("Not on the trusted list (top):", ", ".join(f"{n} ({c})" for n, c in sorted(untrusted.items(), key=lambda x: -x[1])[:12]))
     print("Explainers:", ", ".join(f"{e['topic']} ({e['mode']})" for e in explainers) or "none")
     print("Trends:", ", ".join(f"{t['name']} {len(t['items'])}" + ("" if t["ok"] else " (failed)") for t in trends))
-    print("YouTube Top 10:", len(yt_top10.get("videos", [])), f"({yt_top10.get('mode')})")
     print(f"Saved {len(items)} stories and {len(clusters)} story groups ({withsum} with summaries) from {ok}/{len(status)} sources.")
     for s in status:
         if not s["ok"]:
