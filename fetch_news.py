@@ -16,9 +16,9 @@ MAX_AGE_HOURS = {"gujarat": 24, "national": 24, "business": 24, "angles": 24 * 3
 MAX_ITEMS = {"gujarat": 800, "national": 300, "business": 200, "angles": 220}
 MAX_CLUSTERS = {"gujarat": 300, "national": 200, "business": 120}
 
-UA = "Mozilla/5.0 (compatible; GujaratNewsDashboard/3.2)"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 GN_LANG = {"en": "hl=en-IN&gl=IN&ceid=IN:en", "gu": "hl=gu&gl=IN&ceid=IN:gu"}
-GAPS = {"google": 0.8, "bing": 1.0, "yahoo": 1.0}
+GAPS = {"google": 1.8, "bing": 1.2, "yahoo": 1.2}
 
 ANGLES_CACHE = "cache/angles.json"
 ANGLES_REFRESH_HOURS = 3
@@ -373,13 +373,13 @@ def fetch(feed):
         try:
             if eng in GAPS:
                 throttle(eng)
-            req = Request(url, headers={"User-Agent": UA})
+            req = Request(url, headers={"User-Agent": UA, "Accept": "application/rss+xml, application/xml, text/xml, */*"})
             with urlopen(req, timeout=25) as r:
                 return feed, parse_feed(r.read()), None
         except HTTPError as e:
             err = f"HTTPError: HTTP Error {e.code}"
             if e.code == 429:
-                time.sleep(15 * (attempt + 1))
+                time.sleep(12 * (attempt + 1))
                 continue
             if e.code in (403, 404, 410):
                 break
@@ -437,13 +437,8 @@ def fetch_yt_api(channels, per_channel, top_limit, api_key):
                 thumbs = (v.get("snippet") or {}).get("thumbnails") or {}
                 thumb = (thumbs.get("medium") or thumbs.get("high") or thumbs.get("default") or {}).get("url", "")
                 videos.append({
-                    "id": vid,
-                    "title": title,
-                    "url": f"https://www.youtube.com/watch?v={vid}",
-                    "channel": ch_name,
-                    "views": views,
-                    "published": pub,
-                    "thumbnail": thumb,
+                    "id": vid, "title": title, "url": f"https://www.youtube.com/watch?v={vid}",
+                    "channel": ch_name, "views": views, "published": pub, "thumbnail": thumb,
                     "lang": ch.get("lang", "gu"),
                 })
         except Exception as e:
@@ -452,7 +447,6 @@ def fetch_yt_api(channels, per_channel, top_limit, api_key):
     return {"mode": "views", "videos": videos[:top_limit]}
 
 def fetch_yt_rss(channels, top_limit):
-    """Fallback when no YOUTUBE_API_KEY is set: pulls latest videos from channel RSS feeds."""
     videos = []
     for ch in channels:
         cid = ch["channel_id"].strip()
@@ -478,12 +472,8 @@ def fetch_yt_rss(channels, top_limit):
                 pub = text_of(el, "published", "updated")
                 if title and link:
                     videos.append({
-                        "id": vid or link,
-                        "title": title,
-                        "url": link,
-                        "channel": ch_name,
-                        "views": None,
-                        "published": pub,
+                        "id": vid or link, "title": title, "url": link, "channel": ch_name,
+                        "views": None, "published": pub,
                         "thumbnail": f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg" if vid else "",
                         "lang": ch.get("lang", "gu"),
                     })
@@ -1014,7 +1004,7 @@ def main():
     fresh = bool(cache) and cache.get("sig") == sig and (now - iso(cache["fetched"])) < timedelta(hours=ANGLES_REFRESH_HOURS)
     refresh = bool(angle_feeds) and (not fresh or force == "angles")
 
-    with ThreadPoolExecutor(max_workers=12) as ex:
+    with ThreadPoolExecutor(max_workers=6) as ex:
         results = list(ex.map(fetch, other_feeds + (angle_feeds if refresh else [])))
 
     sections = {s: {"items": [], "extra": [], "seen": {}} for s in MAX_AGE_HOURS}
@@ -1108,6 +1098,9 @@ def main():
         print(f"Angle stories reused from {cache['fetched'][:16]} (next check after {ANGLES_REFRESH_HOURS} hours)")
 
     if sum(len(b["items"]) for b in sections.values()) == 0:
+        print("Skipped breakdown:", skipped, file=sys.stderr)
+        for s in status:
+            print("  feed:", s["name"], f"[{s['engine']}]", "ok=", s["ok"], "raw_count=", s["count"], "|", s["error"], file=sys.stderr)
         print("No news could be fetched from any source. Keeping the previous site.", file=sys.stderr)
         sys.exit(1)
 
