@@ -262,8 +262,9 @@ def local(tag):
     return tag.rsplit("}", 1)[-1].lower() if isinstance(tag, str) else ""
 
 def child(el, *names):
+    want = {n.lower() for n in names}
     for c in el:
-        if local(c.tag) in names:
+        if local(c.tag) in want:
             return c
     return None
 
@@ -282,13 +283,21 @@ def clean(s, limit=None):
 def parse_date(s):
     if not s:
         return None
+    s = html.unescape(str(s)).strip()
     try:
         d = parsedate_to_datetime(s)
     except Exception:
         try:
             d = datetime.fromisoformat(s.replace("Z", "+00:00"))
         except Exception:
-            return None
+            for fmt in ("%a, %d %b %Y %H:%M:%S %Z", "%a, %d %b %Y %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+                try:
+                    d = datetime.strptime(s, fmt)
+                    break
+                except Exception:
+                    d = None
+            if d is None:
+                return None
     if d.tzinfo is None:
         d = d.replace(tzinfo=timezone.utc)
     return d.astimezone(timezone.utc)
@@ -298,15 +307,24 @@ GN_RELATED = re.compile(r'<a href="([^"]+)"[^>]*>(.*?)</a>(?: |\s|\xa0)*<font[^
 def parse_loose(data):
     text = data.decode("utf-8", errors="ignore")
     text = re.sub(r"<!\[CDATA\[(.*?)\]\]>", r"\1", text, flags=re.S)
-    def pick(block, tag):
-        m = re.search(r"<%s[^>]*>(.*?)</%s>" % (tag, tag), block, re.S | re.I)
-        return m.group(1).strip() if m else ""
+    def pick(block, tags):
+        for tag in tags:
+            m = re.search(r"<(?:[a-zA-Z0-9_]+:)?%s[^>]*>(.*?)</(?:[a-zA-Z0-9_]+:)?%s>" % (tag, tag), block, re.S | re.I)
+            if m and m.group(1).strip():
+                return m.group(1).strip()
+        return ""
     out = []
-    for block in re.findall(r"<item\b.*?</item>", text, re.S | re.I):
-        title, link = clean(pick(block, "title")), pick(block, "link")
+    for block in re.findall(r"<(?:item|entry)\b.*?</(?:item|entry)>", text, re.S | re.I):
+        title = clean(pick(block, ("title",)))
+        link = pick(block, ("link",))
+        if not link:
+            lm = re.search(r"<link[^>]*href=[\"']([^\"']+)[\"']", block, re.I)
+            if lm:
+                link = lm.group(1)
+        raw_date = pick(block, ("pubDate", "pubdate", "date", "published", "updated"))
         if title and link:
-            out.append({"title": title, "link": html.unescape(link), "date": parse_date(pick(block, "pubDate")),
-                        "source": "", "source_url": "", "summary": clean(pick(block, "description"), 260), "related": []})
+            out.append({"title": title, "link": html.unescape(link), "date": parse_date(raw_date),
+                        "source": "", "source_url": "", "summary": clean(pick(block, ("description", "summary", "encoded")), 260), "related": []})
     return out
 
 def parse_feed(data):
@@ -329,10 +347,15 @@ def parse_feed(data):
         raw = text_of(el, "description", "summary", "encoded")
         related = [{"link": html.unescape(h), "title": clean(t), "source": clean(s)} for h, t, s in GN_RELATED.findall(raw)]
         sc = child(el, "source")
+        d = parse_date(text_of(el, "pubDate", "pubdate", "date", "published", "updated"))
         if title and link:
-            out.append({"title": title, "link": link, "date": parse_date(text_of(el, "pubDate", "published", "updated", "date")),
+            out.append({"title": title, "link": link, "date": d,
                         "source": clean(text_of(el, "source")), "source_url": (sc.get("url") or "") if sc is not None else "",
                         "summary": clean(raw, 260), "related": related})
+    if out and all(x["date"] is None for x in out):
+        loose = parse_loose(data)
+        if any(x["date"] is not None for x in loose):
+            return loose
     return out
 
 def feed_url(feed):
@@ -747,7 +770,7 @@ def parse_trends(data):
         query = clean(text_of(el, "title"))
         if not query:
             continue
-        date = parse_date(text_of(el, "pubdate"))
+        date = parse_date(text_of(el, "pubdate", "pubDate", "date"))
         news, sporty = [], is_sports(query)
         for ni in el:
             if local(ni.tag) != "news_item":
