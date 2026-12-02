@@ -120,6 +120,29 @@ button.chip[aria-pressed=true]{background:var(--sec);color:var(--on);border-colo
 .tag.place{color:var(--muted);border-color:var(--line)}
 .card .by b{color:var(--ink)}
 
+/* explainer */
+.expl{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-left:8px solid var(--gold);border-radius:6px;padding:14px 18px}
+.expl>summary{cursor:pointer;font-family:"Playfair Display",Georgia,serif;font-size:24px;font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.expl .badge{font-family:var(--sans);font-size:12.5px;font-weight:600}
+.expl p.lead2{font-family:var(--serif);font-size:17px;margin:10px 0}
+.w5{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 22px;margin:8px 0 14px}
+.w5 div b{display:block;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--c-cap)}
+.expl h4{margin:14px 0 6px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.expl ul li{padding:5px 0;border-bottom:1px solid var(--line);font-size:16px}
+.expl .small{color:var(--muted);font-size:13.5px}
+.expl a{color:var(--ink)}
+
+/* google trends */
+.trends{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:16px}
+.trend{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--c-nat);border-radius:6px;padding:12px 16px 14px}
+.trend .rk{font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:26px;color:var(--c-nat);margin-right:8px}
+.trend h3{margin:0;font-family:var(--serif);font-size:21px;line-height:1.25;display:flex;align-items:baseline}
+.trend .m{color:var(--muted);font-size:13.5px;margin:4px 0 6px}
+.trend ul li{padding:4px 0;border-bottom:1px solid var(--line);font-size:15px;display:block}
+.trend ul li a{text-decoration:none}
+.trend ul li a:hover{text-decoration:underline}
+#drops{color:var(--muted);font-size:14px;padding:6px 0}
+
 /* all news list */
 ul{list-style:none;margin:0;padding:0}
 li.row-item{display:grid;grid-template-columns:84px 1fr;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--line)}
@@ -166,12 +189,13 @@ footer li{display:block;padding:3px 0;border:0}
     <button class="view" role="tab" id="v-morning" aria-selected="false">Morning News Capsule</button>
     <button class="view" role="tab" id="v-evening" aria-selected="false">Evening News Capsule</button>
     <button class="view" role="tab" id="v-angles" aria-selected="false">Angles</button>
-    <button class="view" role="tab" id="v-all" aria-selected="false">All News</button>
+    <button class="view" role="tab" id="v-trends" aria-selected="false">Google Trends</button>
+    <button class="view" role="tab" id="v-all" aria-selected="false">Recent News</button>
   </nav>
   <div class="secs" id="secs" role="group" aria-label="Top news category"></div>
 
   <div class="controls" id="controls">
-    <div class="row">
+    <div class="row" id="qrow">
       <input type="search" id="q" placeholder="Search headlines" aria-label="Search headlines">
       <select id="src" aria-label="Filter by source" hidden><option value="">All sources</option></select>
     </div>
@@ -183,7 +207,10 @@ footer li{display:block;padding:3px 0;border:0}
     <div class="row" id="regions" role="group" aria-label="Region"></div>
     <div class="row" id="cities" role="group" aria-label="City"></div>
     <div class="row" id="langs" role="group" aria-label="Language"></div>
+    <div class="row" id="rsec" role="group" aria-label="Section"></div>
     <div class="row" id="allage" role="group" aria-label="How recent"></div>
+    <div class="row" id="geos" role="group" aria-label="Place"></div>
+    <div class="row" id="sportsrow" role="group" aria-label="Sports searches"></div>
     <div class="row" id="prio" role="group" aria-label="Priority"></div>
     <div class="row" id="boostrow">
       <input type="search" id="boost" placeholder="Boost a topic for yourself, for example: delimitation" aria-label="Boost a topic">
@@ -196,7 +223,10 @@ footer li{display:block;padding:3px 0;border:0}
   <main id="page"></main>
   <div class="msg" id="msg" hidden></div>
 
-  <footer><details><summary id="health">Sources</summary><ul id="feeds"></ul></details></footer>
+  <footer>
+    <details><summary id="health">Sources</summary><ul id="feeds"></ul></details>
+    <details><summary id="dropsum">Dropped stories</summary><div id="drops"></div></details>
+  </footer>
 </div>
 
 <script>
@@ -211,7 +241,9 @@ const opts=(list,all)=>list.map(x=>x===""?["",all]:[x,x]);
 const TYPES=opts(["","Explainer","Human story","Impact","Data & analysis","Debate","Feature"],"All angle types");
 const THEMES=opts(["","Women","Environment & Energy","Farming & Rural","Economy & Work","Society & Culture","Health & Education","Cities & Infra"],"All themes");
 const REGIONS=opts(["","Statewide","Kutch","Saurashtra","North Gujarat","Central Gujarat","South Gujarat","Ahmedabad & Gandhinagar"],"All regions");
-const ALLAGES=[["6","Last 6 hours"],["12","Last 12 hours"],["24","Last 24 hours"],["36","Last 36 hours"]];
+const ALLAGES=[["1","Last hour"],["2","Last 2 hours"],["3","Last 3 hours"]];
+const RSECS=[["gujarat","Gujarat"],["national","National"],["business","Business & Wealth"]];
+const SPORTSOPTS=[["","Hide sports searches"],["1","Show sports searches too"]];
 const PRIOS=[["","All angle stories"],["1","★ Priority topics only"]];
 const FILL_HOURS=12;            // "Next best" stories are never older than this
 const MIN_STORIES=10;
@@ -222,8 +254,9 @@ const SECS={
   politics:{label:"Politics",src:"gujarat",topic:"politics",lang:true,city:true,win:"2h",min:"1",color:"--c-pol",hint:"Gujarat political stories, picked by keywords such as BJP, Congress, minister and election."},
   business:{label:"Business & Wealth",src:"business",topic:"",lang:false,city:false,win:"24h",min:"1",color:"--c-biz",hint:"All-India personal finance and wealth stories, English only: investing, tax, savings, loans and money."}
 };
+const SECLABEL={gujarat:"Gujarat",national:"National",business:"Business & Wealth"};
 const SEC_COLOR={priority:"--c-cap",gujarat:"--c-guj",national:"--c-nat",crime:"--c-crime",politics:"--c-pol",business:"--c-biz"};
-const state={data:null,caps:{morning:null,evening:null},view:"top",sec:"gujarat",win:"2h",min:"2",age:"14",allage:"24",prio:"",boost:"",type:"",theme:"",region:"",city:"",lang:"",src:"",q:""};
+const state={data:null,caps:{morning:null,evening:null},view:"top",sec:"gujarat",win:"2h",min:"2",age:"14",allage:"3",rsec:"gujarat",geo:"",sports:"",prio:"",boost:"",type:"",theme:"",region:"",city:"",lang:"",src:"",q:""};
 const $=id=>document.getElementById(id);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 
@@ -239,7 +272,7 @@ function chips(id,opts,key){
 }
 function allChips(){
   chips("windows",WINDOWS,"win");chips("mins",MINS,"min");chips("ages",AGES,"age");chips("types",TYPES,"type");chips("themes",THEMES,"theme");chips("regions",REGIONS,"region");
-  chips("cities",[["","All Gujarat"],...CITIES.map(c=>[c,c])],"city");chips("langs",LANGS,"lang");chips("allage",ALLAGES,"allage");chips("prio",PRIOS,"prio");
+  chips("cities",[["","All Gujarat"],...CITIES.map(c=>[c,c])],"city");chips("langs",LANGS,"lang");chips("allage",ALLAGES,"allage");chips("prio",PRIOS,"prio");chips("rsec",RSECS,"rsec");chips("sportsrow",SPORTSOPTS,"sports");
 }
 const secBtns={};
 Object.keys(SECS).forEach(k=>{
@@ -247,7 +280,7 @@ Object.keys(SECS).forEach(k=>{
   b.onclick=()=>{state.sec=k;state.win=SECS[k].win;state.min=SECS[k].min;allChips();render();};
   secBtns[k]=b;$("secs").appendChild(b);
 });
-const viewBtns={top:$("v-top"),morning:$("v-morning"),evening:$("v-evening"),angles:$("v-angles"),all:$("v-all")};
+const viewBtns={top:$("v-top"),morning:$("v-morning"),evening:$("v-evening"),angles:$("v-angles"),trends:$("v-trends"),all:$("v-all")};
 Object.keys(viewBtns).forEach(k=>viewBtns[k].onclick=()=>{state.view=k;render();});
 
 function windowStart(){
@@ -275,18 +308,55 @@ function render(){
   Object.keys(viewBtns).forEach(k=>viewBtns[k].setAttribute("aria-selected",String(k===v)));
   Object.keys(secBtns).forEach(k=>secBtns[k].setAttribute("aria-pressed",String(k===state.sec)));
   const color=v==="top"?cfg.color:v==="angles"?"--c-ang":cap?"--c-cap":"--c-nat";
+  const rec=v==="all"&&state.rsec==="gujarat",tr=v==="trends";
   $("app").style.setProperty("--sec","var("+color+")");
   show("secs",v==="top");show("controls",!cap);
   show("windows",v==="top");show("mins",v==="top");
   show("ages",v==="angles");show("types",v==="angles");show("themes",v==="angles");show("regions",v==="angles");
-  show("cities",v==="all"||(v==="top"&&cfg.city));
-  show("langs",v==="all"||v==="angles"||(v==="top"&&cfg.lang));show("allage",v==="all");show("prio",v==="angles");show("boostrow",v==="top");
+  show("cities",rec||(v==="top"&&cfg.city));
+  show("langs",rec||v==="angles"||(v==="top"&&cfg.lang));show("allage",v==="all");show("rsec",v==="all");show("prio",v==="angles");show("boostrow",v==="top");
+  show("geos",tr);show("sportsrow",tr);show("qrow",!tr);
   $("src").hidden=v!=="all";
   $("page").innerHTML="";setNote("");$("count").textContent="";
   if(v==="top")renderTop(d,cfg);
   else if(cap)renderCapsule(v);
   else if(v==="angles")renderAngles(d);
+  else if(tr)renderTrends(d);
   else renderAll(d);
+}
+
+function explainerPanel(e){
+  const box=el("details","expl");box.open=true;
+  const sm=el("summary",null,"★ "+e.topic+": what we know");
+  sm.append(el("span","badge soft",e.mode==="ai"?"Written by AI from the headlines below. Check before use.":"Picked automatically from the headlines below. Check before use."));
+  box.append(sm);
+  if(e.summary)box.append(el("p","lead2",e.summary));
+  const w=el("div","w5");
+  [["What",e.what],["Who",e.who],["When",e.when],["Where",e.where],["Why",e.why],["How",e.how]].forEach(([k,v])=>{
+    const c=el("div");c.append(el("b",null,k),el("span",null,v||"Not yet reported in these sources"));w.append(c);
+  });
+  box.append(w);
+  if((e.angles||[]).length){
+    box.append(el("h4",null,"Angles to explore"));
+    const ul=el("ul");
+    e.angles.forEach(a=>{const li=el("li");li.append(el("span","tag type",a.lens||"Angle")," "+a.idea);if(a.why&&a.why!=="Standard angle prompt")li.append(el("div","small",a.why));ul.append(li);});
+    box.append(ul);
+  }
+  if((e.gaps||[]).length){
+    box.append(el("h4",null,"Still unclear"));
+    const ul=el("ul");e.gaps.forEach(g=>ul.append(el("li",null,g)));box.append(ul);
+  }
+  if((e.angle_stories||[]).length){
+    box.append(el("h4",null,"Angle stories already published"));
+    const ul=el("ul");
+    e.angle_stories.forEach(a=>{const li=el("li");const x=el("a",null,a.title);x.href=a.link;x.target="_blank";x.rel="noopener noreferrer";li.append(x," ",el("span","small","· "+a.source));ul.append(li);});
+    box.append(ul);
+  }
+  const src=el("details");src.append(el("summary","small","Based on "+(e.stories||[]).length+" stories, prepared "+ago(e.built)));
+  const ul=el("ul");
+  (e.stories||[]).forEach(s=>{const li=el("li");const x=el("a",null,s.title);x.href=s.link;x.target="_blank";x.rel="noopener noreferrer";li.append(x," ",el("span","small","· "+s.outlets.join(", ")));ul.append(li);});
+  src.append(ul);box.append(src);
+  return box;
 }
 
 function story(r,cfg,extra){
@@ -348,6 +418,11 @@ function renderTop(d,cfg){
   if(prio)notes.push(prio+" priority "+(prio===1?"story is":"stories are")+" shown first, whatever the number of outlets.");
   if(main<MIN_STORIES&&rows.length)notes.push("Only "+main+" "+(main===1?"story matches":"stories match")+" your window and outlet filter. To reach "+MIN_STORIES+", the stories marked Next best have fewer outlets or are up to "+FILL_HOURS+" hours older.");
   setNote(notes.join(" "));
+  if(prio){
+    const names=new Set();
+    rows.forEach(r=>(r.prio||[]).forEach(n=>names.add(n)));
+    (d.explainers||[]).filter(e=>names.has(e.topic)).forEach(e=>$("page").append(explainerPanel(e)));
+  }
   if(!rows.length){setMsg("Nothing matches yet. Try a longer time window, fewer required outlets, or a different language.");}
   else{
     setMsg("");
@@ -418,6 +493,7 @@ function renderCapsule(kind){
   head.append(el("p",null,"Prepared "+fmt(cap.built)+" · covers "+fmt(cap.from)+" to "+fmt(cap.to)+" (India time)"));
   const pb=el("button","chip noprint","Print or save as PDF");pb.type="button";pb.onclick=()=>window.print();
   head.append(pb);wrap.append(head);
+  (cap.explainers||[]).forEach(e=>wrap.append(explainerPanel(e)));
   let n=0;
   cap.sections.forEach((s,si)=>{
     if(!s.stories.length)return;
@@ -463,14 +539,13 @@ function renderAngles(d){
 }
 
 function renderAll(d){
-  const q=state.q.trim().toLowerCase();
-  const since=Date.now()-(+state.allage)*3600000;
-  const rows=d.items.filter(i=>i.section==="gujarat"&&new Date(i.published)>=since&&
-    (!state.city||i.cities.includes(state.city))&&(!state.lang||i.lang===state.lang)&&
+  const q=state.q.trim().toLowerCase(),hours=+state.allage,since=Date.now()-hours*3600000,g=state.rsec==="gujarat";
+  const rows=d.items.filter(i=>i.section===state.rsec&&new Date(i.published)>=since&&
+    (!g||!state.city||i.cities.includes(state.city))&&(!g||!state.lang||i.lang===state.lang)&&
     (!state.src||i.source===state.src)&&(!q||i.title.toLowerCase().includes(q)||(i.summary||"").toLowerCase().includes(q)));
-  $("hint").textContent="Every Gujarat headline from all sources, newest first. Stories older than 36 hours are not kept.";
+  $("hint").textContent="Only the very latest: stories published in the last "+(hours===1?"hour":hours+" hours")+", from trusted outlets, newest first.";
   $("count").textContent=rows.length+(rows.length===1?" story":" stories");
-  if(!rows.length){setMsg("No stories match these filters.");return;}
+  if(!rows.length){setMsg("Nothing in the last "+(hours===1?"hour":hours+" hours")+" matches. Try a longer window or another section.");return;}
   setMsg("");
   const ul=el("ul");
   rows.forEach(i=>{
@@ -487,9 +562,43 @@ function renderAll(d){
   $("page").append(ul);
 }
 
+function geoChips(d){
+  const list=(d.trends||[]).map(t=>[t.name,t.name]);
+  if(!list.length)return;
+  if(!list.some(x=>x[0]===state.geo))state.geo=((d.trends.find(t=>t.ok)||d.trends[0])).name;
+  chips("geos",list,"geo");
+}
+
+function renderTrends(d){
+  const trends=d.trends||[];
+  $("hint").textContent="What people are searching for on Google right now. These are search topics, not news stories. The headlines under each topic come from trusted outlets only.";
+  const g=trends.find(t=>t.name===state.geo)||trends[0];
+  if(!g){setMsg("Google Trends data is not available yet. It appears after the next update.");return;}
+  if(!g.ok){setMsg("Google Trends for "+g.name+" could not be loaded right now"+(g.error?" ("+g.error+")":"")+". Try another place, or look again after the next update.");return;}
+  const rows=g.items.filter(t=>state.sports||!t.sports),hidden=g.items.length-rows.length;
+  $("count").textContent=rows.length+" trending searches in "+g.name+(hidden&&!state.sports?" ("+hidden+" sports searches hidden)":"");
+  if(!rows.length){setMsg("Nothing to show with sports hidden.");return;}
+  setMsg("");
+  const grid=el("div","trends");
+  rows.forEach((t,n)=>{
+    const c=el("article","trend");
+    const h=el("h3");h.append(el("span","rk",String(n+1)),t.query);
+    const m=el("div","m");
+    m.append((t.traffic?t.traffic+" searches":"Rising")+(t.published?" · started "+ago(t.published):"")+(t.sports?" · sports":""));
+    c.append(h,m);
+    if((t.news||[]).length){
+      const ul=el("ul");
+      t.news.forEach(x=>{const li=el("li");const a=el("a",null,x.title);a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";li.append(a," ",el("span","small","· "+x.source));ul.append(li);});
+      c.append(ul);
+    }else c.append(el("div","m","No headline from a trusted outlet yet."));
+    grid.append(c);
+  });
+  $("page").append(grid);
+}
+
 function fillSources(d){
   const sel=$("src"),cur=state.src;
-  const names=[...new Set(d.items.filter(i=>i.section==="gujarat").map(i=>i.source))].sort((a,b)=>a.localeCompare(b));
+  const names=[...new Set(d.items.filter(i=>["gujarat","national","business"].includes(i.section)).map(i=>i.source))].sort((a,b)=>a.localeCompare(b));
   sel.innerHTML='<option value="">All sources</option>';
   names.forEach(n=>{const o=el("option",null,n);o.value=n;sel.appendChild(o);});
   sel.value=names.includes(cur)?cur:"";state.src=sel.value;
@@ -502,6 +611,16 @@ function renderHealth(d){
     const li=el("li");const s=el("span",f.ok?"ok":"no",f.ok?"Working":"Not working");
     li.append(s," "+f.name+" ["+f.section+" · "+(f.engine||"")+"] ("+f.count+" stories)"+(f.cached?" · saved from the last 3-hour check":"")+(f.ok||!f.error?"":" "+f.error));ul.appendChild(li);
   });
+}
+function renderDrops(d){
+  const x=d.dropped||{untrusted:[],skipped:{}},box=$("drops");box.innerHTML="";
+  const sk=Object.entries(x.skipped||{}).sort((a,b)=>b[1]-a[1]);
+  const total=(x.untrusted||[]).reduce((a,b)=>a+b.count,0)+sk.reduce((a,b)=>a+b[1],0);
+  $("dropsum").textContent="Dropped in the last check: "+total+" stories";
+  box.append(el("p",null,"Removed automatically: "+(sk.length?sk.map(([k,v])=>k+" "+v).join(", "):"nothing")+"."));
+  if((x.untrusted||[]).length){
+    box.append(el("p",null,"Not on your trusted list (add a name to trusted_sources.json if you decide to trust it): "+x.untrusted.map(u=>u.name+" ("+u.count+")").join(", ")+"."));
+  }
 }
 function updateStatus(){
   const d=state.data;if(!d)return;
@@ -521,7 +640,7 @@ async function load(){
     state.data=await r.json();
     await loadCaps();
     $("dot").classList.add("pulse");
-    fillSources(state.data);renderHealth(state.data);updateStatus();render();
+    fillSources(state.data);renderHealth(state.data);renderDrops(state.data);geoChips(state.data);updateStatus();render();
   }catch(e){
     $("status").textContent="Could not load the news";
     const m=$("msg");m.hidden=false;m.className="msg err";
