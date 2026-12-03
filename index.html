@@ -624,7 +624,8 @@ function renderDrops(d){
 }
 function updateStatus(){
   const d=state.data;if(!d)return;
-  $("status").textContent="Updated "+ago(d.updated)+" · refreshes about every 15 minutes";
+  const late=(Date.now()-new Date(d.updated))/60000>40;
+  $("status").textContent="Updated "+ago(d.updated)+(late?" · ⚠ updates are running late, the next one is on its way":" · refreshes about every 15 minutes");
   $("today").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date());
 }
 async function loadCaps(){
