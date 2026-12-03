@@ -30,6 +30,12 @@ EXPLAINER_CACHE = "cache/explainers.json"
 EXPLAINER_REFRESH_MINUTES = 90
 EXPLAINER_MODEL = os.environ.get("EXPLAINER_MODEL", "claude-sonnet-5-5")
 TRUSTED = set()
+RUNCACHE = "runcache"                    # remembered between runs by the workflow
+SUMMARY_CACHE_FILE = RUNCACHE + "/summaries.json"
+TRENDS_CACHE_FILE = RUNCACHE + "/trends.json"
+SUMMARY_CACHE = {}
+SUMMARY_RETRY_HOURS = 6                  # a page that was tried (even if it failed) is not tried again for this long
+FEED_TIMEOUT = 15
 
 CITIES = {
     "Ahmedabad":   ["ahmedabad", "અમદાવાદ"],
@@ -325,19 +331,19 @@ def fetch(feed):
             if eng in GAPS:
                 throttle(eng)
             req = Request(url, headers={"User-Agent": UA})
-            with urlopen(req, timeout=25) as r:
+            with urlopen(req, timeout=FEED_TIMEOUT) as r:
                 return feed, parse_feed(r.read()), None
         except HTTPError as e:
             err = f"HTTPError: HTTP Error {e.code}"
             if e.code == 429:
-                time.sleep(15 * (attempt + 1))
+                time.sleep(8 * (attempt + 1))
                 continue
             if e.code in (403, 404, 410):
                 break
-            time.sleep(3)
+            time.sleep(2)
         except Exception as e:
             err = f"{type(e).__name__}: {e}"[:200]
-            time.sleep(3)
+            time.sleep(2)
     return feed, [], err
 
 # ---- priority topics (editable in priorities.json) ----
@@ -513,7 +519,7 @@ META_RES = [re.compile(p, re.I | re.S) for p in (
 def page_description(url):
     try:
         req = Request(url, headers={"User-Agent": UA, "Accept-Language": "en-IN,en;q=0.8,gu;q=0.6"})
-        with urlopen(req, timeout=8) as r:
+        with urlopen(req, timeout=6) as r:
             page = r.read(300000).decode("utf-8", errors="ignore")
         for rx in META_RES:
             m = rx.search(page)
@@ -522,6 +528,27 @@ def page_description(url):
     except Exception:
         pass
     return ""
+
+def load_summary_cache(now):
+    try:
+        data = json.load(open(SUMMARY_CACHE_FILE, encoding="utf-8"))
+    except Exception:
+        return {}
+    cutoff = (now - timedelta(hours=48)).isoformat()
+    return {u: v for u, v in data.items() if v.get("t", "") >= cutoff}
+
+def save_summary_cache():
+    os.makedirs(RUNCACHE, exist_ok=True)
+    with open(SUMMARY_CACHE_FILE, "w", encoding="utf-8") as f:
+        json.dump(SUMMARY_CACHE, f, ensure_ascii=False)
+
+def description_for(url, title, now):
+    v = SUMMARY_CACHE.get(url)
+    if v and (now - iso(v["t"])) < timedelta(hours=SUMMARY_RETRY_HOURS):
+        return v["s"]                                   # may be empty: we already tried and the page gave nothing
+    s = good_summary(page_description(url), title)
+    SUMMARY_CACHE[url] = {"s": s, "t": now.isoformat()}
+    return s
 
 def add_summaries(clusters, now):
     recent = (now - timedelta(hours=36)).isoformat()
@@ -533,18 +560,18 @@ def add_summaries(clusters, now):
                 seen.add(id(c))
                 pool.append(c)
     need = lambda c: not c["summary"] and c["latest"] >= recent
-    for sec, k in (("gujarat", 60), ("national", 35), ("business", 20)):
+    for sec, k in (("gujarat", 40), ("national", 25), ("business", 10)):
         take([c for c in clusters if c["section"] == sec and need(c)], k)
     for topic in ("crime", "politics"):
-        take([c for c in clusters if c["section"] == "gujarat" and topic in c["topics"] and need(c)], 15)
-    deadline = time.time() + 150
+        take([c for c in clusters if c["section"] == "gujarat" and topic in c["topics"] and need(c)], 10)
+    deadline = time.time() + 45
     def work(c):
         for it in c["items"][:3]:
             if time.time() > deadline:
                 return
             if "news.google.com" in it["link"]:
                 continue                        # Google redirect pages have no description
-            s = good_summary(page_description(it["link"]), c["title"])
+            s = description_for(it["link"], c["title"], now)
             if s:
                 c["summary"] = s
                 return
@@ -552,13 +579,13 @@ def add_summaries(clusters, now):
         list(ex.map(work, pool))
     return sum(1 for c in pool if c["summary"])
 
-def add_item_summaries(items):
-    todo = [r for r in items if not r["summary"] and "news.google.com" not in r["link"]][:60]
-    deadline = time.time() + 90
+def add_item_summaries(items, now):
+    todo = [r for r in items if not r["summary"] and "news.google.com" not in r["link"]][:50]
+    deadline = time.time() + 45
     def work(r):
         if time.time() > deadline:
             return
-        s = good_summary(page_description(r["link"]), r["title"])
+        s = description_for(r["link"], r["title"], now)
         if s:
             r["summary"] = s
     with ThreadPoolExecutor(max_workers=8) as ex:
@@ -608,13 +635,28 @@ def parse_trends(data):
                     "sports": sporty, "news": news[:3]})
     return out
 
+def trends_cached(now):
+    try:
+        c = json.load(open(TRENDS_CACHE_FILE, encoding="utf-8"))
+    except Exception:
+        c = None
+    if c and c.get("data") and (now - iso(c["fetched"])) < timedelta(minutes=45):
+        return c["data"]
+    data = fetch_trends()
+    if any(t["ok"] for t in data):
+        os.makedirs(RUNCACHE, exist_ok=True)
+        with open(TRENDS_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump({"fetched": now.isoformat(), "data": data}, f, ensure_ascii=False)
+        return data
+    return c["data"] if c and c.get("data") else data           # Google failed: show the last good list
+
 def fetch_trends():
     results = []
     for g in load_trend_geos():
         url = "https://trends.google.com/trending/rss?geo=" + quote(g["geo"])
         items, err = [], None
         try:
-            with urlopen(Request(url, headers={"User-Agent": UA}), timeout=25) as r:
+            with urlopen(Request(url, headers={"User-Agent": UA}), timeout=12) as r:
                 items = parse_trends(r.read())
             if not items:
                 err = "no items"
@@ -830,6 +872,14 @@ def main():
     feeds = [f for f in cfg["feeds"] if f.get("enabled", True)]
     now = datetime.now(timezone.utc)
     force = os.environ.get("CAPSULE_FORCE", "none").strip().lower()
+    clock = [time.time()]
+    laps = []
+    def lap(name):
+        t = time.time()
+        laps.append(f"{name} {t - clock[0]:.0f}s")
+        clock[0] = t
+    SUMMARY_CACHE.clear()
+    SUMMARY_CACHE.update(load_summary_cache(now))
     prios = load_priorities(now)
     PRIORITY_WEIGHTS.clear()
     PRIORITY_WEIGHTS.update({t["name"]: t["weight"] for t in prios})
@@ -853,6 +903,7 @@ def main():
     with ThreadPoolExecutor(max_workers=12) as ex:
         results = list(ex.map(fetch, other_feeds + (angle_feeds if refresh else [])))
 
+    lap("fetching feeds")
     sections = {s: {"items": [], "extra": [], "seen": {}} for s in MAX_AGE_HOURS}
     status = []
     for feed, got, err in results:
@@ -935,7 +986,7 @@ def main():
         ang = sections["angles"]
         ang["items"].sort(key=lambda x: x["published"], reverse=True)
         ang["items"] = cap_angles(ang["items"])[:MAX_ITEMS["angles"]]
-        add_item_summaries(ang["items"])
+        add_item_summaries(ang["items"], now)
         save_angles_cache(sig, now, ang["items"], [s for s in status if s["section"] == "angles"])
         print(f"Angle stories refreshed: {len(ang['items'])} kept")
     elif cache and angle_feeds:
@@ -958,10 +1009,15 @@ def main():
     for r in items:
         r.pop("_tk", None)
 
+    lap("sorting and matching")
     add_summaries(clusters, now)
+    save_summary_cache()
+    lap("summaries")
     explainers = build_explainers(clusters, items, prios, now)
+    lap("explainers")
     update_capsules(clusters, now, explainers)
-    trends = fetch_trends()
+    trends = trends_cached(now)
+    lap("capsules and trends")
     dropped = {"untrusted": [{"name": n, "count": c} for n, c in sorted(untrusted.items(), key=lambda x: -x[1])[:40]], "skipped": skipped}
 
     payload = {"updated": now.isoformat(), "items": items, "clusters": clusters, "feeds": status,
@@ -974,6 +1030,7 @@ def main():
         shutil.copytree("capsules", "site/capsules", dirs_exist_ok=True)
     ok = sum(1 for s in status if s["ok"])
     withsum = sum(1 for c in clusters if c["summary"])
+    print("Timing:", ", ".join(laps))
     print("Skipped:", ", ".join(f"{k} {v}" for k, v in sorted(skipped.items(), key=lambda x: -x[1])) or "nothing")
     if untrusted:
         print("Not on the trusted list (top):", ", ".join(f"{n} ({c})" for n, c in sorted(untrusted.items(), key=lambda x: -x[1])[:12]))
