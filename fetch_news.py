@@ -1020,8 +1020,15 @@ def main():
     lap("capsules and trends")
     dropped = {"untrusted": [{"name": n, "count": c} for n, c in sorted(untrusted.items(), key=lambda x: -x[1])[:40]], "skipped": skipped}
 
+        try:
+        from youtube_news import youtube_block
+        youtube = youtube_block(clusters, prios, now)
+    except Exception as e:                       # YouTube must never stop the news from updating
+        print("YouTube: failed -", type(e).__name__, str(e)[:150])
+        youtube = {"ok": False, "note": "The YouTube part could not be built this time.", "videos": [], "channels": []}
+    lap("youtube")
     payload = {"updated": now.isoformat(), "items": items, "clusters": clusters, "feeds": status,
-               "explainers": explainers, "trends": trends, "dropped": dropped}
+               "explainers": explainers, "trends": trends, "youtube": youtube, "dropped": dropped}
     os.makedirs("site", exist_ok=True)
     with open("site/news.json", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
