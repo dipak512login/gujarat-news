@@ -1019,6 +1019,7 @@ def main():
     trends = trends_cached(now)
     lap("capsules and trends")
     dropped = {"untrusted": [{"name": n, "count": c} for n, c in sorted(untrusted.items(), key=lambda x: -x[1])[:40]], "skipped": skipped}
+            youtube = __import__("youtube_news").safe_block(clusters, prios, now)
     payload = {"updated": now.isoformat(), "items": items, "clusters": clusters, "feeds": status,
                "explainers": explainers, "trends": trends, "youtube": youtube, "dropped": dropped}
     os.makedirs("site", exist_ok=True)
