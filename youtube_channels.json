@@ -1,0 +1,12 @@
+{
+  "_help": "Gujarati news YouTube channels to follow. name is shown on the page. handle is the @name without the @. channel_id (starts with UC) is the most reliable. expect is a word that must appear in the channel's real YouTube name; a channel that does not match is rejected so a wrong guess never shows wrong videos. To add a channel, copy one line and change it.",
+  "channels": [
+    {"name": "TV9 Gujarati", "handle": "tv9gujaratinews", "channel_id": "UCeJWZgSMlzqYEDytDnvzHnw", "expect": "tv9 gujarati"},
+    {"name": "ABP Asmita", "handle": "abpasmitaofficial", "channel_id": "UC3C6_1ETXfE807LltDbKYxg", "expect": "asmita"},
+    {"name": "VTV Gujarati", "handle": "vtvgujarati", "channel_id": "UCMX41X1am8oYxT336dqk4sA", "expect": "vtv"},
+    {"name": "News18 Gujarati", "handle": "news18gujarati", "channel_id": "UCqfX_f4rBbPhq_KESE4saCA", "expect": "news18 gujarati"},
+    {"name": "Zee 24 Kalak", "handle": "zee24kalakgujarati", "channel_id": "UCkNL_TQio--h85-14lUVY3A", "expect": "24 kalak"},
+    {"name": "Sandesh News", "handle": "SandeshNewsTV", "channel_id": "UCiAH2s_M6nPfGZk-PpfyPkg", "expect": "sandesh"},
+    {"name": "Divya Bhaskar", "handle": "divyabhaskar", "expect": "bhaskar"}
+  ]
+}
