@@ -45,6 +45,7 @@ jobs:
         env:
           CAPSULE_FORCE: ${{ github.event.inputs.capsule }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: python fetch_news.py
       - name: Save the capsules
         run: |
