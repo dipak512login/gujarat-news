@@ -348,3 +348,10 @@ def youtube_block(clusters, prios, now):
     print(f"YouTube: {mode} mode - " + ", ".join(f"{s['name']} {s['count']}" + ("" if s["ok"] else f" (FAILED: {s['error']})") for s in status))
     return {"ok": bool(videos), "mode": mode, "metric": metric, "note": note, "updated": now.isoformat(), "window_hours": YT_WINDOW_HOURS,
             "considered": len(videos), "channels": status, "videos": top, "insights": insights}
+    
+def safe_block(clusters, prios, now):
+    try:
+        return youtube_block(clusters, prios, now)
+    except Exception as e:                       # YouTube must never stop the news from updating
+        print("YouTube: failed -", type(e).__name__, str(e)[:150])
+        return {"ok": False, "note": "The YouTube part could not be built this time.", "videos": [], "channels": []}
