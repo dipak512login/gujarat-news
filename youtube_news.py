@@ -1,7 +1,9 @@
-"""YouTube tab: top videos from Gujarati news channels, ranked by engagement, with ideas for the team.
-Used by fetch_news.py. Settings live in youtube_channels.json."""
-import sys, json, re, os, hashlib, shutil
+"""YouTube tab: top videos and Shorts from Gujarati news channels, ranked by engagement,
+plus explainer ideas built from what other channels, Google Trends and the news are doing.
+Used by fetch_news.py (through run.py). Settings live in youtube_channels.json."""
+import sys, json, re, os, hashlib, shutil, threading
 from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 from urllib.parse import quote
 from urllib.error import HTTPError
@@ -12,23 +14,20 @@ parse_date, clean, is_sports, match_priority = F.parse_date, F.clean, F.is_sport
 tokens, same_story, iso = F.tokens, F.same_story, F.iso
 IST, RUNCACHE, UA = F.IST, F.RUNCACHE, F.UA
 
-def ask_claude_with(user):
-    old = F.EXPLAINER_SYSTEM
-    F.EXPLAINER_SYSTEM = VIDEO_SYSTEM
-    try:
-        return F.ask_claude(user)
-    finally:
-        F.EXPLAINER_SYSTEM = old
-
 YT_FILE = "youtube_channels.json"
 YT_CACHE = RUNCACHE + "/youtube.json"
 YT_AI_CACHE = RUNCACHE + "/youtube_ai.json"
+YT_IDS = RUNCACHE + "/yt_ids.json"                 # channel ids found by name, remembered between runs
 YT_REFRESH_MINUTES = 45
 YT_WINDOW_HOURS = 72
 INSIGHT_HOURS = 48
-YT_PER_CHANNEL_CAP = 4                      # no single channel may fill the Top 10
+YT_PER_CHANNEL_CAP = 4                             # no single channel may fill a Top 10
+SHORT_SECONDS = 180                                # YouTube Shorts can be up to 3 minutes
 DEVANAGARI = re.compile("[\\u0900-\\u097F]")      # Hindi letters
 GUJARATI_CH = re.compile("[\\u0A80-\\u0AFF]")     # Gujarati letters
+EXPLAINER_RX = re.compile("explained|explainer|explains|what is|what are|why |how |decoded|understand|analysis|in 5 points|in 3 points|"
+                          "\u0938\u092e\u091d|\u0915\u094d\u092f\u094b\u0902|\u0915\u0948\u0938\u0947|\u0915\u094d\u092f\u093e \u0939\u0948|\u0935\u093f\u0936\u094d\u0932\u0947\u0937\u0923|"
+                          "\u0ab8\u0aae\u0a9c\u0acb|\u0ab6\u0ac1\u0a82 \u0a9b\u0ac7|\u0a95\u0ac7\u0aae|\u0a95\u0a88 \u0ab0\u0ac0\u0aa4\u0ac7|\u0ab6\u0abe \u0aae\u0abe\u0a9f\u0ac7", re.I)
 VIDEO_TOPICS = [
     ("Crime and police", r"murder|arrest|police|fir\b|crime|rape|robbery|fraud|scam|drugs|kidnap|stabb|accused|suicide|હત્યા|ધરપકડ|પોલીસ|દુષ્કર્મ|છેતરપિંડી|ચોરી|લૂંટ|આરોપી|અપહરણ|ડ્રગ્સ|આપઘાત"),
     ("Accidents and disasters", r"accident|fire\b|blast|collapse|flood|drown|died|dead|killed|tragedy|અકસ્માત|આગ|બ્લાસ્ટ|પૂર|મોત|દુર્ઘટના|ડૂબ"),
@@ -45,19 +44,47 @@ VIDEO_TOPICS = [
     ("Wildlife and environment", r"lion|leopard|gir\b|wildlife|forest|pollution|bird|સિંહ|દીપડો|ગીર|વન વિભાગ|પ્રદૂષણ"),
 ]
 VIDEO_TOPIC_RX = [(n, re.compile(p, re.I)) for n, p in VIDEO_TOPICS]
-VIDEO_SYSTEM = ("You are a digital video editor for a Gujarat news desk. You get the current best-performing Gujarati news videos on YouTube and the news with no video yet. "
-                "Suggest practical video ideas that add something new (an explainer, a ground report, a data angle, a what-next piece), not copies of what exists. "
+VIDEO_SYSTEM = ("You are a digital video editor for a Gujarat news desk. You get story ideas with the evidence found for each: how many outlets report it, "
+                "whether it trends on Google, whether Gujarati channels already have a video, and which explainer-style videos work on other channels. "
+                "Rewrite each idea as a practical explainer-video idea that adds something new (an explainer, a ground report, a data angle, a what-next piece), not a copy of an existing video. "
                 "Use only the facts in the lines you are given. Return JSON only.")
+_lock = threading.Lock()
+
+def ask_claude_with(user):
+    old = F.EXPLAINER_SYSTEM
+    F.EXPLAINER_SYSTEM = VIDEO_SYSTEM
+    try:
+        return F.ask_claude(user)
+    finally:
+        F.EXPLAINER_SYSTEM = old
 
 def video_topics(title):
     return [n for n, rx in VIDEO_TOPIC_RX if rx.search(title)]
+
+def nfmt(n):
+    return f"{n:,}" if isinstance(n, int) else "n/a"
 
 def load_yt_channels():
     try:
         data = json.load(open(YT_FILE, encoding="utf-8"))
     except Exception:
         return []
-    return [c for c in data.get("channels", []) if c.get("name") and (c.get("channel_id") or c.get("handle"))]
+    out = []
+    for c in data.get("channels", []):
+        if c.get("name") and (c.get("channel_id") or c.get("handle") or c.get("search")) and c.get("enabled", True):
+            out.append({**c, "group": c.get("group", "gujarat")})
+    return out
+
+def load_ids():
+    try:
+        d = json.load(open(YT_IDS, encoding="utf-8"))
+    except Exception:
+        d = {}
+    return {"ok": d.get("ok", {}), "fail": d.get("fail", {})}
+
+def save_ids(ids):
+    os.makedirs(RUNCACHE, exist_ok=True)
+    json.dump(ids, open(YT_IDS, "w", encoding="utf-8"), ensure_ascii=False)
 
 def iso_seconds(s):
     m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", s or "")
@@ -81,50 +108,91 @@ def yt_api(path, params, key):
 def name_ok(ch, real):
     return not ch.get("expect") or ch["expect"].lower() in (real or "").lower()
 
+def first_item(data):
+    return (data.get("items") or [None])[0]
+
+def find_channel(ch, key, now, ids, st):
+    """Finds the real channel: by id, then by @handle, then (once a day at most) by searching its name. Every match must pass the 'expect' name check."""
+    part = "snippet,contentDetails"
+    cid = ch.get("channel_id") or ids["ok"].get(ch["name"])
+    if cid:
+        info = first_item(yt_api("channels", {"part": part, "id": cid}, key))
+        if info is None:
+            st["error"] = "channel not found"
+        elif not name_ok(ch, info["snippet"].get("title", "")):
+            st["error"] = f"real channel name is '{info['snippet'].get('title', '')}', which does not match - rejected"
+            info = None
+        else:
+            st["via"] = "id"
+            return info
+        if ch.get("channel_id"):
+            return None                              # an id you typed is never replaced by a guess
+    if ch.get("handle"):
+        info = first_item(yt_api("channels", {"part": part, "forHandle": "@" + ch["handle"].lstrip("@")}, key))
+        if info is not None and name_ok(ch, info["snippet"].get("title", "")):
+            st["via"], st["error"] = "handle", ""
+            return info
+        if info is not None:
+            st["error"] = f"@{ch['handle']} is '{info['snippet'].get('title', '')}', which does not match"
+    if ch.get("search") or not ch.get("handle"):
+        with _lock:
+            failed = ids["fail"].get(ch["name"])
+        if failed and now - iso(failed) < timedelta(hours=24):
+            st["error"] = (st["error"] + "; " if st["error"] else "") + "not found by name earlier today - add channel_id to youtube_channels.json"
+            return None
+        found = yt_api("search", {"part": "snippet", "type": "channel", "q": ch.get("search") or ch["name"], "maxResults": 5}, key)
+        cand = [it["snippet"]["channelId"] for it in found.get("items", []) if it.get("snippet", {}).get("channelId")]
+        if cand:
+            full = yt_api("channels", {"part": part, "id": ",".join(cand)}, key)
+            by_id = {it["id"]: it for it in full.get("items", [])}
+            for c in cand:
+                it = by_id.get(c)
+                if it is not None and name_ok(ch, it["snippet"].get("title", "")):
+                    with _lock:
+                        ids["ok"][ch["name"]] = c
+                    st["via"], st["error"] = "search", ""
+                    return it
+        with _lock:
+            ids["fail"][ch["name"]] = now.isoformat()
+        st["error"] = "no channel with a matching name was found - add channel_id to youtube_channels.json"
+    return None
+
+def yt_one_api(ch, key, now, ids):
+    st = {"name": ch["name"], "group": ch["group"], "ok": False, "error": "", "count": 0, "real": "", "via": ""}
+    raw = []
+    try:
+        info = find_channel(ch, key, now, ids, st)
+        if info is None:
+            return raw, st
+        st["real"] = info["snippet"].get("title", "")
+        up = info["contentDetails"]["relatedPlaylists"]["uploads"]
+        pl = yt_api("playlistItems", {"part": "contentDetails", "playlistId": up, "maxResults": 50}, key)
+        vids = []
+        for it in pl.get("items", []):
+            d = parse_date(it["contentDetails"].get("videoPublishedAt", ""))
+            if d and now - d <= timedelta(hours=YT_WINDOW_HOURS):
+                vids.append(it["contentDetails"]["videoId"])
+        if vids:
+            vd = yt_api("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(vids[:50])}, key)
+            for v in vd.get("items", []):
+                s, sn = v.get("statistics", {}), v["snippet"]
+                num = lambda k: int(s[k]) if k in s else None
+                raw.append({"id": v["id"], "title": clean(sn.get("title", "")), "channel": ch["name"], "group": ch["group"], "published": sn.get("publishedAt", ""),
+                            "views": num("viewCount") or 0, "likes": num("likeCount"), "comments": num("commentCount"),
+                            "seconds": iso_seconds(v.get("contentDetails", {}).get("duration")), "live": sn.get("liveBroadcastContent", "none")})
+                st["count"] += 1
+        st["ok"] = True
+        st["error"] = ""
+    except Exception as e:
+        st["error"] = str(e)[:160]
+    return raw, st
+
 def yt_from_api(channels, key, now):
-    raw, status = [], []
-    for ch in channels:
-        st = {"name": ch["name"], "ok": False, "error": "", "count": 0}
-        status.append(st)
-        try:
-            params = {"part": "snippet,contentDetails"}
-            if ch.get("channel_id"):
-                params["id"] = ch["channel_id"]
-            else:
-                params["forHandle"] = "@" + ch["handle"].lstrip("@")
-            data = yt_api("channels", params, key)
-            if not data.get("items"):
-                st["error"] = "channel not found"
-                continue
-            info = data["items"][0]
-            real = info["snippet"].get("title", "")
-            if not name_ok(ch, real):
-                st["error"] = f"real channel name is '{real}', which does not match - rejected"
-                continue
-            up = info["contentDetails"]["relatedPlaylists"]["uploads"]
-            pl = yt_api("playlistItems", {"part": "contentDetails", "playlistId": up, "maxResults": 50}, key)
-            ids = []
-            for it in pl.get("items", []):
-                d = parse_date(it["contentDetails"].get("videoPublishedAt", ""))
-                if d and now - d <= timedelta(hours=YT_WINDOW_HOURS):
-                    ids.append(it["contentDetails"]["videoId"])
-            if ids:
-                vd = yt_api("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(ids[:50])}, key)
-                for v in vd.get("items", []):
-                    s, sn = v.get("statistics", {}), v["snippet"]
-                    num = lambda k: int(s[k]) if k in s else None
-                    raw.append({"id": v["id"], "title": clean(sn.get("title", "")), "channel": ch["name"], "published": sn.get("publishedAt", ""),
-                                "views": num("viewCount") or 0, "likes": num("likeCount"), "comments": num("commentCount"),
-                                "seconds": iso_seconds(v.get("contentDetails", {}).get("duration")), "live": sn.get("liveBroadcastContent", "none")})
-                    st["count"] += 1
-            st["ok"] = True
-        except Exception as e:
-            st["error"] = str(e)[:160]
-            if "403" in st["error"] or "400" in st["error"]:     # key or quota problem: no point asking again for every channel
-                for rest in channels[len(status):]:
-                    status.append({"name": rest["name"], "ok": False, "error": st["error"], "count": 0})
-                break
-    return raw, status
+    ids = load_ids()
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        results = list(ex.map(lambda ch: yt_one_api(ch, key, now, ids), channels))
+    save_ids(ids)
+    return [v for r, _ in results for v in r], [s for _, s in results]
 
 def resolve_handle_page(handle):
     try:
@@ -135,60 +203,69 @@ def resolve_handle_page(handle):
     except Exception:
         return None
 
-def yt_from_rss(channels, now):
+def yt_one_rss(ch, now, ids):
     ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015", "m": "http://search.yahoo.com/mrss/"}
-    raw, status = [], []
-    for ch in channels:
-        st = {"name": ch["name"], "ok": False, "error": "", "count": 0}
-        status.append(st)
-        cid = ch.get("channel_id") or (resolve_handle_page(ch["handle"]) if ch.get("handle") else None)
-        if not cid:
-            st["error"] = "could not find the channel id - add channel_id to youtube_channels.json"
-            continue
-        try:
-            with urlopen(Request(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}", headers={"User-Agent": UA}), timeout=20) as r:
-                root = ET.fromstring(r.read())
-            real = root.findtext("a:title", "", ns)
-            if not name_ok(ch, real):
-                st["error"] = f"real channel name is '{real}', which does not match - rejected"
+    st = {"name": ch["name"], "group": ch["group"], "ok": False, "error": "", "count": 0, "real": "", "via": "feed"}
+    raw = []
+    cid = ch.get("channel_id") or ids["ok"].get(ch["name"]) or (resolve_handle_page(ch["handle"]) if ch.get("handle") else None)
+    if not cid:
+        st["error"] = "could not find the channel id - add channel_id to youtube_channels.json"
+        return raw, st
+    try:
+        with urlopen(Request(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}", headers={"User-Agent": UA}), timeout=20) as r:
+            root = ET.fromstring(r.read())
+        real = root.findtext("a:title", "", ns)
+        st["real"] = real
+        if not name_ok(ch, real):
+            st["error"] = f"real channel name is '{real}', which does not match - rejected"
+            return raw, st
+        for e in root.findall("a:entry", ns):
+            d = parse_date(e.findtext("a:published", "", ns))
+            if not d or now - d > timedelta(hours=YT_WINDOW_HOURS):
                 continue
-            for e in root.findall("a:entry", ns):
-                d = parse_date(e.findtext("a:published", "", ns))
-                if not d or now - d > timedelta(hours=YT_WINDOW_HOURS):
-                    continue
-                stats = e.find("m:group/m:community/m:statistics", ns)
-                raw.append({"id": e.findtext("yt:videoId", "", ns), "title": clean(e.findtext("a:title", "", ns)), "channel": ch["name"],
-                            "published": d.isoformat(), "views": int(stats.get("views", 0)) if stats is not None else 0,
-                            "likes": None, "comments": None, "seconds": None, "live": "none"})
-                st["count"] += 1
-            st["ok"] = True
-        except Exception as e:
-            st["error"] = f"{type(e).__name__}: {e}"[:160]
-    return raw, status
+            stats = e.find("m:group/m:community/m:statistics", ns)
+            raw.append({"id": e.findtext("yt:videoId", "", ns), "title": clean(e.findtext("a:title", "", ns)), "channel": ch["name"], "group": ch["group"],
+                        "published": d.isoformat(), "views": int(stats.get("views", 0)) if stats is not None else 0,
+                        "likes": None, "comments": None, "seconds": None, "live": "none"})
+            st["count"] += 1
+        st["ok"] = True
+    except Exception as e:
+        st["error"] = f"{type(e).__name__}: {e}"[:160]
+    return raw, st
+
+def yt_from_rss(channels, now):
+    ids = load_ids()
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        results = list(ex.map(lambda ch: yt_one_rss(ch, now, ids), channels))
+    return [v for r, _ in results for v in r], [s for _, s in results]
 
 def make_videos(raw, prios, now, metric):
     out = []
     for r in raw:
         d = parse_date(r["published"])
         title = r["title"]
+        group = r.get("group", "gujarat")
         if not d or not title or not r.get("id"):
             continue
         if now - d > timedelta(hours=YT_WINDOW_HOURS) or d > now + timedelta(minutes=10):
             continue
         if r.get("live") in ("live", "upcoming") or (r.get("seconds") or 0) > 3 * 3600:
             continue
-        if re.search(r"\blive\b|લાઈવ|લાઇવ", title, re.I) and (r.get("seconds") is None or r["seconds"] > 2400):
+        if re.search(r"\blive\b|\u0ab2\u0abe\u0a88\u0ab5|\u0ab2\u0abe\u0a87\u0ab5", title, re.I) and (r.get("seconds") is None or r["seconds"] > 2400):
             continue                                  # live shows and long replays are not stories
-        if is_sports(title) or (DEVANAGARI.search(title) and not GUJARATI_CH.search(title)):
+        if is_sports(title):
             continue
-        short = bool((r.get("seconds") is not None and r["seconds"] <= 120) or re.search(r"#shorts?\b", title, re.I))
+        if group == "gujarat" and DEVANAGARI.search(title) and not GUJARATI_CH.search(title):
+            continue                                  # no Hindi videos in the Gujarati channel lists
+        short = bool((r.get("seconds") is not None and r["seconds"] <= SHORT_SECONDS) or re.search(r"#shorts?\b", title, re.I))
         age_h = max(0.5, (now - d).total_seconds() / 3600)
         engaged = (r["likes"] or 0) + 5 * (r["comments"] or 0) if r.get("likes") is not None else None
         score = engaged if metric == "engaged" else r["views"]
-        out.append({"id": r["id"], "title": title, "channel": r["channel"], "published": d.isoformat(), "url": "https://www.youtube.com/watch?v=" + r["id"],
+        out.append({"id": r["id"], "title": title, "channel": r["channel"], "group": group, "published": d.isoformat(),
+                    "url": "https://www.youtube.com/watch?v=" + r["id"], "thumb": "https://i.ytimg.com/vi/" + r["id"] + "/mqdefault.jpg",
                     "views": r["views"], "likes": r.get("likes"), "comments": r.get("comments"), "engaged": engaged, "score": score or 0,
                     "per_hour": round(r["views"] / age_h), "short": short, "topics": video_topics(title),
-                    "priority": match_priority(title, "gujarat", prios)})
+                    "priority": match_priority(title, "gujarat", prios) if group == "gujarat" else []})
     out.sort(key=lambda v: (v["score"], v["views"]), reverse=True)
     return out
 
@@ -203,29 +280,125 @@ def pick_top(videos, n=10):
             break
     return top
 
-def ai_video_ideas(videos, gaps, now):
-    if not os.environ.get("ANTHROPIC_API_KEY", "").strip() or not videos:
+def load_trends():
+    try:
+        data = json.load(open(F.TRENDS_CACHE_FILE, encoding="utf-8"))["data"]
+    except Exception:
         return []
-    lines = "\n".join(f"- {v['channel']}: {v['title']} ({v['views']} views, score {v['score']})" for v in videos[:12])
-    glines = "\n".join(f"- {g['title']} ({g['outlets']} outlets)" for g in gaps[:6]) or "- none"
-    sig = hashlib.md5((lines + glines).encode()).hexdigest()
+    out = []
+    for g in data:
+        if g.get("geo") not in ("IN-GJ", "IN"):
+            continue
+        for t in g.get("items", []):
+            if t.get("sports"):
+                continue
+            out.append({"geo": g["name"], "query": t["query"], "traffic": t.get("traffic", ""), "news": t.get("news", []), "tk": tokens(t["query"])})
+    return out
+
+def build_ideas(clusters, videos, now, prios=()):
+    """Explainer ideas: big news, Google Trends and explainer videos that work on other channels, scored together."""
+    trends = load_trends()
+    vtk = [(v, tokens(v["title"])) for v in videos]
+    used_t, used_v, cands = set(), set(), []
+    for c in clusters:
+        if c["section"] not in ("gujarat", "national"):
+            continue
+        try:
+            if now - iso(c["latest"]) > timedelta(hours=18):
+                continue
+        except Exception:
+            continue
+        outlets = len(c["items"])
+        if not (c["priority"] or outlets >= 3):
+            continue
+        ctk = [tokens(i["title"]) for i in c["items"]]
+        utk = set().union(*ctk) if ctk else set()
+        match = [v for v, tk in vtk if any(len(a & tk) >= 2 or same_story(a, tk) for a in ctk)
+                 or (c["priority"] and set(c["priority"]) & set(match_priority(v["title"], "gujarat", prios)))]
+        gu = [v for v in match if v["group"] == "gujarat"]
+        other = sorted([v for v in match if v["group"] != "gujarat"], key=lambda v: v["score"], reverse=True)
+        ex = [v for v in other if EXPLAINER_RX.search(v["title"])]
+        ref = (ex or other or [None])[0]
+        tr = [t for t in trends if t["tk"] and t["tk"] <= utk]
+        labels, why = [], []
+        why.append(f"{outlets} {'outlet is' if outlets == 1 else 'outlets are'} reporting this.")
+        if c["priority"]:
+            labels.append("Priority")
+        if tr:
+            geos = sorted({t["geo"] for t in tr})
+            labels.append("Trending in " + " and ".join(geos))
+            why.append("It is trending on Google in " + " and ".join(geos) + ".")
+            used_t.update(id(t) for t in tr)
+        if gu:
+            chs = sorted({v["channel"] for v in gu})
+            why.append(f"{len(chs)} Gujarati {'channel has' if len(chs) == 1 else 'channels have'} a video already ({', '.join(chs[:3])}), so go deeper or find a new angle.")
+        else:
+            labels.append("No Gujarati video yet")
+            why.append("No Gujarati news channel has a matching video yet.")
+        if ref:
+            labels.append("Seen on " + ref["channel"])
+            why.append(f"A video on {ref['channel']} has {nfmt(ref['views'])} views.")
+            used_v.add(ref["id"])
+        score = min(outlets, 8) + (3 if tr else 0) + (3 if not gu else -1) + (2 if ref else 0) + (3 if c["priority"] else 0)
+        cands.append({"kind": "news", "title": "Explainer: " + c["title"][:110], "cluster": c["title"], "labels": labels, "why": " ".join(why),
+                      "link": c["items"][0]["link"], "section": c["section"], "priority": c["priority"], "score": score,
+                      "ref": ({k: ref[k] for k in ("title", "url", "channel", "views", "thumb")} if ref else None)})
+    n_trend = 0
+    for t in sorted(trends, key=lambda t: 0 if t["geo"] == "Gujarat" else 1):
+        if id(t) in used_t or not t["news"] or n_trend >= 3:
+            continue
+        n_trend += 1
+        h = t["news"][0]
+        cands.append({"kind": "trend", "title": "Explainer: " + h["title"][:110], "cluster": "", "labels": ["Trending in " + t["geo"]],
+                      "why": f"'{t['query']}' is trending on Google in {t['geo']}" + (f" ({t['traffic']} searches)." if t["traffic"] else "."),
+                      "link": h["url"], "section": "", "priority": [], "score": 4 if t["geo"] == "Gujarat" else 3, "ref": None})
+    n_vid = 0
+    for v in sorted([v for v in videos if v["group"] != "gujarat" and not v["short"] and EXPLAINER_RX.search(v["title"])], key=lambda v: v["score"], reverse=True):
+        if v["id"] in used_v or n_vid >= 3:
+            continue
+        n_vid += 1
+        cands.append({"kind": "video", "title": "Make a Gujarat version: " + v["title"][:100], "cluster": "", "labels": ["Seen on " + v["channel"]],
+                      "why": f"An explainer-style video on {v['channel']} got {nfmt(v['views'])} views. Ask what it means for Gujarat.",
+                      "link": v["url"], "section": "", "priority": [], "score": 2.5,
+                      "ref": {k: v[k] for k in ("title", "url", "channel", "views", "thumb")}})
+    cands.sort(key=lambda x: x["score"], reverse=True)
+    return cands[:8]
+
+def ai_polish(ideas, now):
+    if not os.environ.get("ANTHROPIC_API_KEY", "").strip() or not ideas:
+        return ideas
+    lines = "\n".join(f"{i}. {x['title']} | evidence: {x['why']}" for i, x in enumerate(ideas))
+    sig = hashlib.md5(lines.encode()).hexdigest()
+    got = None
     try:
         c = json.load(open(YT_AI_CACHE, encoding="utf-8"))
         if c.get("sig") == sig and now - iso(c["fetched"]) < timedelta(minutes=90):
-            return c["ideas"]
+            got = c["data"]
     except Exception:
         pass
-    got = ask_claude_with("Best-performing Gujarati news videos right now:\n" + lines + "\n\nNews that has no video yet:\n" + glines +
-                     '\n\nReturn JSON: {"ideas":[{"title":"working video title in English","why":"one sentence","format":"short or long"}]} with 5 ideas.')
-    ideas = [{"title": str(i.get("title", ""))[:140], "why": str(i.get("why", ""))[:240], "format": i.get("format", "")}
-             for i in (got or {}).get("ideas", []) if i.get("title")][:6]
-    if ideas:
-        os.makedirs(RUNCACHE, exist_ok=True)
-        json.dump({"sig": sig, "fetched": now.isoformat(), "ideas": ideas}, open(YT_AI_CACHE, "w", encoding="utf-8"), ensure_ascii=False)
+    if got is None:
+        got = ask_claude_with("Story ideas with evidence:\n" + lines + '\n\nReturn JSON: {"ideas":[{"n":0,"title":"working video title in English","why":"one or two sentences on the angle and why now","format":"short or long"}]} with one entry for each number above.')
+        if got:
+            os.makedirs(RUNCACHE, exist_ok=True)
+            json.dump({"sig": sig, "fetched": now.isoformat(), "data": got}, open(YT_AI_CACHE, "w", encoding="utf-8"), ensure_ascii=False)
+    if not isinstance(got, dict):
+        return ideas
+    for it in got.get("ideas", []):
+        try:
+            x = ideas[int(it["n"])]
+        except Exception:
+            continue
+        if it.get("title"):
+            x["title"] = str(it["title"])[:140]
+        if it.get("why"):
+            x["why"] = str(it["why"])[:300]
+        x["format"] = str(it.get("format", ""))[:12]
+        x["ai"] = True
     return ideas
 
-def build_video_insights(videos, clusters, prios, now, metric):
-    recent = [v for v in videos if now - parse_date(v["published"]) <= timedelta(hours=INSIGHT_HOURS)] or videos
+def build_video_insights(videos, ideas, prios, now, metric):
+    gu = [v for v in videos if v["group"] == "gujarat"]
+    recent = [v for v in gu if now - parse_date(v["published"]) <= timedelta(hours=INSIGHT_HOURS)] or gu
     tp = {}
     for v in recent:
         for t in v["topics"]:
@@ -236,7 +409,6 @@ def build_video_insights(videos, clusters, prios, now, metric):
     topics = sorted(tp.values(), key=lambda b: b["score"], reverse=True)[:6]
     topics = [{"topic": b["topic"], "videos": b["videos"], "score": b["score"], "views": b["views"],
                "example": {"title": b["best"]["title"], "url": b["best"]["url"], "channel": b["best"]["channel"]}} for b in topics]
-    # the same story told by several channels
     groups = []
     for v in recent:
         tk = tokens(v["title"]); v["_tk"] = tk
@@ -254,56 +426,27 @@ def build_video_insights(videos, clusters, prios, now, metric):
     hot.sort(key=lambda h: (len(h["channels"]), h["score"]), reverse=True)
     for v in recent:
         v.pop("_tk", None)
-    # priority topics
     prio = []
     for p in prios:
+        if not p.get("rx"):
+            continue
         vs = [v for v in recent if p["name"] in v["priority"]]
         row = {"topic": p["name"], "videos": len(vs), "channels": sorted({v["channel"] for v in vs}), "views": sum(v["views"] for v in vs)}
         if vs:
             b = max(vs, key=lambda v: v["score"]); row["best"] = {"title": b["title"], "url": b["url"], "channel": b["channel"]}
         prio.append(row)
-    # news with no video yet
-    gaps = []
-    vtk = [tokens(v["title"]) for v in videos]
-    for c in clusters:
-        if c["section"] not in ("gujarat", "national"):
-            continue
-        try:
-            if now - iso(c["latest"]) > timedelta(hours=12):
-                continue
-        except Exception:
-            continue
-        outlets = len(c["items"])
-        if not (c["priority"] or outlets >= 3 or (c["section"] == "gujarat" and outlets >= 2)):
-            continue
-        ctk = [tokens(i["title"]) for i in c["items"]]
-        if any(len(a & b) >= 2 or same_story(a, b) for a in ctk for b in vtk):
-            continue
-        gaps.append({"title": c["title"], "outlets": outlets, "priority": c["priority"], "section": c["section"], "latest": c["latest"],
-                     "link": c["items"][0]["link"], "boost": c.get("boost", 0)})
-    gaps.sort(key=lambda g: (g["boost"], g["outlets"]), reverse=True)
-    gaps = gaps[:8]
-    # format and timing
-    top30 = recent[:30]
     sh = [v["score"] for v in recent if v["short"]]; lg = [v["score"] for v in recent if not v["short"]]
     hours = {}
-    for v in top30:
+    for v in recent[:30]:
         h = parse_date(v["published"]).astimezone(IST).hour
         hours[h] = hours.get(h, 0) + 1
     fmt = {"short_share_top10": sum(1 for v in recent[:10] if v["short"]), "avg_short": round(sum(sh) / len(sh)) if sh else None,
            "avg_long": round(sum(lg) / len(lg)) if lg else None, "n_short": len(sh), "n_long": len(lg),
            "best_hours": [h for h, _ in sorted(hours.items(), key=lambda x: -x[1])[:3]]}
-    # plain ideas
-    ideas = []
-    for g in gaps[:3]:
-        ideas.append({"title": g["title"], "why": f"{g['outlets']} {'outlet reports' if g['outlets'] == 1 else 'outlets report'} this and no channel has a matching video yet. Be first with a quick explainer or ground report."})
-    for h in hot[:2]:
-        ideas.append({"title": "A new angle on: " + h["title"], "why": f"{len(h['channels'])} channels already made videos on this. Offer what they did not: what happens next, who is affected, or the data."})
-    if topics:
-        t = topics[0]
-        ideas.append({"title": f"More on '{t['topic']}'", "why": f"This topic has the highest total score in the last {INSIGHT_HOURS} hours ({t['videos']} videos)."})
-    return {"topics": topics, "hot": hot[:5], "priority": prio, "gaps": gaps, "format": fmt, "ideas_auto": ideas[:6],
-            "ideas_ai": ai_video_ideas(recent, gaps, now), "window_hours": INSIGHT_HOURS, "metric": metric}
+    learn = [{k: v[k] for k in ("title", "url", "channel", "views", "thumb", "score")} for v in
+             [x for x in videos if x["group"] != "gujarat" and not x["short"] and now - parse_date(x["published"]) <= timedelta(hours=INSIGHT_HOURS)][:5]]
+    return {"topics": topics, "hot": hot[:5], "priority": prio, "ideas": ideas, "format": fmt, "learn": learn,
+            "window_hours": INSIGHT_HOURS, "metric": metric}
 
 def youtube_block(clusters, prios, now):
     try:
@@ -313,9 +456,9 @@ def youtube_block(clusters, prios, now):
         print("YouTube: could not copy youtube.js -", type(e).__name__)
     channels = load_yt_channels()
     if not channels:
-        return {"ok": False, "note": "No channels listed in youtube_channels.json", "videos": [], "channels": []}
+        return {"ok": False, "note": "No channels listed in youtube_channels.json", "videos": [], "shorts": [], "channels": []}
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
-    sig = hashlib.md5((json.dumps(channels, sort_keys=True, ensure_ascii=False) + ("api" if key else "rss")).encode()).hexdigest()
+    sig = hashlib.md5((json.dumps(channels, sort_keys=True, ensure_ascii=False) + ("api" if key else "rss") + "v2").encode()).hexdigest()
     cache = None
     try:
         cache = json.load(open(YT_CACHE, encoding="utf-8"))
@@ -343,15 +486,20 @@ def youtube_block(clusters, prios, now):
                       open(YT_CACHE, "w", encoding="utf-8"), ensure_ascii=False)
     metric = "engaged" if mode == "api" else "views"
     videos = make_videos(raw, prios, now, metric)
-    top = pick_top(videos)
-    insights = build_video_insights(videos, clusters, prios, now, metric)
-    print(f"YouTube: {mode} mode - " + ", ".join(f"{s['name']} {s['count']}" + ("" if s["ok"] else f" (FAILED: {s['error']})") for s in status))
+    gu = [v for v in videos if v["group"] == "gujarat"]
+    top_videos, top_shorts = pick_top([v for v in gu if not v["short"]]), pick_top([v for v in gu if v["short"]])
+    ideas = ai_polish(build_ideas(clusters, videos, now, prios), now)
+    insights = build_video_insights(videos, ideas, prios, now, metric)
+    news_ideas = [{"title": x["cluster"], "text": x["title"].replace("Explainer: ", "", 1) if not x.get("ai") else x["title"], "why": x["why"],
+                   "labels": x["labels"], "format": x.get("format", "")} for x in ideas if x["kind"] == "news" and x["cluster"]]
+    print(f"YouTube: {mode} mode - " + ", ".join(f"{s['name']} {s['count']}" + ("" if s["ok"] else f" (FAILED: {s['error']})") + (f" [found by search: {s['real']}]" if s.get("via") == "search" else "") for s in status))
+    print(f"YouTube: {len(top_videos)} videos, {len(top_shorts)} Shorts, {len(ideas)} explainer ideas" + (" (AI)" if any(x.get("ai") for x in ideas) else ""))
     return {"ok": bool(videos), "mode": mode, "metric": metric, "note": note, "updated": now.isoformat(), "window_hours": YT_WINDOW_HOURS,
-            "considered": len(videos), "channels": status, "videos": top, "insights": insights}
-    
+            "considered": len(gu), "channels": status, "videos": top_videos, "shorts": top_shorts, "insights": insights, "news_ideas": news_ideas[:8]}
+
 def safe_block(clusters, prios, now):
     try:
         return youtube_block(clusters, prios, now)
     except Exception as e:                       # YouTube must never stop the news from updating
         print("YouTube: failed -", type(e).__name__, str(e)[:150])
-        return {"ok": False, "note": "The YouTube part could not be built this time.", "videos": [], "channels": []}
+        return {"ok": False, "note": "The YouTube part could not be built this time.", "videos": [], "shorts": [], "channels": []}
