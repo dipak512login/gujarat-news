@@ -62,5 +62,10 @@ F.build_explainers = build_explainers
 
 F.CAPSULE_PLAN[0] = ("priority", "Priority topics", 2, "")        # only one or two priority stories in the capsules
 
-if __name__ == "__main__":
+try:                                                              # the login screen file must be published next to index.html
+    import shutil
+    os.makedirs("site", exist_ok=True)
+    shutil.copy("gate.js", "site/gate.js")
+except Exception as e:
+    print("gate.js not copied:", type(e).__name__)if __name__ == "__main__":
     F.main()
