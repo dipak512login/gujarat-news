@@ -269,10 +269,10 @@ def make_videos(raw, prios, now, metric):
     out.sort(key=lambda v: (v["score"], v["views"]), reverse=True)
     return out
 
-def pick_top(videos, n=10):
+def pick_top(videos, n=10, cap=YT_PER_CHANNEL_CAP):
     top, per = [], {}
     for v in videos:
-        if per.get(v["channel"], 0) >= YT_PER_CHANNEL_CAP:
+        if per.get(v["channel"], 0) >= cap:
             continue
         per[v["channel"]] = per.get(v["channel"], 0) + 1
         top.append(v)
@@ -487,7 +487,7 @@ def youtube_block(clusters, prios, now):
     metric = "engaged" if mode == "api" else "views"
     videos = make_videos(raw, prios, now, metric)
     gu = [v for v in videos if v["group"] == "gujarat"]
-    top_videos, top_shorts = pick_top([v for v in gu if not v["short"]]), pick_top([v for v in gu if v["short"]])
+        top_videos, top_shorts = pick_top([v for v in gu if not v["short"]], 90, 15), pick_top([v for v in gu if v["short"]], 90, 15)
     ideas = ai_polish(build_ideas(clusters, videos, now, prios), now)
     insights = build_video_insights(videos, ideas, prios, now, metric)
     news_ideas = [{"title": x["cluster"], "text": x["title"].replace("Explainer: ", "", 1) if not x.get("ai") else x["title"], "why": x["why"],
