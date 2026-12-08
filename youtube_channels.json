@@ -20,7 +20,7 @@
     {"name": "Aaj Tak", "group": "national", "handle": "aajtak", "expect": "aaj tak"},
     {"name": "ABP News", "group": "national", "handle": "abpnews", "expect": "abp news"},
     {"name": "The Hindu", "group": "national", "handle": "thehindu", "expect": "the hindu"},
-    {"name": "Hindustan Times", "group": "national", "handle": "HindustanTimes", "expect": "hindustan times"},
+    {"name": "Hindustan Times", "group": "national", "search": "Hindustan Times news", "expect": "hindustan times"},
     {"name": "The Lallantop", "group": "national", "handle": "TheLallantop", "expect": "lallantop"},
     {"name": "WION", "group": "national", "handle": "WION", "expect": "wion"}
   ]
