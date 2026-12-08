@@ -65,7 +65,7 @@ def add_extra_feeds():
     try:
         base = json.load(open("feeds.json", encoding="utf-8"))
         extra = json.load(open("extra_feeds.json", encoding="utf-8")).get("feeds", [])
-        have = {(f["name"], f.get("search"), f.get("url")) for f in base["feeds"]}
+                base["feeds"] = [f for f in base["feeds"] if f.get("engine") != "yahoo" and f.get("name") != "IndiaSpend"]have = {(f["name"], f.get("search"), f.get("url")) for f in base["feeds"]}
         base["feeds"] += [f for f in extra if (f["name"], f.get("search"), f.get("url")) not in have]
         json.dump(base, open("feeds.json", "w", encoding="utf-8"), ensure_ascii=False)
         print("Extra feeds added:", len(base["feeds"]), "feeds in total")
