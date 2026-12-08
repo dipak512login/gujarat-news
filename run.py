@@ -1,5 +1,5 @@
 """Starts the news update with the extra features: daily automatic 'Today's big story',
-'enabled: false' for priority topics, and at most two priority stories in Top News capsules.
+'enabled: false' for priority topics, a stronger capsule, the new page name and logo, and wider Top News defaults.
 The workflow runs this file (python run.py). fetch_news.py itself is not changed."""
 import json, os, re
 from datetime import timedelta
@@ -60,12 +60,127 @@ def build_explainers(clusters, items, prios, now):
     return _orig_explainers(clusters, items, prios, now)
 F.build_explainers = build_explainers
 
-F.CAPSULE_PLAN[0] = ("priority", "Priority topics", 2, "")        # only one or two priority stories in the capsules
+def add_extra_feeds():
+    """Adds the extra Gujarat sources in extra_feeds.json to the list of feeds (feeds.json itself is not changed)."""
+    try:
+        base = json.load(open("feeds.json", encoding="utf-8"))
+        extra = json.load(open("extra_feeds.json", encoding="utf-8")).get("feeds", [])
+        have = {(f["name"], f.get("search"), f.get("url")) for f in base["feeds"]}
+        base["feeds"] += [f for f in extra if (f["name"], f.get("search"), f.get("url")) not in have]
+        json.dump(base, open("feeds.json", "w", encoding="utf-8"), ensure_ascii=False)
+        print("Extra feeds added:", len(base["feeds"]), "feeds in total")
+    except Exception as e:
+        print("Extra feeds skipped:", type(e).__name__)
+
+_orig_trusted = F.load_trusted
+def load_trusted():
+    t = _orig_trusted()
+    try:
+        t = (set(t) | {F.norm_name("GSTV"), F.norm_name("Gujarat Tak")}) if t else t
+    except Exception:
+        pass
+    return t
+F.load_trusted = load_trusted
+
+F.CAPSULE_PLAN[0] = ("priority", "Priority topics", 8, "")        # all priority stories come first in the capsules (up to 8)
+
+
+# ---------------- page name, logo and wider Top News (applied to the published copy of index.html) ----------------
+PAGE_NAME = "BBC Gujarati Newsroom dashboard"
+def patch_page():
+    path = "site/index.html"
+    try:
+        html = open(path, encoding="utf-8").read()
+        logo = open("logo.svg", encoding="utf-8").read().strip() if os.path.exists("logo.svg") else ""
+    except Exception as e:
+        print("Page patch skipped:", type(e).__name__)
+        return
+    reps = [
+        ("<title>Gujarat News Live</title>", f"<title>{PAGE_NAME}</title>"),
+        ('<div class="eyebrow">Newsroom dashboard</div>', '<div class="eyebrow">Gujarat News Live</div>'),
+        ("<h1>Gujarat News Live</h1>", f'<h1 style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px">{PAGE_NAME} <span class="clogo" style="display:inline-flex;line-height:0">{logo}</span></h1>'),
+        ('{"1h":1,"2h":2,"3h":3,"24h":24}', '{"1h":1,"2h":2,"3h":3,"6h":6,"12h":12,"24h":24}'),
+        ('["3h","Last 3 hours"],["24h"', '["3h","Last 3 hours"],["6h","Last 6 hours"],["12h","Last 12 hours"],["24h"'),
+        ('lang:true,city:true,win:"2h",min:"2",color:"--c-guj"', 'lang:true,city:true,win:"6h",min:"1",color:"--c-guj"'),
+        ('win:"2h",min:"2",age:"14"', 'win:"6h",min:"1",age:"14"'),
+        ("const prio=pr.slice(0,8);", "const prio=pr.slice(0,30);"),
+        ("const MIN_STORIES=10;", "const MIN_STORIES=15;"),
+        ("slice(0,25);const main=rows.length;", "slice(0,45);const main=rows.length;"),
+    ]
+    for a, b in reps:
+        if a in html:
+            html = html.replace(a, b, 1)
+        else:
+            print("Page patch: not found ->", a[:50])
+    open(path, "w", encoding="utf-8").write(html)
+
+# ---------------- stronger capsules ----------------
+CAP_SYSTEM = ("You are a careful editor on a Gujarat newsroom desk. For each story you get headlines and a short summary from trusted outlets. "
+              "Use ONLY the information given. Never add facts, names, numbers or places from your own knowledge. "
+              "Write in English. Return only JSON.")
+
+def enrich_capsules():
+    try:
+        news = json.load(open("site/news.json", encoding="utf-8"))
+    except Exception:
+        return
+    ideas = (news.get("youtube") or {}).get("news_ideas") or []
+    itk = [(F.tokens(i["title"]), i) for i in ideas]
+    use_ai = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
+    for kind in ("morning", "evening"):
+        path = f"capsules/{kind}.json"
+        try:
+            cap = json.load(open(path, encoding="utf-8"))
+        except Exception:
+            continue
+        todo = []
+        for sec in cap.get("sections", []):
+            for st in sec.get("stories", []):
+                tk = F.tokens(st["title"])
+                st.pop("idea", None)
+                for t, i in itk:
+                    if F.same_story(tk, t) or tk == t:
+                        st["idea"] = {"text": i["text"], "why": i["why"], "labels": i["labels"]}
+                        break
+                if use_ai and not st.get("enriched"):
+                    todo.append(st)
+        for k in range(0, len(todo), 8):
+            chunk = todo[k:k + 8]
+            lines = "\n".join(f"{n}. Headlines: {st['title']} | Outlets: {', '.join(x['name'] for x in st['sources'][:5])} | Summary: {st.get('summary', '')}" for n, st in enumerate(chunk))
+            old = F.EXPLAINER_SYSTEM
+            F.EXPLAINER_SYSTEM = CAP_SYSTEM
+            try:
+                got = F.ask_claude("Stories:\n" + lines + '\n\nReturn JSON: {"stories":[{"n":0,"summary":"two plain sentences saying what happened","why":"one sentence on why it matters to people in Gujarat, only from the text above","watch":"one short line on what to check or watch next, phrased as a question or a thing to verify, not a fact"}]} with one entry per number.')
+            finally:
+                F.EXPLAINER_SYSTEM = old
+            if isinstance(got, dict):
+                for it in got.get("stories", []):
+                    try:
+                        st = chunk[int(it["n"])]
+                    except Exception:
+                        continue
+                    if it.get("summary"):
+                        st["summary"] = str(it["summary"])[:420]
+                    st["why"] = str(it.get("why", ""))[:260]
+                    st["watch"] = str(it.get("watch", ""))[:200]
+                    st["enriched"] = True
+        json.dump(cap, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+        if os.path.isdir("site/capsules"):
+            json.dump(cap, open(f"site/capsules/{kind}.json", "w", encoding="utf-8"), ensure_ascii=False)
+    print("Capsules: ideas" + (" and AI notes" if use_ai else " (no AI key: no 'why it matters' lines)") + " added")
 
 try:                                                              # the login screen file must be published next to index.html
     import shutil
     os.makedirs("site", exist_ok=True)
     shutil.copy("gate.js", "site/gate.js")
 except Exception as e:
-    print("gate.js not copied:", type(e).__name__)if __name__ == "__main__":
+    print("gate.js not copied:", type(e).__name__)
+
+if __name__ == "__main__":
+    add_extra_feeds()
     F.main()
+    for step in (enrich_capsules, patch_page):               # extras after the main update; they can never stop the news
+        try:
+            step()
+        except Exception as e:
+            print(step.__name__, "skipped -", type(e).__name__, str(e)[:120])
