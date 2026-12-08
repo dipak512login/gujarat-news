@@ -18,7 +18,7 @@ YT_FILE = "youtube_channels.json"
 YT_CACHE = RUNCACHE + "/youtube.json"
 YT_AI_CACHE = RUNCACHE + "/youtube_ai.json"
 YT_IDS = RUNCACHE + "/yt_ids.json"                 # channel ids found by name, remembered between runs
-YT_REFRESH_MINUTES = 45
+YT_REFRESH_MINUTES = 20
 YT_WINDOW_HOURS = 72
 INSIGHT_HOURS = 48
 YT_PER_CHANNEL_CAP = 4                             # no single channel may fill a Top 10
@@ -458,7 +458,7 @@ def youtube_block(clusters, prios, now):
     if not channels:
         return {"ok": False, "note": "No channels listed in youtube_channels.json", "videos": [], "shorts": [], "channels": []}
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
-    sig = hashlib.md5((json.dumps(channels, sort_keys=True, ensure_ascii=False) + ("api" if key else "rss") + "v2").encode()).hexdigest()
+    sig = hashlib.md5((json.dumps(channels, sort_keys=True, ensure_ascii=False) + ("api" if key else "rss") + "v3").encode()).hexdigest()
     cache = None
     try:
         cache = json.load(open(YT_CACHE, encoding="utf-8"))
@@ -487,7 +487,8 @@ def youtube_block(clusters, prios, now):
     metric = "engaged" if mode == "api" else "views"
     videos = make_videos(raw, prios, now, metric)
     gu = [v for v in videos if v["group"] == "gujarat"]
-        top_videos, top_shorts = pick_top([v for v in gu if not v["short"]], 90, 15), pick_top([v for v in gu if v["short"]], 90, 15)
+    top_videos = pick_top([v for v in gu if not v["short"]], 90, 15)       # the page filters these by time and shows the best 10
+    top_shorts = pick_top([v for v in gu if v["short"]], 90, 15)
     ideas = ai_polish(build_ideas(clusters, videos, now, prios), now)
     insights = build_video_insights(videos, ideas, prios, now, metric)
     news_ideas = [{"title": x["cluster"], "text": x["title"].replace("Explainer: ", "", 1) if not x.get("ai") else x["title"], "why": x["why"],
