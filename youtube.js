@@ -34,7 +34,7 @@ const css=`
 .vid .th.none{visibility:hidden}
 .vid .rk{font-size:26px}
 @media (max-width:560px){.vid{grid-template-columns:28px 96px minmax(0,1fr)}.vid .th{width:96px;height:54px}}
-.toggle{display:flex;gap:8px;margin:0 0 12px}
+.toggle{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .toggle button{font:inherit;font-size:15px;padding:5px 16px;border:1px solid var(--line);border-radius:999px;background:var(--panel);cursor:pointer;color:var(--ink)}
 .toggle button[aria-pressed="true"]{background:#c4302b;color:#fff;border-color:#c4302b}
 .idea-bar{margin-top:8px;border:1px dashed var(--gold);border-radius:6px;padding:7px 11px;font-size:14.5px;background:var(--panel)}
@@ -47,7 +47,8 @@ const css=`
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
-let ytKind="videos";
+let ytKind="videos",ytWin=24,ytSort="score";
+const YT_WINS=[[6,"Last 6 hours"],[24,"Last 24 hours"],[48,"Last 2 days"],[72,"Last 3 days"]];
 function nfmt(n){if(n==null)return"n/a";if(n>=1e7)return(n/1e7).toFixed(1)+" Cr";if(n>=1e5)return(n/1e5).toFixed(1)+" L";if(n>=1e3)return(n/1e3).toFixed(1)+"K";return String(n);}
 function ytLink(t,u){const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener noreferrer";return a;}
 function sideCard(cls,title,hint){const c=el("section","card "+cls);c.append(el("h3",null,title));if(hint)c.append(el("div","small",hint));return c;}
@@ -76,7 +77,7 @@ function videoCard(v,n,api){
 
 function renderYouTube(d){
   const y=d.youtube;
-  $("hint").textContent="The best-performing videos and Shorts from Gujarati news channels in the last 3 days, and explainer videos your team could make next.";
+  $("hint").textContent="The best-performing videos and Shorts from Gujarati news channels, and explainer videos your team could make next.";
   if(!y||!y.ok&&!(y.videos||[]).length&&!(y.shorts||[]).length){
     setMsg((y&&y.note)||"YouTube videos are not available yet. They appear after the next update.");
     if(y&&(y.channels||[]).length)$("page").append(channelStatus(y));
@@ -84,17 +85,23 @@ function renderYouTube(d){
   }
   setMsg("");
   const api=y.mode==="api";
-  const list=ytKind==="shorts"?(y.shorts||[]):(y.videos||[]);
-  $("count").textContent="Top "+list.length+(ytKind==="shorts"?" Shorts":" videos")+" from the last "+Math.round(y.window_hours/24)+" days";
+  const all=(ytKind==="shorts"?(y.shorts||[]):(y.videos||[])).filter(v=>Date.now()-new Date(v.published).getTime()<=ytWin*3600000);
+  all.sort((a,b)=>ytSort==="fast"?(b.per_hour-a.per_hour):((b.score-a.score)||(b.views-a.views)));
+  const list=[],per={};
+  all.forEach(v=>{if(list.length<10&&(per[v.channel]||0)<4){per[v.channel]=(per[v.channel]||0)+1;list.push(v);}});
+  $("count").textContent="Top "+list.length+(ytKind==="shorts"?" Shorts":" videos")+" · "+(YT_WINS.find(w=>w[0]===ytWin)||[0,""])[1].toLowerCase()+" · updated "+ago(y.updated);
   const note=el("div","yt-note");
   if(api)note.innerHTML="<b>How the ranking works:</b> Score = likes + 5 × comments. YouTube keeps true “engaged views” private to each channel owner, so this is the best public measure of how strongly people reacted. Views per hour shows how fast a video is growing.";
   else note.innerHTML="<b>Ranked by views for now.</b> Without a YouTube API key only views are public, so likes and comments are not shown.";
   const wrap=el("div","yt"),main=el("div"),side=el("aside","side");
   const tg=el("div","toggle");
   [["videos","Top 10 videos"],["shorts","Top 10 Shorts"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytKind===k));b.onclick=()=>{ytKind=k;render();};tg.append(b);});
-  main.append(tg,note);
+  const fl=el("div","toggle");
+  YT_WINS.forEach(([h,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytWin===h));b.onclick=()=>{ytWin=h;render();};fl.append(b);});
+  [["score",api?"Most engaged":"Most viewed"],["fast","Fastest growing"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytSort===k));b.onclick=()=>{ytSort=k;render();};fl.append(b);});
+  main.append(tg,fl,note);
   if(y.note)main.append(el("div","yt-note",y.note));
-  if(!list.length)main.append(el("div","yt-note","No "+(ytKind==="shorts"?"Shorts":"videos")+" found in the last 3 days."));
+  if(!list.length)main.append(el("div","yt-note","No "+(ytKind==="shorts"?"Shorts":"videos")+" found in this time window. Try a longer window above."));
   list.forEach((v,n)=>main.append(videoCard(v,n,api)));
   main.append(channelStatus(y));
   const ins=y.insights||{};
@@ -158,20 +165,15 @@ window.story=function(r,cfg,extra){
   return a;
 };
 
-/* ---- at most two priority stories in each Top News list ---- */
-const baseTopRows=window.topRows;
-window.topRows=function(d,cfg){
+/* ---- capsule stories: why it matters, what to watch, explainer idea ---- */
+const baseCap=window.capStory;
+window.capStory=function(st,n,lead,color){
+  const a=baseCap(st,n,lead,color);
   try{
-    const pr=(d.clusters||[]).filter(c=>c.section===cfg.src&&(c.priority||[]).length);
-    if(pr.length>2){
-      const auto=pr.filter(c=>c.priority.includes("Today's big story")).sort((a,b)=>b.items.length-a.items.length)[0];
-      const fixed=pr.filter(c=>!c.priority.includes("Today's big story")).sort((a,b)=>(b.boost||0)-(a.boost||0)||b.items.length-a.items.length);
-      const keep=new Set(auto?[auto,fixed[0]].filter(Boolean):fixed.slice(0,2));
-      const clusters=d.clusters.map(c=>pr.includes(c)&&!keep.has(c)?Object.assign({},c,{priority:[],boost:0}):c);
-      return baseTopRows(Object.assign({},d,{clusters}),cfg);
-    }
+    if(st.why||st.watch){const b=el("div","idea-bar");if(st.why){b.append(el("b",null,"Why it matters: "),st.why);}if(st.watch){const w=el("span","small");w.append(el("b",null,"Watch next: "),st.watch);b.append(w);}a.append(b);}
+    if(st.idea){const b=el("div","idea-bar");b.append(el("b",null,"🎬 Explainer idea: "),st.idea.text);b.append(labels(st.idea.labels),el("span","small",st.idea.why));a.append(b);}
   }catch(e){}
-  return baseTopRows(d,cfg);
+  return a;
 };
 
 /* ---- the explainer panel stays closed once you close it ---- */
