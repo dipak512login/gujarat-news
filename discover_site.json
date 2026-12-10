@@ -1,0 +1,5 @@
+{
+  "_help": "Paste your newsroom website's RSS/feed link below (for example https://yoursite.com/feed/). The Discover tab then checks your latest articles for Google Discover problems. Leave it empty to switch the audit off.",
+  "feed_url": "",
+  "max_articles": 10
+}
