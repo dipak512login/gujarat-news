@@ -394,7 +394,7 @@ def story_one(ch, cfg, key, now, ids):
             title = clean(sn.get("title", ""))
             if not d or not title or now - d > timedelta(hours=hours) or sn.get("liveBroadcastContent", "none") != "none":
                 continue
-            if (DEVANAGARI.search(title) and not GUJARATI_CH.search(title)) or NOT_STORY.search(title) or is_sports(title):
+            if (DEVANAGARI.search(title) and not GUJARATI_CH.search(title)) or (NOT_STORY.search(title) and not ch.get("keep_all")) or is_sports(title):
                 continue
             secs = iso_seconds(v.get("contentDetails", {}).get("duration"))
             if secs is None or secs < 240 or secs > 4 * 3600:

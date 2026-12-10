@@ -8,13 +8,13 @@
    "name": "Jalso Podcasts",
    "handle": "jalsopodcasts",
    "kind": "Podcast",
-   "expect": "jalso"
+   "keep_all": true
   },
   {
    "name": "Gujarati Melo",
    "handle": "Gujaratimelo",
    "kind": "Podcast",
-   "expect": "melo"
+   "keep_all": true
   },
   {
    "name": "Dr. Jitu Bandhaniya",
@@ -89,6 +89,78 @@
    "search": "Pradip Vlog Rajkot",
    "kind": "Vlog",
    "expect": "pradip"
+  },
+  {
+   "name": "Jay Thadeshwar",
+   "handle": "jay.thadeshwar",
+   "kind": "Interview",
+   "keep_all": true
+  },
+  {
+   "name": "Chitralekha",
+   "handle": "Chitralekhamag",
+   "kind": "Interview",
+   "keep_all": true
+  },
+  {
+   "name": "The Devaki Show",
+   "handle": "DevakiOfficial",
+   "kind": "Podcast",
+   "keep_all": true
+  },
+  {
+   "name": "Aapnu Gujarati Podcast",
+   "handle": "AapnuGujaratiPodcast",
+   "kind": "Human story",
+   "keep_all": true
+  },
+  {
+   "name": "The Comedy Factory",
+   "handle": "TheComedyFactory",
+   "kind": "Show",
+   "keep_all": true
+  },
+  {
+   "name": "Being Gujju",
+   "handle": "BeingGujju",
+   "kind": "Show",
+   "keep_all": true
+  },
+  {
+   "name": "Sagar Kathrotiya Show",
+   "handle": "sagarkathrotiyashow",
+   "kind": "Podcast",
+   "keep_all": true
+  },
+  {
+   "name": "Gujju Healthy Podcast",
+   "handle": "gujjuhealthypodcast",
+   "kind": "Podcast",
+   "keep_all": true
+  },
+  {
+   "name": "Manomanthan",
+   "handle": "ManomanthanPodcast",
+   "kind": "Podcast",
+   "keep_all": true
+  },
+  {
+   "name": "Vaat Gujarati",
+   "handle": "VaatGujarati",
+   "kind": "Human story",
+   "keep_all": true
+  },
+  {
+   "name": "Gujarati Podcast",
+   "handle": "gujarati_podcast",
+   "kind": "Podcast",
+   "keep_all": true
+  },
+  {
+   "name": "Akash Ukani Show",
+   "handle": "Akash_Ukani",
+   "kind": "Interview",
+   "keep_all": true
   }
  ]
 }
