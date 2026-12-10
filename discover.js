@@ -46,10 +46,11 @@ const GU_PLACES=["અમદાવાદ","સુરત","વડોદરા","�
 const EN_PLACES=["Gujarat","Ahmedabad","Surat","Vadodara","Rajkot","Gandhinagar","Bhavnagar","Jamnagar","Kutch","Bhuj","Gir","Dwarka","Somnath","Ambaji","Mehsana","Navsari","Valsad","Patan","Anand","Nadiad","Junagadh","Porbandar","Morbi","Banaskantha","Sabarkantha"];
 const CB=/won'?t believe|shocking|shocked|jaw[- ]?dropping|unbelievable|must[- ]watch|goes viral|went viral|this is why|what happened next|secret|miracle|you need to see|ચોંકાવનારુ|ચોંકાવનારું|ચોંકી|ચમત્કાર|હચમચાવી|વાયરલ|જુઓ વીડિયો|જુઓ વિડિયો/i;
 
+function vlen(s){try{return [...new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)].length;}catch(e){return [...s.replace(/\p{M}/gu,"")].length;}}
 function checkHeadline(h){
-  const t=h.trim(),n=[...t].length,gu=/[઀-૿]/.test(t),r=[];
+  const t=h.trim(),n=vlen(t),gu=/[઀-૿]/.test(t),r=[];
   const add=(ok,label,tip,w)=>r.push({ok,label,tip,w});
-  add(n>=35&&n<=80,"Length is 35 to 80 characters ("+n+")",n<35?"Too short: add the place, the person or the number.":"Too long: Discover cuts it off. Move the main point to the front.",2);
+  add(n>=35&&n<=85,"Length is 35 to 85 characters ("+n+")",n<35?"Too short: add the place, the person or the number.":"Too long: Discover cuts it off. Move the main point to the front.",2);
   add(!CB.test(t),"No clickbait wording","Remove words like shocking, viral, you won't believe, must watch. Say what the story is. Google lowers reach for sensational headlines.",3);
   add(!/[!?]{2,}|!.*!/.test(t)&&!(/[A-Z]{4,}/.test(t)&&!gu&&t===t.toUpperCase()),"No shouting (CAPITALS, !!, ?!)","Use normal capitals and at most one exclamation mark.",1);
   const places=(gu?GU_PLACES:EN_PLACES).some(p=>t.toLowerCase().includes(p.toLowerCase()));

@@ -147,6 +147,28 @@ def image_size(url):
         return None
     return None
 
+def jsonld_images(node):
+    out = []
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k == "image":
+                for x in (v if isinstance(v, list) else [v]):
+                    if isinstance(x, str):
+                        out.append(x)
+                    elif isinstance(x, dict) and isinstance(x.get("url"), str):
+                        out.append(x["url"])
+            else:
+                out += jsonld_images(v)
+    elif isinstance(node, list):
+        for x in node:
+            out += jsonld_images(x)
+    return out
+
+def visible_len(s):
+    """Length as a reader sees it: Gujarati vowel signs and marks are not counted as extra letters."""
+    import unicodedata
+    return sum(1 for ch in s if not unicodedata.category(ch).startswith("M"))
+
 def audit_page(title, url):
     checks = []
     def add(label, ok, detail="", weight=1, fix=""):
@@ -163,22 +185,39 @@ def audit_page(title, url):
     add("Large image allowed: max-image-preview:large", "max-image-preview:large" in robots, weight=3,
         fix="Add <meta name=\"robots\" content=\"max-image-preview:large\"> to every article page. This is the single most important Discover setting.")
     add("Social image (og:image) present", bool(ogimg), weight=3, fix="Add an og:image with the story photo.")
-    if ogimg:
+    cands = [ogimg] if ogimg else []
+    for blk in re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', html, re.I | re.S):
+        try:
+            cands += [u for u in jsonld_images(json.loads(blk)) if u not in cands]
+        except Exception:
+            pass
+    if cands:
+        best, seen = None, []
+        for u in cands[:4]:
+            full = u if u.startswith("http") else url.rstrip("/") + "/" + u.lstrip("/")
+            sz = image_size(full)
+            if sz:
+                seen.append(sz[0])
+                best = sz if best is None or sz[0] > best[0] else best
         w = meta(html, "og:image:width")
-        size = (int(w), 0) if w.isdigit() else image_size(ogimg if ogimg.startswith("http") else url.rstrip("/") + "/" + ogimg.lstrip("/"))
-        if size:
-            add("Image at least 1200 px wide", size[0] >= 1200, f"{size[0]} px wide", 3, "Upload photos at least 1200 px wide.")
+        if w.isdigit():
+            seen.append(int(w))
+        if seen:
+            add("Image at least 1200 px wide", max(seen) >= 1200, f"largest image found: {max(seen)} px wide", 3,
+                "Google needs at least 1200 px wide for the big Discover picture. Publish a 1200 px (or wider) version of the photo and name it in og:image and in the structured data.")
         else:
-            add("Image at least 1200 px wide", False, "Could not read the image size", 1, "Make sure the og:image address opens and is a JPG, PNG or WebP.")
+            add("Image at least 1200 px wide", False, "could not read the image size", 1, "Make sure the og:image address opens and is a JPG, PNG or WebP.")
     og_title = meta(html, "og:title")
     m = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
     page_title = re.sub(r"\s+", " ", (og_title or (m.group(1) if m else ""))).strip()
-    add("Headline length is 25 to 90 characters", 25 <= len(page_title) <= 90, f"{len(page_title)} characters", 1, "Very short or very long headlines are cut off or look weak in Discover.")
+    page_title = re.split(r"\s+[-|\u2013\u2014]\s+(?=[^-|\u2013\u2014]*(?:BBC|News|\u0aa8\u0ac7\u0ab5\u0acd\u0a9d|\u0ab8\u0aae\u0abe\u0a9a\u0abe\u0ab0)[^-|\u2013\u2014]*$)", page_title)[0]
+    hl = visible_len(page_title)
+    add("Headline length is 25 to 100 characters", 25 <= hl <= 100, f"{hl} characters: {page_title[:60]}", 1, "Very short or very long headlines are cut off or look weak in Discover. Put the main point in the first 60 characters.")
     add("Headline has no clickbait wording", not CLICKBAIT.search(page_title), "", 2, "Google reduces reach for misleading or sensational headlines. Say what the story is.")
     add("Canonical address set", bool(re.search(r'<link[^>]+rel=["\']canonical["\']', html, re.I)), weight=1, fix="Add a canonical link tag.")
     ld = " ".join(re.findall(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', html, re.I | re.S))
     add("Publish date present", bool(meta(html, "article:published_time") or re.search(r'datePublished', ld)), weight=2, fix="Add article:published_time or datePublished (NewsArticle). Fresh dates matter.")
-    add("NewsArticle structured data", bool(re.search(r'"@type"\s*:\s*\[?\s*"(News)?Article"', ld)), weight=2, fix="Add NewsArticle JSON-LD with headline, image, datePublished and author.")
+    add("NewsArticle structured data", bool(re.search(r'"@type"\s*:\s*\[?\s*"[A-Za-z]*Article"', ld)), weight=2, fix="Add NewsArticle JSON-LD with headline, image, datePublished and author.")
     add("Author named", bool(meta(html, "author", "article:author") or re.search(r'"author"', ld)), weight=1, fix="Show a real author name. It builds trust.")
     add("Mobile viewport set", bool(meta(html, "viewport")), weight=1, fix="Add the viewport meta tag.")
     tot = sum(c["weight"] for c in checks)
