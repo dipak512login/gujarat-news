@@ -36,11 +36,11 @@ const css=`
 .yc-th img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
 .yc:hover .yc-th img{transform:scale(1.04)}
 .yc-th img.none{visibility:hidden}
-.pill{position:absolute;font-size:12.5px;font-weight:700;padding:1px 7px;border-radius:6px;color:#fff;background:rgba(0,0,0,.78)}
-.pill.rk{left:8px;top:8px;background:var(--yt);font-size:14px;padding:1px 9px}
-.pill.du{right:8px;bottom:8px}
-.pill.hot{left:8px;bottom:8px;background:linear-gradient(90deg,#ff7a18,#e5262b)}
-.pill.cat{right:8px;top:8px;background:rgba(30,42,120,.9)}
+.ypill{position:absolute;font-size:12.5px;font-weight:700;padding:1px 7px;border-radius:6px;color:#fff;background:rgba(0,0,0,.78)}
+.ypill.rk{left:8px;top:8px;background:var(--yt);font-size:14px;padding:1px 9px}
+.ypill.du{right:8px;bottom:8px}
+.ypill.hot{left:8px;bottom:8px;background:linear-gradient(90deg,#ff7a18,#e5262b)}
+.ypill.cat{right:8px;top:8px;background:rgba(30,42,120,.9)}
 .yc-body{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px}
 .av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;flex:none}
 .yc h3{margin:0 0 3px;font-family:var(--sans,inherit);font-size:16.5px;line-height:1.3;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -48,9 +48,9 @@ const css=`
 .yc-ch{font-size:14px;color:var(--muted)}
 .yc-meta{font-size:13.5px;color:var(--muted)}
 .yc-st{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:6px}
-.chip{font-size:12.5px;padding:1px 9px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);white-space:nowrap}
-.chip b{font-weight:700}
-.chip.fire{background:#ffe9d6;color:#a8400a}
+.ychip{font-size:12.5px;padding:1px 9px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);white-space:nowrap}
+.ychip b{font-weight:700}
+.ychip.fire{background:#ffe9d6;color:#a8400a}
 .bar{height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent);margin-top:8px;overflow:hidden}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9a3c,#e5262b);border-radius:3px}
 .hs{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 12px;scroll-snap-type:x proximity}
@@ -61,7 +61,7 @@ const css=`
 .sh-tx{position:absolute;left:9px;right:9px;bottom:9px;z-index:1;color:#fff}
 .sh-tx b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.25}
 .sh-tx span{display:block;font-size:12.5px;opacity:.9;margin-top:3px}
-.sh-th .pill.rk{z-index:2}
+.sh-th .ypill.rk{z-index:2}
 .ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
 .idc{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--sc,#888);border-radius:14px;padding:13px 15px 14px}
 .stl{display:inline-block;font-size:12.5px;font-weight:700;color:#fff;background:var(--sc,#888);border-radius:999px;padding:1px 11px}
@@ -95,8 +95,8 @@ function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;re
 function ytLink(t,u){const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener noreferrer";return a;}
 function labels(arr){const s=el("div");(arr||[]).forEach(l=>s.append(el("span","lab",l)));return s;}
 function thumbImg(v,cls){const i=document.createElement("img");i.className=cls||"";i.loading="lazy";i.alt="";i.src=v.thumb||("https://i.ytimg.com/vi/"+v.id+"/mqdefault.jpg");i.onerror=()=>i.classList.add("none");return i;}
-function pill(cls,t){return el("span","pill "+cls,t);}
-function chip(html,cls){const c=el("span","chip"+(cls?" "+cls:""));c.innerHTML=html;return c;}
+function pill(cls,t){return el("span","ypill "+cls,t);}
+function chip(html,cls){const c=el("span","ychip"+(cls?" "+cls:""));c.innerHTML=html;return c;}
 function avatar(name){const a=el("div","av",(name||"?").trim().charAt(0).toUpperCase());a.style.background="hsl("+hue(name)+" 55% 42%)";return a;}
 
 function videoCard(v,n,opt){
