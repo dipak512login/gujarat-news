@@ -1,7 +1,7 @@
 {
   "name": "Gujarati News Dashboard",
   "short_name": "Gujarati News",
-  "description": "Collective Newsroom: Gujarat and national news, capsules, YouTube and coming events.",
+  "description": "Gujarat and national news, capsules, YouTube and coming events.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

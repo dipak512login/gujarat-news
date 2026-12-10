@@ -150,14 +150,14 @@ def patch_page():
     path = "site/index.html"
     try:
         html = open(path, encoding="utf-8").read()
-        logo = open("logo.svg", encoding="utf-8").read().strip() if os.path.exists("logo.svg") else ""
+        logo = open("app-icon.svg", encoding="utf-8").read().strip().replace("<svg ", "<svg width=\"46\" height=\"46\" style=\"border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.3)\" ", 1) if os.path.exists("app-icon.svg") else ""
     except Exception as e:
         print("Page patch skipped:", type(e).__name__)
         return
     reps = [
         ("<title>Gujarat News Live</title>", f"<title>{PAGE_NAME}</title>"),
-        ('<div class="eyebrow">Newsroom dashboard</div>', '<div class="eyebrow">Collective Newsroom</div>'),
-        ("<h1>Gujarat News Live</h1>", f'<h1 style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px">{PAGE_NAME} <span class="clogo" style="display:inline-flex;line-height:0">{logo}</span></h1>'),
+        ('<div class="eyebrow">Newsroom dashboard</div>', '<div class="eyebrow">Newsroom dashboard</div>'),
+        ("<h1>Gujarat News Live</h1>", f'<h1 style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px"><span class="clogo" style="display:inline-flex;line-height:0">{logo}</span> {PAGE_NAME}</h1>'),
         ('{"1h":1,"2h":2,"3h":3,"24h":24}', '{"1h":1,"2h":2,"3h":3,"6h":6,"12h":12,"24h":24}'),
         ('["3h","Last 3 hours"],["24h"', '["3h","Last 3 hours"],["6h","Last 6 hours"],["12h","Last 12 hours"],["24h"'),
         ('lang:true,city:true,win:"2h",min:"2",color:"--c-guj"', 'lang:true,city:true,win:"6h",min:"1",color:"--c-guj"'),
