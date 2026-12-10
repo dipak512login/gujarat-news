@@ -235,8 +235,8 @@ def enrich_capsules():
 # ---------------- Coming events in Gujarat (political, sports, cultural, festivals, important days) ----------------
 EVENT_SKIP = re.compile(r"\b(concerts?|live show|live in concert|singing|singer|music (night|show|festival)|stage show|comedy|stand-?up|standup|"
                         r"theat(er|re)|drama|play|musical|dj night|dandiya night|talent show|reality show|fashion show|tour live)\b", re.I)
-EVENT_CATS = {"politics", "govt", "sports", "culture", "festival", "day"}
-EVENT_LEAD = {"politics": 21, "govt": 14, "sports": 14, "culture": 7, "festival": 7, "day": 5}
+EVENT_CATS = {"politics", "govt", "visit", "news", "sports", "culture", "festival", "day"}
+EVENT_LEAD = {"politics": 21, "govt": 7, "visit": 2, "news": 5, "sports": 14, "culture": 7, "festival": 7, "day": 5}
 
 def build_events():
     import datetime as dt
@@ -244,7 +244,9 @@ def build_events():
     if not os.path.exists(path):
         print("Events: events.json not found")
         return
-    raw = json.load(open(path, encoding="utf-8")).get("events", [])
+    cfg = json.load(open(path, encoding="utf-8"))
+    raw = cfg.get("events", [])
+    window = int(cfg.get("window_days", 60))
     ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
     today = dt.datetime.now(ist).date()
     out, skipped = [], 0
@@ -261,7 +263,7 @@ def build_events():
                 while end < today:
                     start = start.replace(year=start.year + 1)
                     end = end.replace(year=end.year + 1)
-            if end < today:
+            if end < today or (start - today).days > window:
                 continue
             lead = int(e.get("lead", EVENT_LEAD[cat]))
             days = (start - today).days
@@ -275,7 +277,26 @@ def build_events():
             })
         except Exception as ex:
             print("Events: skipped one entry -", type(ex).__name__, str(e.get("title", ""))[:40])
-    out.sort(key=lambda x: (x["start"] if not x["ongoing"] else "0000", x["title"]))
+    try:                                                           # announced visits and programmes found in live news
+        import events_live
+        for ev in events_live.detect(today):
+            if ev["start"]:
+                st = dt.date.fromisoformat(ev["start"])
+                en = dt.date.fromisoformat(ev["end"] or ev["start"])
+                if (st - today).days > window:
+                    continue
+                out.append({"title": ev["title"], "gu": "", "cat": ev["cat"], "place": ev["place"],
+                            "note": "Announced in the news. Reported by " + (ev["source"] or "a news outlet") + ". Open the story for the full schedule.",
+                            "sure": True, "url": ev["url"], "start": st.isoformat(), "end": en.isoformat(), "days": (st - today).days,
+                            "ongoing": st <= today <= en, "plan_by": st.isoformat(), "plan_now": False, "auto": True, "tbc": False})
+            else:
+                out.append({"title": ev["title"], "gu": "", "cat": ev["cat"], "place": ev["place"],
+                            "note": "Announced in the news on " + ev["pub"] + " (" + (ev["source"] or "a news outlet") + "). The date is not clear in the headline: open the story to check.",
+                            "sure": False, "url": ev["url"], "start": ev["pub"], "end": ev["pub"], "days": None, "ongoing": False,
+                            "plan_by": ev["pub"], "plan_now": False, "auto": True, "tbc": True})
+    except Exception as ex:
+        print("Events: live detection skipped -", type(ex).__name__, str(ex)[:100])
+    out.sort(key=lambda x: (1 if x.get("tbc") else 0, x["start"] if not x["ongoing"] else "0000", x["title"]))
     os.makedirs("site", exist_ok=True)
     json.dump({"updated": today.isoformat(), "events": out}, open("site/events.json", "w", encoding="utf-8"), ensure_ascii=False)
     try:
@@ -283,7 +304,7 @@ def build_events():
         shutil.copy("events.js", "site/events.js")
     except Exception as ex:
         print("Events: could not copy events.js -", type(ex).__name__)
-    print("Events:", len(out), "coming events published;", skipped, "skipped as shows/concerts")
+    print("Events:", len(out), "coming events published (", sum(1 for x in out if x.get("auto")), "from live news );", skipped, "skipped as shows/concerts")
 
 try:                                                              # the login screen file must be published next to index.html
     import shutil

@@ -26,14 +26,15 @@ const css=`
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
-const CATS=[["all","All events"],["politics","Politics"],["govt","Government"],["sports","Sports"],["culture","Culture"],["festival","Festivals"],["day","Important days"]];
-const COL={politics:"#7b2d8e",govt:"#1f6f8b",sports:"#2e8b57",culture:"#c46a1a",festival:"#c0392b",day:"#555"};
+const CATS=[["all","All events"],["visit","VIP visits"],["govt","Govt programmes"],["politics","Politics"],["news","News makers"],["sports","Sports"],["culture","Culture"],["festival","Festivals"],["day","Important days"]];
+const COL={visit:"#b8236b",govt:"#1f6f8b",politics:"#7b2d8e",news:"#d35400",sports:"#2e8b57",culture:"#c46a1a",festival:"#c0392b",day:"#555"};
 const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 let evData=null,evCat="all",evLoading=false,evErr="";
 
 function parts(iso){const d=new Date(iso+"T00:00:00");return{d:d.getDate(),m:MON[d.getMonth()],y:d.getFullYear()};}
 function fmt(iso){const p=parts(iso);return p.d+" "+p.m+" "+p.y;}
 function when(e){
+  if(e.tbc)return "Date to confirm";
   if(e.ongoing)return "On now, ends "+fmt(e.end);
   if(e.days===0)return "Today";
   if(e.days===1)return "Tomorrow";
@@ -43,19 +44,18 @@ function when(e){
   return "In about "+Math.round(mo/12)+" years";
 }
 function bucket(e){
+  if(e.tbc)return 4;
   if(e.ongoing)return 0;
   if(e.days<=7)return 1;
-  if(e.days<=30)return 2;
-  if(e.days<=90)return 3;
-  if(e.days<=365)return 4;
-  return 5;
+  if(e.days<=14)return 2;
+  return 3;
 }
-const BUCKETS=["On now","This week","Next 30 days","In 1 to 3 months","In 3 to 12 months","Long range"];
+const BUCKETS=["On now","This week (next 7 days)","Next week (8 to 14 days)","Later (up to 2 months)","Announced in the news, date to confirm"];
 
 function card(e){
   const a=el("article","ev");a.style.setProperty("--evc",COL[e.cat]||"#2b4a8c");
-  const p=parts(e.start),dt=el("div","dt");dt.append(el("b",null,String(p.d)),el("span",null,p.m));
-  if(e.end&&e.end!==e.start){const q=parts(e.end);dt.append(el("span",null,"to "+q.d+" "+q.m));}
+  const p=parts(e.start),dt=el("div","dt");if(e.tbc){dt.append(el("b",null,"?"),el("span",null,"TBC"));}else{dt.append(el("b",null,String(p.d)),el("span",null,p.m));}
+  if(!e.tbc&&e.end&&e.end!==e.start){const q=parts(e.end);dt.append(el("span",null,"to "+q.d+" "+q.m));}
   const body=el("div");
   const h=el("h3");
   if(e.url){const l=el("a",null,e.title);l.href=e.url;l.target="_blank";l.rel="noopener noreferrer";h.append(l);}else h.append(e.title);
@@ -65,12 +65,13 @@ function card(e){
   const cat=(CATS.find(c=>c[0]===e.cat)||[0,e.cat])[1];
   meta.append(el("span","chip cat",cat));
   meta.append(el("span","chip"+(e.ongoing?" now":""),when(e)));
-  if(!e.sure)meta.append(el("span","chip","Date expected, not confirmed"));
+  if(e.auto)meta.append(el("span","chip","From live news"));
+  if(!e.sure&&!e.tbc)meta.append(el("span","chip","Date expected, not confirmed"));
   if(e.plan_now&&!e.ongoing)meta.append(el("span","chip soon","Start planning now"));
   if(e.place){const s=el("span");s.append(el("b",null,"Where: "),e.place);meta.append(s);}
   body.append(meta);
   if(e.note){const n=el("div","plan");n.append(el("b",null,"Plan: "),e.note);
-    if(!e.ongoing){const s=el("div","small");s.textContent="Start planning from "+fmt(e.plan_by)+(e.plan_now?" (already due)":"");n.append(s);}
+    if(!e.ongoing&&!e.auto){const s=el("div","small");s.textContent="Start planning from "+fmt(e.plan_by)+(e.plan_now?" (already due)":"");n.append(s);}
     body.append(n);}
   a.append(dt,body);return a;
 }
@@ -80,7 +81,7 @@ function renderEvents(){
   const top=el("div","ev-top");
   CATS.forEach(([k,t])=>{const b=el("button",null,t);b.setAttribute("aria-pressed",String(evCat===k));b.onclick=()=>{evCat=k;render();};top.append(b);});
   page.append(top);
-  page.append(el("div","ev-note","Big coming events in Gujarat that we can plan for: politics, government, sports, culture, festivals and important days. Concerts, singing shows, stage shows, comedy and theatre are not included. To add or change an event, edit events.json in the repository."));
+  page.append(el("div","ev-note","Events and programmes in Gujarat over the next two months that can make news: PM, Home Minister, CM and Deputy CM visits, government programmes, politics, things that will make news, sports, culture, festivals and important days. Visits and programmes are also picked up from live news. Concerts, singing shows, stage shows, comedy and theatre are not included. To add or change an event, edit events.json in the repository."));
   if(evLoading){page.append(el("p",null,"Loading events..."));return;}
   if(evErr){page.append(el("p",null,evErr));return;}
   if(!evData)return;

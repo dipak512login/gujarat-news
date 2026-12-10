@@ -1,5 +1,5 @@
 {
- "help": "HOW TO ADD AN EVENT: copy one block below and change it. date and end are YYYY-MM-DD. cat is one of: politics, govt, sports, culture, festival, day. sure=false shows a 'date expected' tag. repeat='yearly' makes it come back every year automatically. lead = how many days before the event the team should start planning. Past events are hidden automatically. Concerts, singing shows, stage shows, comedy and theatre are skipped automatically.",
+ "help": "HOW TO ADD AN EVENT: copy one block below and change it. date and end are YYYY-MM-DD. cat is one of: politics, govt (government programmes), visit (PM, Home Minister, CM, Deputy CM visits), news (things that will make news: exams, court, closures, new rules), sports, culture, festival, day. sure=false shows a 'date expected' tag. repeat='yearly' makes it come back every year automatically. lead = how many days before the event the team should start planning. Past events are hidden automatically. Concerts, singing shows, stage shows, comedy and theatre are skipped automatically. Only events in the next 'window_days' days are shown. Announced visits and programmes are also picked up automatically from live news.",
  "events": [
   {
    "date": "2026-12-15",
@@ -270,6 +270,93 @@
    "sure": false,
    "url": "https://www.paralympic.org/news/amdavad-india-2030-commonwealth-games",
    "lead": 90
+  },
+  {
+   "date": "2026-12-24",
+   "title": "State SWAGAT grievance programme (usually 4th Thursday)",
+   "gu": "સ્ટેટ સ્વાગત કાર્યક્રમ",
+   "cat": "govt",
+   "place": "Gandhinagar (CM chairs)",
+   "note": "Monthly online public grievance programme chaired by the CM. Look for cases raised and orders given.",
+   "sure": false,
+   "lead": 1
+  },
+  {
+   "date": "2027-01-28",
+   "title": "State SWAGAT grievance programme (usually 4th Thursday)",
+   "gu": "સ્ટેટ સ્વાગત કાર્યક્રમ",
+   "cat": "govt",
+   "place": "Gandhinagar (CM chairs)",
+   "note": "Monthly online public grievance programme chaired by the CM.",
+   "sure": false,
+   "lead": 1
+  },
+  {
+   "date": "2026-12-22",
+   "title": "Rann Utsav full-moon nights",
+   "gu": "રણોત્સવ પૂનમ રાત્રિ",
+   "cat": "culture",
+   "place": "Dhordo, Kutch",
+   "note": "22 to 24 Dec: peak crowd nights. Tourist rush, permits, hotel and tent bookings.",
+   "sure": true,
+   "end": "2026-12-24",
+   "lead": 3
+  },
+  {
+   "date": "2026-12-25",
+   "title": "Good Governance Day (Atal Bihari Vajpayee birth anniversary)",
+   "gu": "સુશાસન દિવસ",
+   "cat": "day",
+   "place": "Gandhinagar and districts",
+   "note": "State government and BJP programmes. Possible new scheme announcements.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 3
+  },
+  {
+   "date": "2026-12-31",
+   "title": "Thirty-first night and New Year eve",
+   "gu": "૩૧ ડિસેમ્બર અને નવા વર્ષની ઉજવણી",
+   "cat": "news",
+   "place": "Ahmedabad, Surat, Vadodara, Rajkot, GIFT City",
+   "note": "Police drives for drunk driving, party permissions, traffic diversions, liquor rules and GIFT City. Plan a drunk-driving and arrangements story.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 5
+  },
+  {
+   "date": "2027-01-01",
+   "title": "Ambaji Gabbar Ropeway to shut from 1 January 2027",
+   "gu": "અંબાજી ગબ્બર રોપ-વે બંધ",
+   "cat": "news",
+   "place": "Ambaji, Banaskantha",
+   "note": "As reported by DeshGujarat. Pilgrim impact, reason for the closure and how long it will stay shut.",
+   "sure": true,
+   "url": "https://deshgujarat.com/2026/12/03/gujarat-board-exams-2027-schedule-likely-to-change-due-to-census-exercise/",
+   "lead": 7
+  },
+  {
+   "date": "2027-01-12",
+   "title": "National Youth Day (Swami Vivekananda Jayanti)",
+   "gu": "રાષ્ટ્રીય યુવા દિવસ",
+   "cat": "day",
+   "place": "All Gujarat",
+   "note": "Youth programmes and Sansad Khel Mahotsav type events.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 3
+  },
+  {
+   "date": "2027-01-30",
+   "title": "Martyrs' Day (Mahatma Gandhi death anniversary)",
+   "gu": "શહીદ દિન",
+   "cat": "day",
+   "place": "Sabarmati Ashram, Ahmedabad",
+   "note": "Tributes at Sabarmati Ashram and its redevelopment.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 3
   }
- ]
+ ],
+ "window_days": 60
 }
