@@ -1,4 +1,4 @@
-/* Simple login screen for the Gujarat News Live page. See the warning in the instructions: this keeps casual visitors out, it is not bank-level security. */
+/* Simple login screen for the Gujarati News Dashboard page. See the warning in the instructions: this keeps casual visitors out, it is not bank-level security. */
 (function(){
 // To change the username or password: open your site with ?makehash at the end of the address, type the new username and password, and paste the two lines it shows here.
 const USER_HASH="41acbb165276fad89bfee130b7ad1c36daa8ff8a6d1c17e07100259d8de9c7b8";
@@ -52,7 +52,7 @@ async function start(){
   }
   if(loginOk()){watch();return;}
   lock();
-  const g=box('<h2 style="margin:0 0 4px">Gujarat News Live</h2><p style="margin:0 0 16px;color:#666">Please sign in</p><label>Username</label><input id="u" autocomplete="username" '+inp+'><label>Password</label><input id="p" type="password" autocomplete="current-password" '+inp+'><div id="e" style="color:#b00020;min-height:20px;margin-bottom:8px"></div><button '+btn+'>Sign in</button>');
+  const g=box('<h2 style="margin:0 0 4px">Gujarati News Dashboard</h2><p style="margin:0 0 16px;color:#666">Please sign in</p><label>Username</label><input id="u" autocomplete="username" '+inp+'><label>Password</label><input id="p" type="password" autocomplete="current-password" '+inp+'><div id="e" style="color:#b00020;min-height:20px;margin-bottom:8px"></div><button '+btn+'>Sign in</button>');
   g.querySelector("form").onsubmit=async e=>{
     e.preventDefault();
     const u=await sha(g.querySelector("#u").value.trim().toLowerCase()),p=await sha(g.querySelector("#p").value);

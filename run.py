@@ -145,7 +145,7 @@ F.CAPSULE_PLAN[0] = ("priority", "Priority topics", 8, "")        # all priority
 
 
 # ---------------- page name, logo and wider Top News (applied to the published copy of index.html) ----------------
-PAGE_NAME = "BBC Gujarati Newsroom dashboard"
+PAGE_NAME = "Gujarati News Dashboard"
 def patch_page():
     path = "site/index.html"
     try:
@@ -156,7 +156,7 @@ def patch_page():
         return
     reps = [
         ("<title>Gujarat News Live</title>", f"<title>{PAGE_NAME}</title>"),
-        ('<div class="eyebrow">Newsroom dashboard</div>', '<div class="eyebrow">Gujarat News Live</div>'),
+        ('<div class="eyebrow">Newsroom dashboard</div>', '<div class="eyebrow">Collective Newsroom</div>'),
         ("<h1>Gujarat News Live</h1>", f'<h1 style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px">{PAGE_NAME} <span class="clogo" style="display:inline-flex;line-height:0">{logo}</span></h1>'),
         ('{"1h":1,"2h":2,"3h":3,"24h":24}', '{"1h":1,"2h":2,"3h":3,"6h":6,"12h":12,"24h":24}'),
         ('["3h","Last 3 hours"],["24h"', '["3h","Last 3 hours"],["6h","Last 6 hours"],["12h","Last 12 hours"],["24h"'),
@@ -167,6 +167,7 @@ def patch_page():
         ("const prio=pr.slice(0,8);", "const prio=pr.slice(0,30);"),
         ("const MIN_STORIES=10;", "const MIN_STORIES=15;"),
         ("slice(0,25);const main=rows.length;", "slice(0,45);const main=rows.length;"),
+        ("</head>", '<link rel="stylesheet" href="theme.css">\n</head>' if "theme.css" not in html else "</head>"),
         ('<script src="youtube.js"></script>', '<script src="youtube.js"></script>\n  <script src="events.js"></script>' if 'events.js' not in html else '<script src="youtube.js"></script>'),
     ]
     for a, b in reps:
@@ -302,6 +303,7 @@ def build_events():
     try:
         import shutil
         shutil.copy("events.js", "site/events.js")
+        shutil.copy("theme.css", "site/theme.css")
     except Exception as ex:
         print("Events: could not copy events.js -", type(ex).__name__)
     print("Events:", len(out), "coming events published (", sum(1 for x in out if x.get("auto")), "from live news );", skipped, "skipped as shows/concerts")

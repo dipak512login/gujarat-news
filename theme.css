@@ -1,0 +1,75 @@
+/* Colourful dashboard look for the Gujarati News Dashboard. Only colours, cards and fonts change; the layout and features are the same.
+   To go back to the old newspaper look, delete the line  <link rel="stylesheet" href="theme.css">  that run.py adds, or delete this file. */
+:root{
+  --bg:#eef1f8; --panel:#ffffff; --ink:#172033; --muted:#5d667a; --line:#dde3f0; --rule:#dde3f0;
+  --c-guj:#e8590c; --c-nat:#3b5bdb; --c-crime:#e03131; --c-pol:#0c8599; --c-biz:#2f9e44; --c-ang:#7048e8; --c-cap:#e67700;
+  --shadow:0 1px 2px rgba(23,32,51,.06),0 6px 18px rgba(23,32,51,.07);
+  --shadow-up:0 2px 4px rgba(23,32,51,.08),0 12px 26px rgba(23,32,51,.12);
+  --radius:14px;
+  --serif:"Hind Vadodara","Noto Sans Gujarati",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e1424;--panel:#172033;--ink:#edf1fb;--muted:#9aa6c0;--line:#27324b;--rule:#27324b;
+    --c-guj:#ff922b;--c-nat:#748ffc;--c-crime:#ff8787;--c-pol:#3bc9db;--c-biz:#69db7c;--c-ang:#b197fc;--c-cap:#ffa94d;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25);--shadow-up:0 2px 4px rgba(0,0,0,.35),0 12px 26px rgba(0,0,0,.35)}
+}
+body{background:var(--bg);background-image:radial-gradient(1200px 380px at 10% -80px,color-mix(in srgb,var(--sec) 14%,transparent),transparent 70%)}
+
+/* masthead */
+.mast{background:linear-gradient(110deg,#1e2a78 0%,#5b2ea6 48%,#0c8599 100%);border-bottom:0;box-shadow:0 6px 24px rgba(30,42,120,.25)}
+.mast::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,#e8590c,#f2a900,#2f9e44,#0c8599,#3b5bdb,#7048e8)}
+.eyebrow{color:#ffe08a;letter-spacing:.14em}
+h1{font-family:var(--sans);font-weight:700;letter-spacing:-.01em;font-size:clamp(28px,5vw,44px)}
+
+/* tabs and filters */
+.views{border-bottom:0;gap:8px;margin-top:16px;padding-bottom:4px}
+button.view{border:0;border-radius:999px;margin:0;padding:9px 18px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);font-size:16px}
+button.view:hover{box-shadow:var(--shadow-up)}
+button.view[aria-selected=true]{background:var(--sec);color:var(--on);box-shadow:0 6px 16px color-mix(in srgb,var(--sec) 40%,transparent)}
+button.pill{border-width:0;box-shadow:var(--shadow);padding:6px 16px 6px 12px}
+button.pill[aria-pressed=true]{box-shadow:0 6px 16px color-mix(in srgb,var(--pc) 40%,transparent)}
+button.chip{border-color:transparent;box-shadow:var(--shadow)}
+input[type=search],select{border-radius:999px;border-color:transparent;box-shadow:var(--shadow)}
+.note{border-left:4px solid var(--sec);background:color-mix(in srgb,var(--sec) 8%,var(--panel));padding:8px 12px;border-radius:0 10px 10px 0}
+
+/* stories become cards */
+.front-top{display:grid;grid-template-columns:7fr 5fr;gap:18px;padding:18px 0 0;border:0;align-items:start}
+.lead{padding:22px 24px;border:0;border-radius:var(--radius);background:linear-gradient(135deg,color-mix(in srgb,var(--sec) 14%,var(--panel)),var(--panel) 70%);box-shadow:var(--shadow);border-top:6px solid var(--sec)}
+.lead .story{padding:0;margin:0;border:0}
+.side{display:flex;flex-direction:column;gap:14px}
+.side .story,.rest .story{background:var(--panel);border-radius:var(--radius);padding:14px 16px;margin:0;border:0;border-left:5px solid var(--sec);box-shadow:var(--shadow);transition:box-shadow .15s,transform .15s}
+.side .story:last-child{padding:14px 16px}
+.side .story:hover,.rest .story:hover{box-shadow:var(--shadow-up);transform:translateY(-2px)}
+.rest{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;column-count:auto;column-rule:0;padding-top:18px}
+.rest .story{break-inside:auto}
+.hl{font-weight:600}
+.lead .hl{font-weight:700}
+.badge{font-weight:600}
+.cov i{width:11px;height:11px}
+.kick{font-size:12px}
+
+/* other blocks */
+.ob-wrap{border:0;background:var(--panel);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
+.ob-wrap h2,.cap-head h2,.cap-sec h3,.num,.expl>summary,.trend .rk{font-family:var(--sans)}
+.ob-cols{column-rule:1px solid var(--line)}
+.cap-head,.expl,.card,.trend{border-radius:var(--radius);box-shadow:var(--shadow);border-color:transparent}
+.cap-head{border-left-width:8px;background:linear-gradient(135deg,color-mix(in srgb,var(--c-cap) 12%,var(--panel)),var(--panel) 70%)}
+.cap-sec{border-top:0}
+.cap-sec h3{display:inline-block;background:var(--sec);color:var(--on);padding:4px 16px;border-radius:999px;font-size:20px;margin-top:14px}
+.cap-story{background:var(--panel);border-radius:12px;padding:14px 16px;margin:10px 0;border:0;box-shadow:var(--shadow);border-left:5px solid var(--sec)}
+.cap-grid{column-gap:16px}
+li.row-item{background:var(--panel);border:0;border-radius:12px;padding:12px 16px;margin:0 0 10px;box-shadow:var(--shadow)}
+ul{margin-top:12px}
+footer{color:var(--muted)}
+
+@media (max-width:980px){.rest{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){
+  .front-top{grid-template-columns:1fr}
+  .lead{padding:18px;margin:0}
+  .rest{grid-template-columns:1fr}
+  button.view{padding:8px 14px}
+}
+@media print{
+  body{background:#fff!important}
+  .lead,.side .story,.rest .story,.cap-story,li.row-item,.ob-wrap{box-shadow:none;border:0;border-bottom:1px solid #bbb;background:#fff}
+}
