@@ -60,6 +60,26 @@ HARD_RX = re.compile(r"\b(government|govt|minister|ministry|prime minister|\bpm\
                      r"scam|fraud|corruption|army|military|defence|border|china|pakistan|bangladesh|nepal|ukraine|russia|gaza|israel|iran|ceasefire|war|"
                      r"un|nato|summit|treaty|sanction|trump|biden|xi|putin|rail|railway|airport|flight|airline|disaster|rescue|toll|migrants|visa)\b", re.I)
 
+
+# ---------------- Business = policy, rules, economy and personal finance (no stock tips or prices) ----------------
+BIZ_JUNK = re.compile(r"(stocks? (to buy|to watch|to sell|in focus|picks?|under|for)|buy or sell|target price|share price|stock price|price target|"
+                      r"shares? (jump|surge|soar|rally|rise|gain|fall|slump|tank|crash|plunge|slide|drop|hit|zoom|climb|trade|end|settle)|"
+                      r"stocks? (jump|surge|soar|rally|rise|gain|fall|slump|tank|crash|plunge|slide|drop|zoom|climb)|"
+                      r"stock market today|sensex today|nifty today|sensex,? nifty|nifty,? sensex|closing bell|opening bell|market (wrap|live|outlook)|"
+                      r"top (gainers|losers)|multibagger|penny stocks?|best (mutual funds?|stocks?|sip|etfs?)|top \d+ (mutual funds?|stocks?|funds?|etfs?)|"
+                      r"\b\d+ (stocks?|mutual funds?|funds?|etfs?|shares?)\b|mutual funds? (picks?|nav)|\bnfo\b|which (mutual fund|stock|fund)|"
+                      r"should you (buy|invest|sell)|analysts? (recommend|suggest|bullish|bearish)|brokerage|buy rating|technical (analysis|view)|"
+                      r"\bgmp\b|ipo (allotment|subscription|listing|status|review)|(gold|silver|bitcoin|crypto) price|price today|rate today|"
+                      r"stock market|sensex|nifty|dividend stock|dalal street|bull run|bear market|portfolio (picks?|ideas?)|"
+                      r"how to (invest|become|make)|crorepati|millionaire|get rich|retire early)", re.I)
+BIZ_POLICY = re.compile(r"\b(rbi|reserve bank|repo rate|monetary policy|budget|gst|gst council|finance ministry|finance minister|sebi|irdai|pfrda|epfo|epf|ppf|nps|"
+                        r"pension|insurance|new rules?|rule change|rules? (from|change|changed|tighten)|from (january|february|march|april|may|june|july|august|"
+                        r"september|october|november|december|\d{1,2}(st|nd|rd|th)?)|effective|notif\w*|circular|guidelines?|norms|regulat\w*|policy|"
+                        r"government|govt|cabinet|ministry|scheme|subsidy|tariff|duty|gdp|inflation|economy|economic|fiscal|trade (deal|pact|data)|"
+                        r"tax slab|income tax|itr|tax (rules?|refund|relief|saving)|loan (rules?|rates?)|home loan|emi|interest rates?|fixed deposits?|fd rates?|"
+                        r"credit (card|score)|cibil|upi|salary|wages?|jobs?|unemployment|msme|export|import|labou?r code|gratuity|savings (scheme|account)|"
+                        r"real estate|rera|stamp duty|property (rules?|tax)|banks?|rupee|forex|current account|deficit|growth)\b", re.I)
+
 _orig_is_sports = F.is_sports
 def is_sports(title, link=""):
     """Sports plus everyday non-news (games, horoscopes, deals, entertainment) are all left out."""
@@ -70,8 +90,13 @@ def hard_only(clusters, items):
     before = len(clusters)
     clusters[:] = [c for c in clusters if c["section"] != "national"
                    or (not any(SOFT_RX.search(i["title"]) for i in c["items"]) and any(HARD_RX.search(i["title"]) for i in c["items"]))]
-    items[:] = [i for i in items if not SOFT_RX.search(i["title"])]
-    print("National hard-news filter: removed", before - len(clusters), "soft stories")
+    def biz_ok(t):
+        return not BIZ_JUNK.search(t) or bool(re.search(r"\b(rbi|repo rate|monetary policy|budget|gst council|finance minist\w+|sebi|irdai|new rules?|rule change|notif\w+|circular|government|govt|cabinet|policy|tax slab|epfo|pension)\b", t, re.I))
+    clusters[:] = [c for c in clusters if c["section"] != "business"
+                   or (any(biz_ok(i["title"]) and BIZ_POLICY.search(i["title"] + " " + i.get("summary", "")) for i in c["items"])
+                       and sum(1 for i in c["items"] if not biz_ok(i["title"])) <= len(c["items"]) / 2)]
+    items[:] = [i for i in items if not SOFT_RX.search(i["title"]) and not (i.get("section") == "business" and not biz_ok(i["title"]))]
+    print("Hard-news filter: removed", before - len(clusters), "soft national/business stories")
 
 _orig_explainers = F.build_explainers
 def build_explainers(clusters, items, prios, now):
