@@ -337,15 +337,35 @@ def style_idea(headline, topics, section="", seed=0):
 YT_CATS = {"1": "Film", "2": "Cars", "10": "Music", "15": "Pets", "19": "Travel", "20": "Gaming", "22": "People and vlogs", "23": "Comedy", "24": "Entertainment",
            "25": "News", "26": "How-to", "27": "Education", "28": "Science and tech", "29": "Social causes"}
 VIRAL_FILE = RUNCACHE + "/yt_viral.json"
-VIRAL_QUERIES = ["\u0a97\u0ac1\u0a9c\u0ab0\u0abe\u0aa4\u0ac0", "\u0a97\u0ac1\u0a9c\u0ab0\u0abe\u0aa4 \u0ab5\u0abe\u0aaf\u0ab0\u0ab2", "Gujarati viral video"]
-VIRAL_HOURS, VIRAL_IDS_MINUTES, VIRAL_STATS_MINUTES = 72, 120, 20
+VIRAL_QUERIES = ["ગુજરાતી પોડકાસ્ટ", "ગુજરાતી ઇન્ટરવ્યૂ", "ગુજરાતી ડોક્યુમેન્ટરી", "સંઘર્ષની કહાણી ગુજરાતી", "ગુજરાતી વ્લોગ",
+                 "ગુજરાતી ફેશન લાઇફસ્ટાઇલ", "ગુજરાતી શો એપિસોડ", "ગુજરાતી પ્રેરણા સફળતા કહાણી", "Gujarati human story"]
+VIRAL_HOURS, VIRAL_IDS_MINUTES, VIRAL_STATS_MINUTES, VIRAL_VERSION = 48, 360, 20, 2
+STORY_FORMATS = [  # (label, pattern): first match wins
+    ("Podcast", r"podcast|પોડકાસ્ટ"),
+    ("Interview", r"interview|ઇન્ટરવ્યૂ|ઇન્ટરવ્યુ|મુલાકાત|વાર્તાલાપ|સંવાદ"),
+    ("Documentary", r"documentary|ડોક્યુમેન્ટરી|ડોક્યુમેન્ટ્રી|ડોક્યુમેંટરી"),
+    ("Human story", r"કહાણી|કહાની|સંઘર્ષ|સફળતા|પ્રેરણા|inspiring|success story|story of|real story|journey|સફર|જીવનકથા"),
+    ("Vlog", r"vlog|વ્લોગ|વ્લૉગ"),
+    ("Fashion", r"fashion|ફેશન|styling|સ્ટાઇલ"),
+    ("Lifestyle", r"lifestyle|લાઇફસ્ટાઇલ|ખાણીપીણી|street food|recipe|રેસીપી|travel|ટ્રાવેલ|home tour"),
+    ("Show", r"\bshow\b|શો\b|episode|એપિસોડ|web series|વેબ સીરીઝ|talk"),
+]
+NOT_STORY = re.compile(r"garba|ગરબા|bhajan|ભજન|\bsong\b|ગીત|dj\b|status|reels?\b|shorts?\b|trailer|full movie|ફિલ્મ|natak|નાટક|comedy|કોમેડી|jokes?|ipl|cricket|live", re.I)
+
+def story_format(text):
+    for label, pat in STORY_FORMATS:
+        if re.search(pat, text, re.I):
+            return label
+    return ""
 
 def viral_block(key, news_names, now):
-    """Videos going viral in Gujarati, news or not (features, vlogs, music, comedy...). Uses the YouTube API; the search part is cached 2 hours to save quota."""
+    """Gujarati human stories, podcasts, interviews, documentaries, shows, lifestyle, fashion and vlogs from the last 2 days (not news). Uses the YouTube API; the search part is cached 6 hours to save quota."""
     if not key:
-        return {"items": [], "note": "Viral videos need the YouTube API key (YOUTUBE_API_KEY). Without it only the news channels can be tracked."}
+        return {"items": [], "note": "This tab needs the YouTube API key (YOUTUBE_API_KEY). Without it only the news channels can be tracked."}
     try:
         cache = json.load(open(VIRAL_FILE, encoding="utf-8"))
+        if cache.get("v") != VIRAL_VERSION:
+            cache = {}
     except Exception:
         cache = {}
     try:
@@ -357,15 +377,15 @@ def viral_block(key, news_names, now):
             after = (now - timedelta(hours=VIRAL_HOURS)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             ids = []
             for q in VIRAL_QUERIES:
-                r = yt_api("search", {"part": "id", "type": "video", "q": q, "order": "viewCount", "publishedAfter": after,
-                                      "regionCode": "IN", "relevanceLanguage": "gu", "maxResults": 25}, key)
+                try:
+                    r = yt_api("search", {"part": "id", "type": "video", "q": q, "order": "viewCount", "publishedAfter": after,
+                                          "regionCode": "IN", "relevanceLanguage": "gu", "videoDuration": "medium" if "podcast" in q.lower() or "પોડકાસ્ટ" in q else "any",
+                                          "maxResults": 25}, key)
+                except Exception as e:
+                    print("YouTube stories search failed:", q, str(e)[:80])
+                    continue
                 ids += [i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId")]
-            try:
-                r = yt_api("videos", {"part": "id", "chart": "mostPopular", "regionCode": "IN", "maxResults": 50}, key)
-                ids += [i["id"] for i in r.get("items", [])]
-            except Exception:
-                pass
-            ids = list(dict.fromkeys(ids))[:100]
+            ids = list(dict.fromkeys(ids))[:200]
         news = {n.lower() for n in news_names if n}
         out, per = [], {}
         for i in range(0, len(ids), 50):
@@ -380,34 +400,39 @@ def viral_block(key, news_names, now):
                     continue
                 if now - d > timedelta(hours=VIRAL_HOURS) or sn.get("liveBroadcastContent", "none") != "none":
                     continue
-                if ch.lower() in news or is_sports(title) or sn.get("categoryId") == "17":
+                if ch.lower() in news or is_sports(title) or sn.get("categoryId") in ("17", "10", "20") or NOT_STORY.search(title):
+                    continue
+                blob = title + " " + " ".join(sn.get("tags", [])[:15]) + " " + (sn.get("description") or "")[:300]
+                fmt = story_format(title) or story_format(blob)
+                if not fmt:
                     continue
                 views = int(s.get("viewCount", 0))
                 secs = iso_seconds(v.get("contentDetails", {}).get("duration"))
-                if views < 3000 or (secs or 0) > 3 * 3600:
+                if views < 300 or (secs or 0) < 180 or (secs or 0) > 4 * 3600:
                     continue
                 age_h = max(0.5, (now - d).total_seconds() / 3600)
                 out.append({"id": v["id"], "title": title, "channel": ch, "published": d.isoformat(), "views": views,
                             "likes": int(s["likeCount"]) if "likeCount" in s else None, "comments": int(s["commentCount"]) if "commentCount" in s else None,
-                            "seconds": secs, "short": bool(secs is not None and secs <= SHORT_SECONDS), "per_hour": round(views / age_h),
-                            "category": YT_CATS.get(sn.get("categoryId"), ""), "url": "https://www.youtube.com/watch?v=" + v["id"],
+                            "seconds": secs, "short": False, "per_hour": round(views / age_h), "format": fmt, "category": fmt,
+                            "url": "https://www.youtube.com/watch?v=" + v["id"],
                             "thumb": "https://i.ytimg.com/vi/" + v["id"] + "/mqdefault.jpg"})
         out.sort(key=lambda x: (x["per_hour"], x["views"]), reverse=True)
-        items = []
-        for x in out:
-            if per.get(x["channel"], 0) >= 2:
+        items, fmts = [], {}
+        for x in out:   # at most 2 per channel and 4 per format, so one kind of video cannot take over
+            if per.get(x["channel"], 0) >= 2 or fmts.get(x["format"], 0) >= 4:
                 continue
             per[x["channel"]] = per.get(x["channel"], 0) + 1
+            fmts[x["format"]] = fmts.get(x["format"], 0) + 1
             items.append(x)
-            if len(items) == 12:
+            if len(items) == 24:
                 break
         os.makedirs(RUNCACHE, exist_ok=True)
-        json.dump({"ids": ids, "ids_at": cache.get("ids_at") if ids == cache.get("ids") else now.isoformat(), "stats_at": now.isoformat(), "items": items},
+        json.dump({"v": VIRAL_VERSION, "ids": ids, "ids_at": cache.get("ids_at") if ids == cache.get("ids") else now.isoformat(), "stats_at": now.isoformat(), "items": items},
                   open(VIRAL_FILE, "w", encoding="utf-8"), ensure_ascii=False)
-        return {"items": items, "note": "" if items else "No viral Gujarati videos found in the last 3 days."}
+        return {"items": items, "note": "" if items else "No Gujarati story or show videos found in the last 2 days."}
     except Exception as e:
-        print("YouTube viral: failed -", str(e)[:150])
-        return {"items": cache.get("items") or [], "note": "Could not refresh viral videos this time." if cache.get("items") else "Viral videos could not be loaded (" + str(e)[:80] + ")."}
+        print("YouTube stories: failed -", str(e)[:150])
+        return {"items": cache.get("items") or [], "note": "Could not refresh this time." if cache.get("items") else "Could not be loaded (" + str(e)[:80] + ")."}
 
 def build_ideas(clusters, videos, now, prios=(), viral=()):
     """Explainer ideas: big news, Google Trends and explainer videos that work on other channels, scored together."""

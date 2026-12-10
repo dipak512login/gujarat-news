@@ -138,7 +138,7 @@ function hbars(rows,color){ // rows: [label,value,text]
 
 function renderYouTube(d){
   const y=d.youtube;
-  $("hint").textContent="What is working on YouTube in Gujarat: top videos, Shorts, what is going viral, and video ideas for our team.";
+  $("hint").textContent="What is working on YouTube in Gujarat: top videos, Shorts, Gujarati stories and shows, and video ideas for our team.";
   if(!y||!y.ok&&!(y.videos||[]).length&&!(y.shorts||[]).length){
     setMsg((y&&y.note)||"YouTube videos are not available yet. They appear after the next update.");
     if(y&&(y.channels||[]).length)$("page").append(channelStatus(y));
@@ -162,14 +162,14 @@ function renderYouTube(d){
   tiles.append(tile("Videos tracked",String(all.length),(y.channels||[]).filter(c=>c.ok&&c.name).length+" channels · last "+winTxt,"#e5262b"));
   tiles.append(tile("Total views",nfmt(tv),"Across all videos and Shorts above","#1c7ed6"));
   tiles.append(tile("Fastest growing",fast?nfmt(fast.per_hour)+"/hr":"n/a",fast?fast.channel+": "+fast.title:"","#f08c00"));
-  tiles.append(tile("Viral in Gujarat",viral.length?nfmt(viral[0].per_hour)+"/hr":"n/a",viral.length?viral[0].title:"No viral video found yet","#9c36b5"));
+  tiles.append(tile("Stories & shows",viral.length?viral.length+" videos":"n/a",viral.length?"Top: "+viral[0].title:"None found in the last 2 days","#9c36b5"));
   const tt=(ins.topics||[])[0];
   tiles.append(tile("Hottest topic",tt?tt.topic:"n/a",tt?tt.videos+" videos · "+nfmt(tt.score)+(api?" engagement":" views"):"","#2f9e44"));
   root.append(tiles);
 
   // tabs
   const tabs=el("div","ytabs");
-  [["videos","▶ Top videos",topV.length],["shorts","Shorts",topS.length],["viral","🔥 Viral in Gujarat",viral.length],["ideas","🎬 Video ideas",ideas.length],["data","📊 Data",null]].forEach(([k,t,n])=>{
+  [["videos","▶ Top videos",topV.length],["shorts","Shorts",topS.length],["viral","🎙 Stories & shows",viral.length],["ideas","🎬 Video ideas",ideas.length],["data","📊 Data",null]].forEach(([k,t,n])=>{
     const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytTab===k));
     if(n!=null)b.append(el("span","ct",String(n)));
     b.onclick=()=>{ytTab=k;render();};tabs.append(b);});
@@ -194,11 +194,17 @@ function renderYouTube(d){
     if(!topS.length)root.append(el("div","ynote","No Shorts found in this time window. Try a longer one above."));
     const g=el("div","hs");topS.forEach((v,n)=>g.append(shortCard(v,n)));root.append(g);
   }else if(ytTab==="viral"){
-    root.append(head("Going viral in Gujarat","Gujarati videos from the last 3 days, fastest growing first. Not only news: features, vlogs, music, comedy, food and more. News channels we already track are left out. Use them to spot themes, not to copy."));
+    root.append(head("Gujarati stories & shows","Human stories, podcasts, interviews, documentaries, shows, lifestyle, fashion and vlogs in Gujarati from the last 2 days, fastest growing first. News channels we already track, music, comedy and sports are left out. Use them to see what audiences like, not to copy."));
     if(ins.viral_note)root.append(el("div","ynote",ins.viral_note));
-    const g=el("div","ygrid");viral.forEach((v,n)=>g.append(videoCard(v,n,{cat:true,hot:n<3})));root.append(g);
+    const fm=[...new Set(viral.map(v=>v.format).filter(Boolean))];
+    if(window.ytFmt&&!fm.includes(window.ytFmt))window.ytFmt="";
+    if(fm.length>1){const row=el("div","ytf");
+      [["","All"]].concat(fm.map(f=>[f,f])).forEach(([k,l])=>{const b=el("button",null,l);b.type="button";b.setAttribute("aria-pressed",String((window.ytFmt||"")===k));b.onclick=()=>{window.ytFmt=k;render()};row.append(b);});
+      root.append(row);}
+    const list=viral.filter(v=>!window.ytFmt||v.format===window.ytFmt);
+    const g=el("div","ygrid");list.forEach((v,n)=>g.append(videoCard(v,n,{cat:true,hot:n<3})));root.append(g);
   }else if(ytTab==="ideas"){
-    root.append(head("Video ideas for our team","Built from today's big stories, Google Trends and what is going viral. Each one is written the way BBC, Indian Express or The Lallantop would tell it. Check the facts before you shoot."));
+    root.append(head("Video ideas for our team","Built from today's big stories, Google Trends and what works on other channels. Each one is written the way BBC, Indian Express or The Lallantop would tell it. Check the facts before you shoot."));
     if(!ideas.length)root.append(el("div","ynote","No ideas yet. They appear when big stories or trends are found."));
     const g=el("div","ideas");
     ideas.forEach(i=>{
