@@ -170,7 +170,7 @@ def patch_page():
         ("const MIN_STORIES=10;", "const MIN_STORIES=15;"),
         ("slice(0,25);const main=rows.length;", "slice(0,45);const main=rows.length;"),
         ("</head>", ('<link rel="stylesheet" href="theme.css">\n' if "theme.css" not in html else "") + ('<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" type="image/png" href="icon-192.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<meta name="theme-color" content="#1e2a78">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="Gujarati News">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n' if "manifest.webmanifest" not in html else "") + "</head>"),
-        ('<script src="youtube.js"></script>', '<script src="youtube.js"></script>\n  <script src="events.js"></script>\n  <script src="discover.js"></script>\n  <script src="gap.js"></script>\n  <script src="navorder.js"></script>' if 'events.js' not in html else '<script src="youtube.js"></script>'),
+        ('<script src="youtube.js"></script>', '<script src="youtube.js"></script>\n  <script src="events.js"></script>\n  <script src="discover.js"></script>\n  <script src="gap.js"></script>\n  <script src="social.js"></script>\n  <script src="navorder.js"></script>' if 'events.js' not in html else '<script src="youtube.js"></script>'),
     ]
     for a, b in reps:
         if a in html:
@@ -306,6 +306,7 @@ def build_events():
         import shutil
         shutil.copy("events.js", "site/events.js")
         shutil.copy("navorder.js", "site/navorder.js")
+        shutil.copy("social.js", "site/social.js")
         shutil.copy("theme.css", "site/theme.css")
         for f in ("manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"):
             shutil.copy(f, "site/" + f)
