@@ -44,8 +44,41 @@ def pick_auto(clusters, prios, now):
     json.dump({"day": day, "tokens": sorted(F.tokens(best["title"])), "title": best["title"]}, open(AUTO_FILE, "w", encoding="utf-8"), ensure_ascii=False)
     return best
 
+
+# ---------------- National = hard news only ----------------
+SOFT_RX = re.compile(r"\b(wordle|quordle|connections|crossword|sudoku|horoscope|zodiac|astrology|tarot|lottery|lotto|powerball|mega millions|recipe|recipes|"
+                     r"fashion|outfit|makeup|skincare|hairstyle|celebrity|red carpet|bigg boss|netflix|ott release|box office|trailer|"
+                     r"reality show|dating|relationship advice|gift guide|best deals|black friday|cyber monday|amazon deal|discount code|coupon|"
+                     r"how to watch|live stream|where to watch|review:|unboxing|gadget|iphone \d+|playstation|xbox|nintendo|fortnite|trivia|quiz|"
+                     r"puzzle|today's answer|answer and hints|hints for|nyt)\b", re.I)
+HARD_RX = re.compile(r"\b(government|govt|minister|ministry|prime minister|\bpm\b|modi|parliament|lok sabha|rajya sabha|assembly|cabinet|bill|law|act|"
+                     r"supreme court|high court|court|verdict|bail|ed|cbi|nia|police|arrest|arrested|killed|dead|death|dies|died|injured|attack|terror|"
+                     r"blast|explosion|accident|crash|collision|fire|flood|earthquake|cyclone|landslide|storm|protest|strike|riot|violence|clash|"
+                     r"election|elections|poll|polls|vote|voting|bjp|congress|aap|tmc|dmk|shiv sena|ncp|party|chief minister|\bcm\b|governor|mla|mp|"
+                     r"opposition|budget|economy|economic|gdp|inflation|rbi|repo rate|rate cut|tax|gst|tariff|trade|export|import|rupee|sensex|nifty|"
+                     r"stock market|bank|loan|jobs|unemployment|msme|fiscal|deficit|subsidy|scheme|policy|ban|order|ruling|notice|probe|investigation|"
+                     r"scam|fraud|corruption|army|military|defence|border|china|pakistan|bangladesh|nepal|ukraine|russia|gaza|israel|iran|ceasefire|war|"
+                     r"un|nato|summit|treaty|sanction|trump|biden|xi|putin|rail|railway|airport|flight|airline|disaster|rescue|toll|migrants|visa)\b", re.I)
+
+_orig_is_sports = F.is_sports
+def is_sports(title, link=""):
+    """Sports plus everyday non-news (games, horoscopes, deals, entertainment) are all left out."""
+    return _orig_is_sports(title, link) or bool(SOFT_RX.search(title))
+F.is_sports = is_sports
+
+def hard_only(clusters, items):
+    before = len(clusters)
+    clusters[:] = [c for c in clusters if c["section"] != "national"
+                   or (not any(SOFT_RX.search(i["title"]) for i in c["items"]) and any(HARD_RX.search(i["title"]) for i in c["items"]))]
+    items[:] = [i for i in items if not SOFT_RX.search(i["title"])]
+    print("National hard-news filter: removed", before - len(clusters), "soft stories")
+
 _orig_explainers = F.build_explainers
 def build_explainers(clusters, items, prios, now):
+    try:
+        hard_only(clusters, items)
+    except Exception as e:
+        print("National filter skipped -", type(e).__name__, str(e)[:100])
     if settings().get("auto_story", True):
         try:
             c = pick_auto(clusters, prios, now)
@@ -104,6 +137,8 @@ def patch_page():
         ('["3h","Last 3 hours"],["24h"', '["3h","Last 3 hours"],["6h","Last 6 hours"],["12h","Last 12 hours"],["24h"'),
         ('lang:true,city:true,win:"2h",min:"2",color:"--c-guj"', 'lang:true,city:true,win:"6h",min:"1",color:"--c-guj"'),
         ('win:"2h",min:"2",age:"14"', 'win:"6h",min:"1",age:"14"'),
+        ('src:"national",topic:"",lang:false,city:false,win:"1h",min:"2"', 'src:"national",topic:"",lang:false,city:false,win:"6h",min:"2"'),
+        ("India's biggest stories right now, English outlets only, ranked by how many outlets are covering them.", "India's hard news right now: politics, economy, government decisions, big incidents and elections, ranked by how many outlets are covering them."),
         ("const prio=pr.slice(0,8);", "const prio=pr.slice(0,30);"),
         ("const MIN_STORIES=10;", "const MIN_STORIES=15;"),
         ("slice(0,25);const main=rows.length;", "slice(0,45);const main=rows.length;"),
