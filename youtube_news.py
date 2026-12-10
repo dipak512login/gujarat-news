@@ -337,9 +337,8 @@ def style_idea(headline, topics, section="", seed=0):
 YT_CATS = {"1": "Film", "2": "Cars", "10": "Music", "15": "Pets", "19": "Travel", "20": "Gaming", "22": "People and vlogs", "23": "Comedy", "24": "Entertainment",
            "25": "News", "26": "How-to", "27": "Education", "28": "Science and tech", "29": "Social causes"}
 VIRAL_FILE = RUNCACHE + "/yt_viral.json"
-VIRAL_QUERIES = ["ગુજરાતી પોડકાસ્ટ", "ગુજરાતી ઇન્ટરવ્યૂ", "ગુજરાતી ડોક્યુમેન્ટરી", "સંઘર્ષની કહાણી ગુજરાતી", "ગુજરાતી વ્લોગ",
-                 "ગુજરાતી ફેશન લાઇફસ્ટાઇલ", "ગુજરાતી શો એપિસોડ", "ગુજરાતી પ્રેરણા સફળતા કહાણી", "Gujarati human story"]
-VIRAL_HOURS, VIRAL_IDS_MINUTES, VIRAL_STATS_MINUTES, VIRAL_VERSION = 48, 360, 20, 2
+STORY_FILE = "story_channels.json"
+VIRAL_STATS_MINUTES, VIRAL_VERSION = 60, 3
 STORY_FORMATS = [  # (label, pattern): first match wins
     ("Podcast", r"podcast|પોડકાસ્ટ"),
     ("Interview", r"interview|ઇન્ટરવ્યૂ|ઇન્ટરવ્યુ|મુલાકાત|વાર્તાલાપ|સંવાદ"),
@@ -358,81 +357,113 @@ def story_format(text):
             return label
     return ""
 
+def load_story_cfg():
+    try:
+        c = json.load(open(STORY_FILE, encoding="utf-8"))
+    except Exception:
+        return None
+    c["channels"] = [x for x in c.get("channels", []) if x.get("name") and (x.get("channel_id") or x.get("handle") or x.get("search")) and x.get("enabled", True)]
+    return c
+
+def story_one(ch, cfg, key, now, ids):
+    """One curated channel: checks its size, then keeps its recent videos that are real stories/shows and clearly popular."""
+    st = {"name": ch["name"], "kind": ch.get("kind", ""), "ok": False, "error": "", "subs": None, "count": 0, "real": ""}
+    out = []
+    try:
+        info = find_channel({**ch, "group": "gujarat"}, key, now, ids, st)
+        if info is None:
+            return out, st
+        st["real"] = info["snippet"].get("title", "")
+        stats = first_item(yt_api("channels", {"part": "statistics", "id": info["id"]}, key)) or {}
+        cs = stats.get("statistics", {})
+        st["subs"] = None if cs.get("hiddenSubscriberCount") else int(cs.get("subscriberCount", 0))
+        if st["subs"] is not None and st["subs"] < cfg.get("min_subs", 50000):
+            st["error"] = f"skipped: only {st['subs']:,} subscribers (minimum {cfg.get('min_subs', 50000):,})"
+            return out, st
+        up = info["contentDetails"]["relatedPlaylists"]["uploads"]
+        pl = yt_api("playlistItems", {"part": "contentDetails", "playlistId": up, "maxResults": 25}, key)
+        vids = [it["contentDetails"]["videoId"] for it in pl.get("items", [])]
+        rows = yt_api("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(vids)}, key).get("items", []) if vids else []
+        hours = cfg.get("hours", 48)
+        old = sorted(int(v.get("statistics", {}).get("viewCount", 0)) for v in rows
+                     if (parse_date(v["snippet"].get("publishedAt", "")) or now) < now - timedelta(hours=72))
+        base = old[len(old) // 2] if len(old) >= 3 else None            # this channel's usual views for a video
+        for v in rows:
+            sn, s = v["snippet"], v.get("statistics", {})
+            d = parse_date(sn.get("publishedAt", ""))
+            title = clean(sn.get("title", ""))
+            if not d or not title or now - d > timedelta(hours=hours) or sn.get("liveBroadcastContent", "none") != "none":
+                continue
+            if (DEVANAGARI.search(title) and not GUJARATI_CH.search(title)) or NOT_STORY.search(title) or is_sports(title):
+                continue
+            secs = iso_seconds(v.get("contentDetails", {}).get("duration"))
+            if secs is None or secs < 240 or secs > 4 * 3600:
+                continue
+            fmt = story_format(title + " " + " ".join(sn.get("tags", [])[:10]))
+            if ch.get("require_format") and not fmt:
+                continue
+            views = int(s.get("viewCount", 0))
+            ratio = round(views / base, 1) if base else None
+            if views < cfg.get("min_views", 5000) and not (ratio and ratio >= 2.5 and views >= 3000):
+                continue
+            age_h = max(0.5, (now - d).total_seconds() / 3600)
+            label = fmt or ch.get("kind", "")
+            if label == "Benchmark":
+                label = "Feature"
+            out.append({"id": v["id"], "title": title, "channel": ch["name"], "published": d.isoformat(), "views": views,
+                        "likes": int(s["likeCount"]) if "likeCount" in s else None, "comments": int(s["commentCount"]) if "commentCount" in s else None,
+                        "seconds": secs, "short": False, "per_hour": round(views / age_h), "format": label, "category": label,
+                        "vs_avg": ratio, "subs": st["subs"], "url": "https://www.youtube.com/watch?v=" + v["id"],
+                        "thumb": "https://i.ytimg.com/vi/" + v["id"] + "/mqdefault.jpg"})
+        st["ok"] = True
+        st["count"] = len(out)
+    except Exception as e:
+        st["error"] = str(e)[:140]
+    return out, st
+
 def viral_block(key, news_names, now):
-    """Gujarati human stories, podcasts, interviews, documentaries, shows, lifestyle, fashion and vlogs from the last 2 days (not news). Uses the YouTube API; the search part is cached 6 hours to save quota."""
+    """Stories & shows: recent Gujarati human stories, podcasts, interviews, documentaries, lifestyle and vlogs from a curated channel list (story_channels.json)."""
     if not key:
-        return {"items": [], "note": "This tab needs the YouTube API key (YOUTUBE_API_KEY). Without it only the news channels can be tracked."}
+        return {"items": [], "channels": [], "note": "This tab needs the YouTube API key (YOUTUBE_API_KEY)."}
+    cfg = load_story_cfg()
+    if not cfg or not cfg["channels"]:
+        return {"items": [], "channels": [], "note": "No channels listed in story_channels.json."}
     try:
         cache = json.load(open(VIRAL_FILE, encoding="utf-8"))
-        if cache.get("v") != VIRAL_VERSION:
+        if cache.get("v") != VIRAL_VERSION or cache.get("sig") != hashlib.md5(json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode()).hexdigest():
             cache = {}
     except Exception:
         cache = {}
+    sig = hashlib.md5(json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     try:
-        if cache.get("ids") and now - iso(cache["ids_at"]) < timedelta(minutes=VIRAL_IDS_MINUTES):
-            if cache.get("items") is not None and now - iso(cache["stats_at"]) < timedelta(minutes=VIRAL_STATS_MINUTES):
-                return {"items": cache["items"], "note": ""}
-            ids = cache["ids"]
-        else:
-            after = (now - timedelta(hours=VIRAL_HOURS)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            ids = []
-            for q in VIRAL_QUERIES:
-                try:
-                    r = yt_api("search", {"part": "id", "type": "video", "q": q, "order": "viewCount", "publishedAfter": after,
-                                          "regionCode": "IN", "relevanceLanguage": "gu", "videoDuration": "medium" if "podcast" in q.lower() or "પોડકાસ્ટ" in q else "any",
-                                          "maxResults": 25}, key)
-                except Exception as e:
-                    print("YouTube stories search failed:", q, str(e)[:80])
-                    continue
-                ids += [i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId")]
-            ids = list(dict.fromkeys(ids))[:200]
-        news = {n.lower() for n in news_names if n}
-        out, per = [], {}
-        for i in range(0, len(ids), 50):
-            for v in yt_api("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(ids[i:i + 50])}, key).get("items", []):
-                sn, s = v["snippet"], v.get("statistics", {})
-                title = clean(sn.get("title", ""))
-                d = parse_date(sn.get("publishedAt", ""))
-                ch = sn.get("channelTitle", "")
-                lang = (sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "").lower()
-                guj = GUJARATI_CH.search(title) or lang.startswith("gu") or re.search(r"gujarati|gujju", title + " " + ch, re.I)
-                if not d or not title or not guj or (DEVANAGARI.search(title) and not GUJARATI_CH.search(title)):
-                    continue
-                if now - d > timedelta(hours=VIRAL_HOURS) or sn.get("liveBroadcastContent", "none") != "none":
-                    continue
-                if ch.lower() in news or is_sports(title) or sn.get("categoryId") in ("17", "10", "20") or NOT_STORY.search(title):
-                    continue
-                blob = title + " " + " ".join(sn.get("tags", [])[:15]) + " " + (sn.get("description") or "")[:300]
-                fmt = story_format(title) or story_format(blob)
-                if not fmt:
-                    continue
-                views = int(s.get("viewCount", 0))
-                secs = iso_seconds(v.get("contentDetails", {}).get("duration"))
-                if views < 300 or (secs or 0) < 180 or (secs or 0) > 4 * 3600:
-                    continue
-                age_h = max(0.5, (now - d).total_seconds() / 3600)
-                out.append({"id": v["id"], "title": title, "channel": ch, "published": d.isoformat(), "views": views,
-                            "likes": int(s["likeCount"]) if "likeCount" in s else None, "comments": int(s["commentCount"]) if "commentCount" in s else None,
-                            "seconds": secs, "short": False, "per_hour": round(views / age_h), "format": fmt, "category": fmt,
-                            "url": "https://www.youtube.com/watch?v=" + v["id"],
-                            "thumb": "https://i.ytimg.com/vi/" + v["id"] + "/mqdefault.jpg"})
-        out.sort(key=lambda x: (x["per_hour"], x["views"]), reverse=True)
-        items, fmts = [], {}
-        for x in out:   # at most 2 per channel and 4 per format, so one kind of video cannot take over
-            if per.get(x["channel"], 0) >= 2 or fmts.get(x["format"], 0) >= 4:
+        if cache.get("items") is not None and now - iso(cache["stats_at"]) < timedelta(minutes=VIRAL_STATS_MINUTES):
+            return {"items": cache["items"], "channels": cache.get("channels", []), "note": cache.get("note", "")}
+        ids = load_ids()
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            res = list(ex.map(lambda ch: story_one(ch, cfg, key, now, ids), cfg["channels"]))
+        save_ids(ids)
+        chans = [st for _, st in res]
+        allv = sorted([v for r, _ in res for v in r], key=lambda x: (x["per_hour"], x["views"]), reverse=True)
+        items, per = [], {}
+        for x in allv:
+            if per.get(x["channel"], 0) >= 3:
                 continue
             per[x["channel"]] = per.get(x["channel"], 0) + 1
-            fmts[x["format"]] = fmts.get(x["format"], 0) + 1
             items.append(x)
             if len(items) == 24:
                 break
+        bad = [c["name"] for c in chans if not c["ok"] and "skipped" not in c["error"]]
+        note = ("" if items else f"No popular Gujarati story or show videos in the last {cfg.get('hours', 48)} hours from the {len(chans)} channels checked.")
+        if bad:
+            note = (note + " " if note else "") + f"{len(bad)} channel(s) could not be found - see the list below and add their channel_id in story_channels.json."
         os.makedirs(RUNCACHE, exist_ok=True)
-        json.dump({"v": VIRAL_VERSION, "ids": ids, "ids_at": cache.get("ids_at") if ids == cache.get("ids") else now.isoformat(), "stats_at": now.isoformat(), "items": items},
+        json.dump({"v": VIRAL_VERSION, "sig": sig, "stats_at": now.isoformat(), "items": items, "channels": chans, "note": note},
                   open(VIRAL_FILE, "w", encoding="utf-8"), ensure_ascii=False)
-        return {"items": items, "note": "" if items else "No Gujarati story or show videos found in the last 2 days."}
+        print("YouTube stories:", len(items), "videos from", sum(1 for c in chans if c["ok"]), "of", len(chans), "channels; not found:", bad)
+        return {"items": items, "channels": chans, "note": note}
     except Exception as e:
         print("YouTube stories: failed -", str(e)[:150])
-        return {"items": cache.get("items") or [], "note": "Could not refresh this time." if cache.get("items") else "Could not be loaded (" + str(e)[:80] + ")."}
+        return {"items": cache.get("items") or [], "channels": cache.get("channels", []), "note": "Could not refresh this time." if cache.get("items") else "Could not be loaded (" + str(e)[:80] + ")."}
 
 def build_ideas(clusters, videos, now, prios=(), viral=()):
     """Explainer ideas: big news, Google Trends and explainer videos that work on other channels, scored together."""
@@ -641,6 +672,7 @@ def youtube_block(clusters, prios, now):
     ideas = ai_polish(build_ideas(clusters, videos, now, prios, vb["items"]), now)
     insights = build_video_insights(videos, ideas, prios, now, metric, vb["items"])
     insights["viral_note"] = vb["note"]
+    insights["viral_channels"] = vb.get("channels", [])
     news_ideas = [{"title": x["cluster"], "text": x["title"], "style": x.get("style", ""), "hook": x.get("hook", ""), "why": x["why"],
                    "labels": x["labels"], "format": x.get("format", "")} for x in ideas if x["kind"] == "news" and x["cluster"]]
     print(f"YouTube: {mode} mode - " + ", ".join(f"{s['name']} {s['count']}" + ("" if s["ok"] else f" (FAILED: {s['error']})") + (f" [found by search: {s['real']}]" if s.get("via") == "search" else "") for s in status))

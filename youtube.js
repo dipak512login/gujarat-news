@@ -117,6 +117,7 @@ function videoCard(v,n,opt){
   if(v.likes!=null)s.append(chip("👍 <b>"+nfmt(v.likes)+"</b>"));
   if(v.comments!=null)s.append(chip("💬 <b>"+nfmt(v.comments)+"</b>"));
   s.append(chip("⚡ <b>"+nfmt(v.per_hour)+"</b>/hour",opt.hot?"fire":""));
+  if(v.vs_avg&&v.vs_avg>=1.5)s.append(chip("📈 <b>"+v.vs_avg+"×</b> channel usual","fire"));
   r.append(s);
   if(opt.max){const b=el("div","bar");const i=document.createElement("i");i.style.width=Math.max(4,Math.round(100*(v.score||0)/opt.max))+"%";b.append(i);b.title=opt.api?"Engagement compared with the best video here":"Views compared with the best video here";r.append(b);}
   body.append(r);c.append(body);return c;
@@ -194,7 +195,7 @@ function renderYouTube(d){
     if(!topS.length)root.append(el("div","ynote","No Shorts found in this time window. Try a longer one above."));
     const g=el("div","hs");topS.forEach((v,n)=>g.append(shortCard(v,n)));root.append(g);
   }else if(ytTab==="viral"){
-    root.append(head("Gujarati stories & shows","Human stories, podcasts, interviews, documentaries, shows, lifestyle, fashion and vlogs in Gujarati from the last 2 days, fastest growing first. News channels we already track, music, comedy and sports are left out. Use them to see what audiences like, not to copy."));
+    root.append(head("Gujarati stories & shows","Recent videos from a hand-picked list of Gujarati story, podcast, interview, lifestyle and vlog channels (each with 50,000+ subscribers), last 2 days, only videos with real viewership. Fastest growing first. Use them to see what Gujarati audiences like, not to copy."));
     if(ins.viral_note)root.append(el("div","ynote",ins.viral_note));
     const fm=[...new Set(viral.map(v=>v.format).filter(Boolean))];
     if(window.ytFmt&&!fm.includes(window.ytFmt))window.ytFmt="";
@@ -203,6 +204,12 @@ function renderYouTube(d){
       root.append(row);}
     const list=viral.filter(v=>!window.ytFmt||v.format===window.ytFmt);
     const g=el("div","ygrid");list.forEach((v,n)=>g.append(videoCard(v,n,{cat:true,hot:n<3})));root.append(g);
+    const chs=ins.viral_channels||[];
+    if(chs.length){const d=document.createElement("details");d.className="ynote";const sm=document.createElement("summary");
+      sm.textContent="Channels checked ("+chs.filter(c=>c.ok).length+" of "+chs.length+" working)";d.append(sm);
+      const ul=document.createElement("ul");chs.forEach(c=>{const li=document.createElement("li");
+        li.textContent=c.name+(c.subs!=null?" · "+nfmt(c.subs)+" subscribers":"")+(c.ok?" · "+c.count+" popular video(s)":" · "+(c.error||"not checked"));ul.append(li);});
+      d.append(ul);root.append(d);}
   }else if(ytTab==="ideas"){
     root.append(head("Video ideas for our team","Built from today's big stories, Google Trends and what works on other channels. Each one is written the way BBC, Indian Express or The Lallantop would tell it. Check the facts before you shoot."));
     if(!ideas.length)root.append(el("div","ynote","No ideas yet. They appear when big stories or trends are found."));

@@ -1,0 +1,94 @@
+{
+ "_help": "Gujarati channels for the 'Stories & shows' tab (human stories, podcasts, interviews, documentaries, lifestyle, vlogs). Only these channels are checked. Add a channel by its @handle (handle) or its id starting with UC (channel_id). A channel with fewer subscribers than min_subs is skipped. A video needs min_views views within the last 48 hours. If the tab says a channel was not found, add its channel_id here.",
+ "min_subs": 50000,
+ "min_views": 5000,
+ "hours": 48,
+ "channels": [
+  {
+   "name": "Jalso Podcasts",
+   "handle": "jalsopodcasts",
+   "kind": "Podcast",
+   "expect": "jalso"
+  },
+  {
+   "name": "Gujarati Melo",
+   "handle": "Gujaratimelo",
+   "kind": "Podcast",
+   "expect": "melo"
+  },
+  {
+   "name": "Dr. Jitu Bandhaniya",
+   "channel_id": "UC-9bXkORdV9uBJ3r_BfJSfw",
+   "kind": "Podcast"
+  },
+  {
+   "name": "The Gujju Motivation",
+   "channel_id": "UC8pKKTLayhm3BERqfUtQ-DA",
+   "kind": "Human story"
+  },
+  {
+   "name": "Lok Katha Gujarati",
+   "channel_id": "UCrvgd1sXsvd4HIBAfadyq9A",
+   "kind": "Human story"
+  },
+  {
+   "name": "Gujju Box",
+   "channel_id": "UCCer4z09aLi3rkn9cpgFyDw",
+   "kind": "Show"
+  },
+  {
+   "name": "Gujarati Lifestyle",
+   "channel_id": "UCTRhgM2W6eGglCDxJRK9j5g",
+   "kind": "Lifestyle"
+  },
+  {
+   "name": "BBC News Gujarati",
+   "handle": "BBCNewsGujarati",
+   "kind": "Benchmark",
+   "require_format": true,
+   "expect": "bbc"
+  },
+  {
+   "name": "Gujpreneur",
+   "search": "Gujpreneur",
+   "kind": "Podcast",
+   "expect": "gujpreneur"
+  },
+  {
+   "name": "Dollar Gujarati",
+   "search": "Dollar Gujarati Daksh Shah",
+   "kind": "Interview",
+   "expect": "dollar gujarati"
+  },
+  {
+   "name": "Scientific Gujarati",
+   "search": "Scientific Gujarati",
+   "kind": "Podcast",
+   "expect": "scientific gujarati"
+  },
+  {
+   "name": "Gaam Gapata",
+   "search": "Gaam Gapata",
+   "kind": "Show",
+   "expect": "gaam gapata"
+  },
+  {
+   "name": "The Lavari Show",
+   "search": "The Lavari Show Manan Desai",
+   "kind": "Show",
+   "expect": "lavari"
+  },
+  {
+   "name": "Josh Talks Gujarati",
+   "search": "Josh Talks Gujarati",
+   "kind": "Human story",
+   "expect": "josh talks gujarati"
+  },
+  {
+   "name": "Pradip Vlog",
+   "search": "Pradip Vlog Rajkot",
+   "kind": "Vlog",
+   "expect": "pradip"
+  }
+ ]
+}
