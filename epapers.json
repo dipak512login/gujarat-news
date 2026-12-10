@@ -1,0 +1,12 @@
+{
+  "_help": "Links to the official e-paper pages. If a link stops working, replace the 'url' here. Set \"enabled\": false to hide a paper. Papers open on the publisher's own website (some need a free sign-in or a subscription).",
+  "papers": [
+    {"name": "Divya Bhaskar", "lang": "Gujarati", "url": "https://epaper.bhaskar.com/", "note": "Largest Gujarati daily; 100+ city editions"},
+    {"name": "Gujarat Samachar", "lang": "Gujarati", "url": "https://epaper.gujaratsamachar.com/", "note": "Ahmedabad, Surat, Vadodara, Rajkot, Mumbai"},
+    {"name": "Sandesh", "lang": "Gujarati", "url": "https://epaper.sandesh.com/", "note": "Metro and Samagra (local) editions"},
+    {"name": "The Times of India", "lang": "English", "url": "https://epaper.timesgroup.com/", "note": "Pick the Ahmedabad edition"},
+    {"name": "The Indian Express", "lang": "English", "url": "https://epaper.indianexpress.com/", "note": "Ahmedabad and Delhi editions"},
+    {"name": "The Hindu", "lang": "English", "url": "https://epaper.thehindu.com/", "note": "National edition"},
+    {"name": "Hindustan Times", "lang": "English", "url": "https://epaper.hindustantimes.com/", "note": "National edition"}
+  ]
+}
