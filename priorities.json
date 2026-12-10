@@ -1,12 +1,5 @@
 {
   "_help": "Put the big stories of the day here. Each topic: name, keywords (English and Gujarati), weight (1 to 5), until (optional last day, like 2026-12-15), sections (gujarat, national, angles). To switch a topic off: delete its block, or add \"enabled\": false to it, or set until to a past date. Set \"auto_story\": true at the top level to also get an automatic 'Today's big story'.",
-  "topics": [
-    {
-      "name": "Police action against drugs",
-      "weight": 5,
-      "sections": ["gujarat", "angles"],
-      "keywords": ["drugs", "drug peddler", "drug peddlers", "drug racket", "drug haul", "narcotics", "NDPS", "mephedrone", "MD drugs", "ganja", "charas", "heroin", "cocaine", "opium", "drug bust", "ડ્રગ્સ", "ડ્રગ", "નશીલા પદાર્થ", "માદક પદાર્થ", "એમડી ડ્રગ્સ", "મેફેડ્રોન", "ગાંજો", "ચરસ", "હેરોઈન", "કોકેઈન", "અફીણ", "નાર્કોટિક્સ", "એનડીપીએસ"]
-    }
-  ],
+  "topics": [],
   "auto_story": false
 }
