@@ -3,7 +3,35 @@
 // To change the username or password: open your site with ?makehash at the end of the address, type the new username and password, and paste the two lines it shows here.
 const USER_HASH="41acbb165276fad89bfee130b7ad1c36daa8ff8a6d1c17e07100259d8de9c7b8";
 const PASS_HASH="f515236e770b7a4bbd5ae5e006a505c4d00b38445428ac428934f70459fbeacf";
-const KEY="gn.login.v1";
+const KEY="gn.login.v2";
+// How long a login lasts in a normal browser tab (it also ends when the tab or browser is closed):
+const IDLE_HOURS=4;      // asks again after this many hours without using the page
+const MAX_HOURS=12;      // asks again after this many hours in any case
+// If the page is installed as an app (Chrome "Install" or "Create shortcut", Safari "Add to Dock" or "Add to Home Screen"), the login is kept this many days:
+const APP_DAYS=30;
+const IS_APP=(window.matchMedia&&(matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: window-controls-overlay)").matches))||window.navigator.standalone===true;
+const store=()=>IS_APP?localStorage:sessionStorage;
+function saveLogin(){try{const n=Date.now();store().setItem(KEY,JSON.stringify({h:PASS_HASH+USER_HASH,t:n,a:n}));}catch(e){}}
+function loginOk(){
+  try{
+    try{localStorage.removeItem("gn.login.v1");}catch(e){}
+    const r=JSON.parse(store().getItem(KEY)||"null");if(!r||r.h!==PASS_HASH+USER_HASH)return false;
+    const n=Date.now();
+    if(IS_APP)return n-r.t<APP_DAYS*864e5;
+    return n-r.t<MAX_HOURS*36e5&&n-r.a<IDLE_HOURS*36e5;
+  }catch(e){return false;}
+}
+function logout(){try{localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);localStorage.removeItem("gn.login.v1");}catch(e){}location.reload();}
+function watch(){
+  const b=document.createElement("button");b.id="gn-logout";b.type="button";b.textContent="Log out";
+  b.style.cssText="position:fixed;top:8px;right:10px;z-index:9999;padding:5px 12px;font:600 13px system-ui,sans-serif;background:#fff;color:#444;border:1px solid #bbb;border-radius:999px;cursor:pointer;opacity:.85";
+  b.onclick=logout;document.body.appendChild(b);
+  let last=0;
+  const touch=()=>{const n=Date.now();if(n-last<30000)return;last=n;try{const r=JSON.parse(store().getItem(KEY)||"null");if(r){r.a=n;store().setItem(KEY,JSON.stringify(r));}}catch(e){}};
+  ["click","keydown","scroll","touchstart","mousemove"].forEach(ev=>addEventListener(ev,touch,{passive:true}));
+  setInterval(()=>{if(!loginOk())location.reload();},60000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!loginOk())location.reload();});
+}
 async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("gujarat-news|"+t));return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("");}
 function box(html){
   document.documentElement.style.visibility="visible";
@@ -22,14 +50,13 @@ async function start(){
     g.querySelector("form").onsubmit=async e=>{e.preventDefault();g.querySelector("#o").textContent='const USER_HASH="'+await sha(g.querySelector("#u").value.trim().toLowerCase())+'";\nconst PASS_HASH="'+await sha(g.querySelector("#p").value)+'";';};
     return;
   }
-  let ok=false;try{ok=localStorage.getItem(KEY)===PASS_HASH+USER_HASH;}catch(e){}
-  if(ok)return;
+  if(loginOk()){watch();return;}
   lock();
   const g=box('<h2 style="margin:0 0 4px">Gujarat News Live</h2><p style="margin:0 0 16px;color:#666">Please sign in</p><label>Username</label><input id="u" autocomplete="username" '+inp+'><label>Password</label><input id="p" type="password" autocomplete="current-password" '+inp+'><div id="e" style="color:#b00020;min-height:20px;margin-bottom:8px"></div><button '+btn+'>Sign in</button>');
   g.querySelector("form").onsubmit=async e=>{
     e.preventDefault();
     const u=await sha(g.querySelector("#u").value.trim().toLowerCase()),p=await sha(g.querySelector("#p").value);
-    if(u===USER_HASH&&p===PASS_HASH){try{localStorage.setItem(KEY,PASS_HASH+USER_HASH);}catch(x){}g.remove();document.documentElement.style.visibility="visible";}
+    if(u===USER_HASH&&p===PASS_HASH){saveLogin();g.remove();document.documentElement.style.visibility="visible";watch();}
     else g.querySelector("#e").textContent="Wrong username or password.";
   };
 }
