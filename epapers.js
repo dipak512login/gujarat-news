@@ -14,34 +14,53 @@ const css=`
 .ep-chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);cursor:pointer}
 .ep-chk input{width:18px;height:18px}
 .ep-card.done{opacity:.65}
+.ep-bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.ep-chipb{font:inherit;font-size:15px;font-weight:600;padding:7px 16px;border:2px solid var(--ec);border-radius:999px;background:var(--panel);color:var(--ink);cursor:pointer}
+.ep-chipb[aria-pressed="true"]{background:var(--ec);color:#fff}
+.ep-act{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:0 0 12px}
+.ep-frame{width:100%;height:78vh;border:1px solid var(--line);border-radius:12px;background:#fff}
 .ep-tip{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:8px;padding:9px 14px;margin:16px 0 0;font-size:14.5px;color:var(--muted)}
 .ep-tip b{color:var(--ink)}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
-let epData=null,epLoading=false,epErr="";
+let epData=null,epLoading=false,epErr="",epSel=null;
 const COL={Gujarati:"#e8590c",English:"#1c7ed6"};
+const isMobile=()=>window.matchMedia("(max-width:760px)").matches;
 function todayKey(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());}
 function getDone(){try{const j=JSON.parse(localStorage.getItem("gn.ep.done")||"{}");return j.d===todayKey()?j.l:[];}catch(e){return[];}}
 function setDone(l){try{localStorage.setItem("gn.ep.done",JSON.stringify({d:todayKey(),l}));}catch(e){}}
 function renderEp(){
   const page=$("page");page.innerHTML="";
-  $("hint").textContent="One-click links to today's print editions, so the desk can compare what the papers lead with.";
-  const dt=new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date());
-  const top=el("div","ep-top");top.append(el("h2",null,"E-papers"),el("span","small",dt));page.append(top);
-  page.append(el("p","ep-sub","Tick a paper once you have checked it. The ticks reset every morning. Papers open on the publisher's own site in a new tab; some ask for a free sign-in or a subscription."));
+  $("hint").textContent="Read today's print editions here, and tick each one when the desk has checked it.";
   if(epErr){page.append(el("p",null,epErr));return;}
   if(!epData){page.append(el("p",null,"Loading..."));return;}
-  const done=getDone(),g=el("div","ep-grid");
-  epData.papers.filter(p=>p.enabled!==false).forEach(p=>{
-    const c=el("article","ep-card"+(done.includes(p.name)?" done":""));c.style.setProperty("--ec",COL[p.lang]||"#555");
-    c.append(el("span","ep-lang",p.lang),el("h3",null,p.name),el("div","ep-note",p.note||""));
-    const a=el("a","ep-go","Open today's edition");a.href=p.url;a.target="_blank";a.rel="noopener noreferrer";c.append(a);
-    const lb=el("label","ep-chk");const cb=document.createElement("input");cb.type="checkbox";cb.checked=done.includes(p.name);
-    cb.onchange=()=>{const cur=getDone().filter(x=>x!==p.name);if(cb.checked)cur.push(p.name);setDone(cur);c.classList.toggle("done",cb.checked);};
-    lb.append(cb,"Checked today");c.append(lb);g.append(c);
-  });
-  page.append(g);
-  const tip=el("div","ep-tip");tip.innerHTML="<b>Why links and not the page itself?</b> Newspapers do not allow their e-paper to be shown inside other websites, and the pages are copyrighted. A link keeps you on the real, up-to-date edition. To fix or add a paper, edit <b>epapers.json</b> in GitHub.";page.append(tip);
+  const papers=epData.papers.filter(p=>p.enabled!==false);
+  if(!epSel){try{epSel=localStorage.getItem("gn.ep.sel");}catch(e){}}
+  let cur=papers.find(p=>p.name===epSel)||papers[0];
+  const dt=new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date());
+  const top=el("div","ep-top");top.append(el("h2",null,"E-papers"),el("span","small",dt));page.append(top);
+  const done=getDone(),bar=el("div","ep-bar");
+  papers.forEach(p=>{
+    const b=el("button","ep-chipb",(done.includes(p.name)?"✓ ":"")+p.name);b.type="button";b.style.setProperty("--ec",COL[p.lang]||"#555");
+    b.setAttribute("aria-pressed",String(!isMobile()&&cur&&p.name===cur.name));
+    b.onclick=()=>{
+      if(isMobile()){window.open(p.url,"_blank","noopener");return;}   // phones: open the paper (or its app) directly
+      epSel=p.name;try{localStorage.setItem("gn.ep.sel",p.name);}catch(e){}render();};
+    bar.append(b);});
+  page.append(bar);
+  if(isMobile()){page.append(el("p","ep-sub","Tap a paper to open it. If the paper has an app on your phone, your phone may offer to open it there."));return;}
+  if(!cur)return;
+  const act=el("div","ep-act");act.style.setProperty("--ec",COL[cur.lang]||"#555");
+  const open=el("a","ep-go","Open "+cur.name+" in a new tab");open.href=cur.url;open.target="_blank";open.rel="noopener noreferrer";act.append(open);
+  const lb=el("label","ep-chk");const cb=document.createElement("input");cb.type="checkbox";cb.checked=done.includes(cur.name);
+  cb.onchange=()=>{const l=getDone().filter(x=>x!==cur.name);if(cb.checked)l.push(cur.name);setDone(l);render();};
+  lb.append(cb,"Checked today");act.append(lb);page.append(act);
+  if(cur.embed===false){
+    const n=el("div","ep-tip");n.innerHTML="<b>"+cur.name+" does not allow its e-paper to be shown inside other websites.</b> Use the button above to open it in a new tab. The ticks still work here.";page.append(n);
+  }else{
+    if(cur.embed==null)page.append(el("p","ep-sub","We could not test this paper yet. If the box below stays blank, use the button above."));
+    const f=document.createElement("iframe");f.className="ep-frame";f.src=cur.url;f.title=cur.name+" e-paper";f.referrerPolicy="no-referrer";f.allow="fullscreen";page.append(f);
+  }
 }
 function loadEp(){
   if(epData||epLoading)return;epLoading=true;
