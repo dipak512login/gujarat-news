@@ -2,7 +2,7 @@
 plus explainer ideas built from what other channels, Google Trends and the news are doing.
 Used by fetch_news.py (through run.py). Settings live in youtube_channels.json."""
 import sys, json, re, os, hashlib, shutil, threading
-from datetime import timedelta
+from datetime import timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 from urllib.parse import quote
@@ -46,7 +46,8 @@ VIDEO_TOPICS = [
 VIDEO_TOPIC_RX = [(n, re.compile(p, re.I)) for n, p in VIDEO_TOPICS]
 VIDEO_SYSTEM = ("You are a digital video editor for a Gujarat news desk. You get story ideas with the evidence found for each: how many outlets report it, "
                 "whether it trends on Google, whether Gujarati channels already have a video, and which explainer-style videos work on other channels. "
-                "Rewrite each idea as a practical explainer-video idea that adds something new (an explainer, a ground report, a data angle, a what-next piece), not a copy of an existing video. "
+                "Rewrite each idea as a practical video idea in the style named for it: The Lallantop (simple Q&A, 'what is the full matter'), Indian Express Explained (what happened, why it matters, what changes), "
+                "BBC (ground report, reality check, human story), a data explainer, or a feature on a viral theme. It must add something new and not copy an existing video. "
                 "Use only the facts in the lines you are given. Return JSON only.")
 _lock = threading.Lock()
 
@@ -263,7 +264,7 @@ def make_videos(raw, prios, now, metric):
         score = engaged if metric == "engaged" else r["views"]
         out.append({"id": r["id"], "title": title, "channel": r["channel"], "group": group, "published": d.isoformat(),
                     "url": "https://www.youtube.com/watch?v=" + r["id"], "thumb": "https://i.ytimg.com/vi/" + r["id"] + "/mqdefault.jpg",
-                    "views": r["views"], "likes": r.get("likes"), "comments": r.get("comments"), "engaged": engaged, "score": score or 0,
+                    "views": r["views"], "likes": r.get("likes"), "comments": r.get("comments"), "seconds": r.get("seconds"), "engaged": engaged, "score": score or 0,
                     "per_hour": round(r["views"] / age_h), "short": short, "topics": video_topics(title),
                     "priority": match_priority(title, "gujarat", prios) if group == "gujarat" else []})
     out.sort(key=lambda v: (v["score"], v["views"]), reverse=True)
@@ -295,7 +296,120 @@ def load_trends():
             out.append({"geo": g["name"], "query": t["query"], "traffic": t.get("traffic", ""), "news": t.get("news", []), "tk": tokens(t["query"])})
     return out
 
-def build_ideas(clusters, videos, now, prios=()):
+# ---------- idea styles: how BBC, Indian Express and The Lallantop would tell the story ----------
+STYLES = {
+    "lallantop": {"style": "The Lallantop style", "tag": "Simple Q&A, full story",
+                  "title": "{h}: \u0a86\u0a96\u0acb \u0aae\u0abe\u0aae\u0ab2\u0acb \u0ab6\u0ac1\u0a82 \u0a9b\u0ac7?",
+                  "hook": "\u0ab6\u0ac1\u0a82 \u0a9b\u0ac7 \u0a86\u0a96\u0acb \u0aae\u0abe\u0aae\u0ab2\u0acb? 3 \u0aae\u0abf\u0aa8\u0abf\u0a9f\u0aae\u0abe\u0a82 \u0ab8\u0aae\u0a9c\u0acb. (Talk like a friend, not an anchor.)",
+                  "beats": ["Open with the one question everybody is asking", "Timeline: what happened, in order, with dates and names on screen",
+                            "Who said what, and what happens next"], "format": "long"},
+    "express": {"style": "Indian Express: Explained", "tag": "What it means, who is affected",
+                "title": "Explained: {h}",
+                "hook": "What happened, why it matters, and what changes for ordinary people.",
+                "beats": ["What exactly happened, in two lines", "Why it matters: who gains, who loses",
+                          "What the law, rule or numbers say, and what to watch next"], "format": "long"},
+    "bbc": {"style": "BBC style: ground report", "tag": "People, place and proof",
+            "title": "Ground report: {h}",
+            "hook": "Go to the place, let the people involved speak, then check the claims.",
+            "beats": ["Open on the place and one person's story", "Reality check: what is verified and what is only claimed",
+                      "What officials say and what people still need"], "format": "long"},
+    "data": {"style": "Data explainer", "tag": "One number, then the context",
+             "title": "By the numbers: {h}",
+             "hook": "Start with one big number, then compare it with last year or another state.",
+             "beats": ["The big number as the hook", "Compare: last year, other states, other cities", "What it means for a family"], "format": "short"},
+    "feature": {"style": "Feature: ride the trend", "tag": "Not news, but people love it",
+                "title": "{h}",
+                "hook": "This theme is already going viral in Gujarat. Give it a people-first Gujarat angle.",
+                "beats": ["Show the viral moment in the first 3 seconds", "Meet the person or place behind it", "End with a question for viewers to comment on"], "format": "short"},
+}
+TOPIC_STYLE = {"Crime and police": "lallantop", "Accidents and disasters": "bbc", "Politics": "express", "Delimitation and constituencies": "express",
+               "Weather and rain": "bbc", "Courts and legal": "express", "Farmers and agriculture": "bbc", "Education and jobs": "lallantop",
+               "Health": "bbc", "Civic issues": "bbc", "Business and money": "data", "Religion and festivals": "bbc", "Wildlife and environment": "bbc"}
+
+def style_idea(headline, topics, section="", seed=0):
+    key = next((TOPIC_STYLE[t] for t in topics if t in TOPIC_STYLE), None)
+    if key is None:
+        key = "express" if section == "national" else ("lallantop", "bbc")[seed % 2]
+    st = STYLES[key]
+    h = headline.strip()[:100]
+    return {"style": st["style"], "style_key": key, "style_tag": st["tag"], "title": st["title"].format(h=h), "hook": st["hook"], "beats": list(st["beats"]), "format": st["format"]}
+
+YT_CATS = {"1": "Film", "2": "Cars", "10": "Music", "15": "Pets", "19": "Travel", "20": "Gaming", "22": "People and vlogs", "23": "Comedy", "24": "Entertainment",
+           "25": "News", "26": "How-to", "27": "Education", "28": "Science and tech", "29": "Social causes"}
+VIRAL_FILE = RUNCACHE + "/yt_viral.json"
+VIRAL_QUERIES = ["\u0a97\u0ac1\u0a9c\u0ab0\u0abe\u0aa4\u0ac0", "\u0a97\u0ac1\u0a9c\u0ab0\u0abe\u0aa4 \u0ab5\u0abe\u0aaf\u0ab0\u0ab2", "Gujarati viral video"]
+VIRAL_HOURS, VIRAL_IDS_MINUTES, VIRAL_STATS_MINUTES = 72, 120, 20
+
+def viral_block(key, news_names, now):
+    """Videos going viral in Gujarati, news or not (features, vlogs, music, comedy...). Uses the YouTube API; the search part is cached 2 hours to save quota."""
+    if not key:
+        return {"items": [], "note": "Viral videos need the YouTube API key (YOUTUBE_API_KEY). Without it only the news channels can be tracked."}
+    try:
+        cache = json.load(open(VIRAL_FILE, encoding="utf-8"))
+    except Exception:
+        cache = {}
+    try:
+        if cache.get("ids") and now - iso(cache["ids_at"]) < timedelta(minutes=VIRAL_IDS_MINUTES):
+            if cache.get("items") is not None and now - iso(cache["stats_at"]) < timedelta(minutes=VIRAL_STATS_MINUTES):
+                return {"items": cache["items"], "note": ""}
+            ids = cache["ids"]
+        else:
+            after = (now - timedelta(hours=VIRAL_HOURS)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            ids = []
+            for q in VIRAL_QUERIES:
+                r = yt_api("search", {"part": "id", "type": "video", "q": q, "order": "viewCount", "publishedAfter": after,
+                                      "regionCode": "IN", "relevanceLanguage": "gu", "maxResults": 25}, key)
+                ids += [i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId")]
+            try:
+                r = yt_api("videos", {"part": "id", "chart": "mostPopular", "regionCode": "IN", "maxResults": 50}, key)
+                ids += [i["id"] for i in r.get("items", [])]
+            except Exception:
+                pass
+            ids = list(dict.fromkeys(ids))[:100]
+        news = {n.lower() for n in news_names if n}
+        out, per = [], {}
+        for i in range(0, len(ids), 50):
+            for v in yt_api("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(ids[i:i + 50])}, key).get("items", []):
+                sn, s = v["snippet"], v.get("statistics", {})
+                title = clean(sn.get("title", ""))
+                d = parse_date(sn.get("publishedAt", ""))
+                ch = sn.get("channelTitle", "")
+                lang = (sn.get("defaultAudioLanguage") or sn.get("defaultLanguage") or "").lower()
+                guj = GUJARATI_CH.search(title) or lang.startswith("gu") or re.search(r"gujarati|gujju", title + " " + ch, re.I)
+                if not d or not title or not guj or (DEVANAGARI.search(title) and not GUJARATI_CH.search(title)):
+                    continue
+                if now - d > timedelta(hours=VIRAL_HOURS) or sn.get("liveBroadcastContent", "none") != "none":
+                    continue
+                if ch.lower() in news or is_sports(title) or sn.get("categoryId") == "17":
+                    continue
+                views = int(s.get("viewCount", 0))
+                secs = iso_seconds(v.get("contentDetails", {}).get("duration"))
+                if views < 3000 or (secs or 0) > 3 * 3600:
+                    continue
+                age_h = max(0.5, (now - d).total_seconds() / 3600)
+                out.append({"id": v["id"], "title": title, "channel": ch, "published": d.isoformat(), "views": views,
+                            "likes": int(s["likeCount"]) if "likeCount" in s else None, "comments": int(s["commentCount"]) if "commentCount" in s else None,
+                            "seconds": secs, "short": bool(secs is not None and secs <= SHORT_SECONDS), "per_hour": round(views / age_h),
+                            "category": YT_CATS.get(sn.get("categoryId"), ""), "url": "https://www.youtube.com/watch?v=" + v["id"],
+                            "thumb": "https://i.ytimg.com/vi/" + v["id"] + "/mqdefault.jpg"})
+        out.sort(key=lambda x: (x["per_hour"], x["views"]), reverse=True)
+        items = []
+        for x in out:
+            if per.get(x["channel"], 0) >= 2:
+                continue
+            per[x["channel"]] = per.get(x["channel"], 0) + 1
+            items.append(x)
+            if len(items) == 12:
+                break
+        os.makedirs(RUNCACHE, exist_ok=True)
+        json.dump({"ids": ids, "ids_at": cache.get("ids_at") if ids == cache.get("ids") else now.isoformat(), "stats_at": now.isoformat(), "items": items},
+                  open(VIRAL_FILE, "w", encoding="utf-8"), ensure_ascii=False)
+        return {"items": items, "note": "" if items else "No viral Gujarati videos found in the last 3 days."}
+    except Exception as e:
+        print("YouTube viral: failed -", str(e)[:150])
+        return {"items": cache.get("items") or [], "note": "Could not refresh viral videos this time." if cache.get("items") else "Viral videos could not be loaded (" + str(e)[:80] + ")."}
+
+def build_ideas(clusters, videos, now, prios=(), viral=()):
     """Explainer ideas: big news, Google Trends and explainer videos that work on other channels, scored together."""
     trends = load_trends()
     vtk = [(v, tokens(v["title"])) for v in videos]
@@ -340,7 +454,8 @@ def build_ideas(clusters, videos, now, prios=()):
             why.append(f"A video on {ref['channel']} has {nfmt(ref['views'])} views.")
             used_v.add(ref["id"])
         score = min(outlets, 8) + (3 if tr else 0) + (3 if not gu else -1) + (2 if ref else 0) + (3 if c["priority"] else 0)
-        cands.append({"kind": "news", "title": "Explainer: " + c["title"][:110], "cluster": c["title"], "labels": labels, "why": " ".join(why),
+        si = style_idea(c["title"], video_topics(c["title"]), c["section"], len(cands))
+        cands.append({"kind": "news", **si, "cluster": c["title"], "labels": labels, "why": " ".join(why),
                       "link": c["items"][0]["link"], "section": c["section"], "priority": c["priority"], "score": score,
                       "ref": ({k: ref[k] for k in ("title", "url", "channel", "views", "thumb")} if ref else None)})
     n_trend = 0
@@ -349,25 +464,28 @@ def build_ideas(clusters, videos, now, prios=()):
             continue
         n_trend += 1
         h = t["news"][0]
-        cands.append({"kind": "trend", "title": "Explainer: " + h["title"][:110], "cluster": "", "labels": ["Trending in " + t["geo"]],
+        si = style_idea(h["title"], video_topics(h["title"]), "", n_trend)
+        cands.append({"kind": "trend", **si, "cluster": "", "labels": ["Trending in " + t["geo"]],
                       "why": f"'{t['query']}' is trending on Google in {t['geo']}" + (f" ({t['traffic']} searches)." if t["traffic"] else "."),
                       "link": h["url"], "section": "", "priority": [], "score": 4 if t["geo"] == "Gujarat" else 3, "ref": None})
-    n_vid = 0
-    for v in sorted([v for v in videos if v["group"] != "gujarat" and not v["short"] and EXPLAINER_RX.search(v["title"])], key=lambda v: v["score"], reverse=True):
-        if v["id"] in used_v or n_vid >= 3:
+    n_f = 0
+    for v in viral:
+        if n_f >= 2 or v.get("category") == "News":
             continue
-        n_vid += 1
-        cands.append({"kind": "video", "title": "Make a Gujarat version: " + v["title"][:100], "cluster": "", "labels": ["Seen on " + v["channel"]],
-                      "why": f"An explainer-style video on {v['channel']} got {nfmt(v['views'])} views. Ask what it means for Gujarat.",
+        n_f += 1
+        st = STYLES["feature"]
+        cands.append({"kind": "feature", "style": st["style"], "style_key": "feature", "style_tag": st["tag"], "title": "Trend to ride: " + v["title"][:90], "hook": st["hook"],
+                      "beats": list(st["beats"]), "format": st["format"], "cluster": "", "labels": ["Viral in Gujarat"] + ([v["category"]] if v.get("category") else []),
+                      "why": f"{nfmt(v['views'])} views, about {nfmt(v['per_hour'])} an hour, on {v['channel']}. Make your own Gujarat angle on this theme.",
                       "link": v["url"], "section": "", "priority": [], "score": 2.5,
                       "ref": {k: v[k] for k in ("title", "url", "channel", "views", "thumb")}})
     cands.sort(key=lambda x: x["score"], reverse=True)
-    return cands[:8]
+    return cands[:9]
 
 def ai_polish(ideas, now):
     if not os.environ.get("ANTHROPIC_API_KEY", "").strip() or not ideas:
         return ideas
-    lines = "\n".join(f"{i}. {x['title']} | evidence: {x['why']}" for i, x in enumerate(ideas))
+    lines = "\n".join(f"{i}. [{x.get('style', '')}] {x['title']} | evidence: {x['why']}" for i, x in enumerate(ideas))
     sig = hashlib.md5(lines.encode()).hexdigest()
     got = None
     try:
@@ -377,7 +495,7 @@ def ai_polish(ideas, now):
     except Exception:
         pass
     if got is None:
-        got = ask_claude_with("Story ideas with evidence:\n" + lines + '\n\nReturn JSON: {"ideas":[{"n":0,"title":"working video title in English","why":"one or two sentences on the angle and why now","format":"short or long"}]} with one entry for each number above.')
+        got = ask_claude_with("Story ideas with evidence:\n" + lines + '\n\nReturn JSON: {"ideas":[{"n":0,"title":"working video title in English","hook":"the first line spoken in the video, in Gujarati","beats":["beat 1","beat 2","beat 3"],"why":"one or two sentences on the angle and why now","format":"short or long"}]} with one entry for each number above.')
         if got:
             os.makedirs(RUNCACHE, exist_ok=True)
             json.dump({"sig": sig, "fetched": now.isoformat(), "data": got}, open(YT_AI_CACHE, "w", encoding="utf-8"), ensure_ascii=False)
@@ -392,11 +510,15 @@ def ai_polish(ideas, now):
             x["title"] = str(it["title"])[:140]
         if it.get("why"):
             x["why"] = str(it["why"])[:300]
-        x["format"] = str(it.get("format", ""))[:12]
+        if it.get("hook"):
+            x["hook"] = str(it["hook"])[:200]
+        if isinstance(it.get("beats"), list) and it["beats"]:
+            x["beats"] = [str(b)[:140] for b in it["beats"][:4]]
+        x["format"] = str(it.get("format", x.get("format", "")))[:12]
         x["ai"] = True
     return ideas
 
-def build_video_insights(videos, ideas, prios, now, metric):
+def build_video_insights(videos, ideas, prios, now, metric, viral=()):
     gu = [v for v in videos if v["group"] == "gujarat"]
     recent = [v for v in gu if now - parse_date(v["published"]) <= timedelta(hours=INSIGHT_HOURS)] or gu
     tp = {}
@@ -445,7 +567,7 @@ def build_video_insights(videos, ideas, prios, now, metric):
            "best_hours": [h for h, _ in sorted(hours.items(), key=lambda x: -x[1])[:3]]}
     learn = [{k: v[k] for k in ("title", "url", "channel", "views", "thumb", "score")} for v in
              [x for x in videos if x["group"] != "gujarat" and not x["short"] and now - parse_date(x["published"]) <= timedelta(hours=INSIGHT_HOURS)][:5]]
-    return {"topics": topics, "hot": hot[:5], "priority": prio, "ideas": ideas, "format": fmt, "learn": learn,
+    return {"topics": topics, "hot": hot[:5], "priority": prio, "ideas": ideas, "format": fmt, "learn": learn, "viral": list(viral),
             "window_hours": INSIGHT_HOURS, "metric": metric}
 
 def youtube_block(clusters, prios, now):
@@ -489,12 +611,15 @@ def youtube_block(clusters, prios, now):
     gu = [v for v in videos if v["group"] == "gujarat"]
     top_videos = pick_top([v for v in gu if not v["short"]], 90, 15)       # the page filters these by time and shows the best 10
     top_shorts = pick_top([v for v in gu if v["short"]], 90, 15)
-    ideas = ai_polish(build_ideas(clusters, videos, now, prios), now)
-    insights = build_video_insights(videos, ideas, prios, now, metric)
-    news_ideas = [{"title": x["cluster"], "text": x["title"].replace("Explainer: ", "", 1) if not x.get("ai") else x["title"], "why": x["why"],
+    news_names = [s.get("real", "") for s in status] + [s["name"] for s in status]
+    vb = viral_block(key if mode == "api" else "", news_names, now)
+    ideas = ai_polish(build_ideas(clusters, videos, now, prios, vb["items"]), now)
+    insights = build_video_insights(videos, ideas, prios, now, metric, vb["items"])
+    insights["viral_note"] = vb["note"]
+    news_ideas = [{"title": x["cluster"], "text": x["title"], "style": x.get("style", ""), "hook": x.get("hook", ""), "why": x["why"],
                    "labels": x["labels"], "format": x.get("format", "")} for x in ideas if x["kind"] == "news" and x["cluster"]]
     print(f"YouTube: {mode} mode - " + ", ".join(f"{s['name']} {s['count']}" + ("" if s["ok"] else f" (FAILED: {s['error']})") + (f" [found by search: {s['real']}]" if s.get("via") == "search" else "") for s in status))
-    print(f"YouTube: {len(top_videos)} videos, {len(top_shorts)} Shorts, {len(ideas)} explainer ideas" + (" (AI)" if any(x.get("ai") for x in ideas) else ""))
+    print(f"YouTube: {len(top_videos)} videos, {len(top_shorts)} Shorts, {len(ideas)} video ideas, {len(vb["items"])} viral" + (" (AI)" if any(x.get("ai") for x in ideas) else ""))
     return {"ok": bool(videos), "mode": mode, "metric": metric, "note": note, "updated": now.isoformat(), "window_hours": YT_WINDOW_HOURS,
             "considered": len(gu), "channels": status, "videos": top_videos, "shorts": top_shorts, "insights": insights, "news_ideas": news_ideas[:8]}
 

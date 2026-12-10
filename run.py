@@ -156,7 +156,7 @@ def patch_page():
         return
     reps = [
         ("<title>Gujarat News Live</title>", f"<title>{PAGE_NAME}</title>"),
-        ('<div class="eyebrow">Newsroom dashboard</div>', '<div class="eyebrow">Newsroom dashboard</div>'),
+        ('<div class="eyebrow">Newsroom dashboard</div>', ''),
         ("<h1>Gujarat News Live</h1>", f'<h1 style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px"><span class="clogo" style="display:inline-flex;line-height:0">{logo}</span> {PAGE_NAME}</h1>'),
         ('{"1h":1,"2h":2,"3h":3,"24h":24}', '{"1h":1,"2h":2,"3h":3,"6h":6,"12h":12,"24h":24}'),
         ('["3h","Last 3 hours"],["24h"', '["3h","Last 3 hours"],["6h","Last 6 hours"],["12h","Last 12 hours"],["24h"'),

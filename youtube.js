@@ -1,151 +1,245 @@
-/* YouTube tab for Gujarat News Live. Loaded by index.html; it adds its own button and screen. */
+/* YouTube tab for Gujarati News Dashboard. Loaded by index.html; it adds its own button and screen. */
 (function(){
 const css=`
-.yt{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:20px;align-items:start}
-@media (max-width:860px){.yt{grid-template-columns:1fr}}
-.yt-note{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:6px;padding:10px 14px;margin:0 0 14px;font-size:15px;color:var(--muted)}
-.yt-note b{color:var(--ink)}
-.vid{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;background:var(--panel);border:1px solid var(--line);border-left:5px solid #c4302b;border-radius:6px;padding:11px 14px;margin-bottom:10px}
-.vid .rk{font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:30px;color:#c4302b;line-height:1}
-.vid h3{margin:0 0 4px;font-family:var(--serif);font-size:19px;line-height:1.3}
-.vid h3 a{text-decoration:none}.vid h3 a:hover{text-decoration:underline}
-.vid .by{color:var(--muted);font-size:14px;margin-bottom:6px}
-.stats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14.5px}
-.stats b{font-weight:700}
-.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
-.tag{border:1px solid var(--line);border-radius:999px;padding:0 9px;font-size:12.5px;color:var(--muted)}
-.tag.short{background:#c4302b;color:#fff;border-color:#c4302b}
-.side{position:sticky;top:8px;display:flex;flex-direction:column;gap:12px}
-@media (max-width:860px){.side{position:static}}
-.card{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--c-ang);border-radius:6px;padding:12px 16px 14px}
-.card h3{margin:0 0 8px;font-family:var(--serif);font-size:19px}
-.card ul{list-style:none;margin:0;padding:0}
-.card li{padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
-.card li:last-child{border-bottom:0}
-.card .small,.small{color:var(--muted);font-size:13.5px}
-.card a{text-decoration:none}.card a:hover{text-decoration:underline}
-.card.gap{border-top-color:var(--gold)}.card.ideas{border-top-color:var(--c-biz)}
-.chst{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13.5px;color:var(--muted);margin-top:10px}
-.chst .bad{color:var(--c-crime)}
-
 .secs[hidden]{display:none}
-.vid{grid-template-columns:34px 128px minmax(0,1fr)}
-.vid .th{width:128px;height:72px;object-fit:cover;border-radius:4px;background:#ddd;display:block}
-.vid .th.none{visibility:hidden}
-.vid .rk{font-size:26px}
-@media (max-width:560px){.vid{grid-template-columns:28px 96px minmax(0,1fr)}.vid .th{width:96px;height:54px}}
-.toggle{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
-.toggle button{font:inherit;font-size:15px;padding:5px 16px;border:1px solid var(--line);border-radius:999px;background:var(--panel);cursor:pointer;color:var(--ink)}
-.toggle button[aria-pressed="true"]{background:#c4302b;color:#fff;border-color:#c4302b}
-.idea-bar{margin-top:8px;border:1px dashed var(--gold);border-radius:6px;padding:7px 11px;font-size:14.5px;background:var(--panel)}
+.idea-bar{margin-top:8px;border:1px dashed var(--gold);border-radius:8px;padding:7px 11px;font-size:14.5px;background:var(--panel)}
 .idea-bar b{color:var(--ink)}.idea-bar .small{display:block}
-.card.learn{border-top-color:#c4302b}
-.mini{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start}
-.mini img{width:64px;height:36px;object-fit:cover;border-radius:3px;background:#ddd}
+.small{color:var(--muted);font-size:13.5px}
 .lab{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:12px;color:var(--muted);margin:2px 4px 0 0}
+.mini{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start;margin-top:6px}
+.mini img{width:64px;height:36px;object-fit:cover;border-radius:4px;background:#ddd}
+.chst{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13.5px;color:var(--muted);margin-top:14px}.chst .bad{color:#c4302b}
 
+/* ---- YouTube screen ---- */
+.ytx{--yt:#e5262b}
+.ytx a{color:inherit;text-decoration:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:0 0 16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;position:relative;overflow:hidden}
+.tile:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--tc,var(--yt))}
+.tile .k{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tile .n{font-size:30px;font-weight:800;line-height:1.15;margin:2px 0}
+.tile .s{font-size:13.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ytabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;position:sticky;top:0;z-index:5;background:var(--bg,transparent);padding:4px 0}
+.ytabs button,.ytf button{font:inherit;font-size:15px;font-weight:600;padding:7px 16px;border:1px solid var(--line);border-radius:999px;background:var(--panel);cursor:pointer;color:var(--ink)}
+.ytabs button[aria-pressed="true"]{background:var(--yt);color:#fff;border-color:var(--yt)}
+.ytabs .ct{opacity:.75;font-weight:500;margin-left:4px}
+.ytf{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 14px;align-items:center}
+.ytf button{font-size:14px;font-weight:500;padding:4px 13px}
+.ytf button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.ytf .sp{width:1px;height:22px;background:var(--line);margin:0 4px}
+.yh{display:flex;align-items:baseline;gap:10px;margin:4px 0 4px}
+.yh h2{margin:0;font-family:var(--serif);font-size:23px}
+.ysub{color:var(--muted);font-size:14.5px;margin:0 0 14px}
+.ygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px 16px}
+.yc{display:flex;flex-direction:column;gap:9px}
+.yc-th{position:relative;display:block;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#222;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.yc-th img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
+.yc:hover .yc-th img{transform:scale(1.04)}
+.yc-th img.none{visibility:hidden}
+.pill{position:absolute;font-size:12.5px;font-weight:700;padding:1px 7px;border-radius:6px;color:#fff;background:rgba(0,0,0,.78)}
+.pill.rk{left:8px;top:8px;background:var(--yt);font-size:14px;padding:1px 9px}
+.pill.du{right:8px;bottom:8px}
+.pill.hot{left:8px;bottom:8px;background:linear-gradient(90deg,#ff7a18,#e5262b)}
+.pill.cat{right:8px;top:8px;background:rgba(30,42,120,.9)}
+.yc-body{display:grid;grid-template-columns:38px minmax(0,1fr);gap:10px}
+.av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;flex:none}
+.yc h3{margin:0 0 3px;font-family:var(--sans,inherit);font-size:16.5px;line-height:1.3;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.yc h3 a:hover{text-decoration:underline}
+.yc-ch{font-size:14px;color:var(--muted)}
+.yc-meta{font-size:13.5px;color:var(--muted)}
+.yc-st{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:6px}
+.chip{font-size:12.5px;padding:1px 9px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);white-space:nowrap}
+.chip b{font-weight:700}
+.chip.fire{background:#ffe9d6;color:#a8400a}
+.bar{height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent);margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff9a3c,#e5262b);border-radius:3px}
+.hs{display:flex;gap:14px;overflow-x:auto;padding:2px 2px 12px;scroll-snap-type:x proximity}
+.sh{flex:none;width:176px;scroll-snap-align:start}
+.sh-th{position:relative;display:block;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#222;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.sh-th img{width:100%;height:100%;object-fit:cover;display:block}
+.sh-th:after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.88))}
+.sh-tx{position:absolute;left:9px;right:9px;bottom:9px;z-index:1;color:#fff}
+.sh-tx b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.25}
+.sh-tx span{display:block;font-size:12.5px;opacity:.9;margin-top:3px}
+.sh-th .pill.rk{z-index:2}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.idc{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--sc,#888);border-radius:14px;padding:13px 15px 14px}
+.stl{display:inline-block;font-size:12.5px;font-weight:700;color:#fff;background:var(--sc,#888);border-radius:999px;padding:1px 11px}
+.stt{display:block;font-size:12.5px;color:var(--muted);margin-top:4px}
+.idc h3{margin:8px 0 6px;font-family:var(--serif);font-size:19px;line-height:1.3}
+.idc h3 a:hover{text-decoration:underline}
+.hook{border-left:4px solid var(--sc,#888);padding:2px 0 2px 10px;margin:6px 0 8px;font-style:italic;font-size:15px}
+.idc ol{margin:6px 0 8px;padding-left:20px;font-size:14.5px}.idc li{margin:2px 0}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.dc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 16px 14px}
+.dc h3{margin:0 0 4px;font-family:var(--serif);font-size:19px}
+.hb{display:grid;grid-template-columns:minmax(80px,34%) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin:7px 0}
+.hb .t{height:12px;background:color-mix(in srgb,var(--ink) 9%,transparent);border-radius:6px;overflow:hidden}
+.hb .t i{display:block;height:100%;border-radius:6px;background:var(--bc,#e5262b)}
+.hb .l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .v{color:var(--muted);font-size:13px}
+.dc ul{list-style:none;margin:6px 0 0;padding:0}.dc li{padding:6px 0;border-bottom:1px solid var(--line);font-size:14.5px}.dc li:last-child{border:0}
+.dc a:hover{text-decoration:underline}
+.ynote{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:8px;padding:9px 14px;margin:0 0 14px;font-size:14.5px;color:var(--muted)}
+.ynote b{color:var(--ink)}
+@media (max-width:560px){.ygrid{grid-template-columns:1fr}.sh{width:150px}.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:9px 10px 9px 14px}.tile .n{font-size:22px}.tile .s{font-size:12px;-webkit-line-clamp:1}}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
-let ytKind="videos",ytWin=24,ytSort="score";
-const YT_WINS=[[6,"Last 6 hours"],[24,"Last 24 hours"],[48,"Last 2 days"],[72,"Last 3 days"]];
-function nfmt(n){if(n==null)return"n/a";if(n>=1e7)return(n/1e7).toFixed(1)+" Cr";if(n>=1e5)return(n/1e5).toFixed(1)+" L";if(n>=1e3)return(n/1e3).toFixed(1)+"K";return String(n);}
+let ytTab="videos",ytWin=24,ytSort="score";
+const YT_WINS=[[6,"6 hours"],[24,"24 hours"],[48,"2 days"],[72,"3 days"]];
+const STYLE_COL={lallantop:"#e8590c",express:"#c4302b",bbc:"#2b2b2b",data:"#1c7ed6",feature:"#9c36b5"};
+function nfmt(n){if(n==null)return"n/a";if(n>=1e7)return(n/1e7).toFixed(1)+" Cr";if(n>=1e5)return(n/1e5).toFixed(1)+" L";if(n>=1e3)return(n/1e3).toFixed(1)+"K";return String(Math.round(n));}
+function dur(s){if(s==null)return"";const m=Math.floor(s/60),x=s%60;return m>=60?Math.floor(m/60)+":"+String(m%60).padStart(2,"0")+":"+String(x).padStart(2,"0"):m+":"+String(x).padStart(2,"0");}
+function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h;}
 function ytLink(t,u){const a=el("a",null,t);a.href=u;a.target="_blank";a.rel="noopener noreferrer";return a;}
-function sideCard(cls,title,hint){const c=el("section","card "+cls);c.append(el("h3",null,title));if(hint)c.append(el("div","small",hint));return c;}
-function thumb(v,cls){const i=document.createElement("img");i.className=cls;i.loading="lazy";i.alt="";i.src=v.thumb||("https://i.ytimg.com/vi/"+v.id+"/mqdefault.jpg");i.onerror=()=>i.classList.add("none");return i;}
 function labels(arr){const s=el("div");(arr||[]).forEach(l=>s.append(el("span","lab",l)));return s;}
+function thumbImg(v,cls){const i=document.createElement("img");i.className=cls||"";i.loading="lazy";i.alt="";i.src=v.thumb||("https://i.ytimg.com/vi/"+v.id+"/mqdefault.jpg");i.onerror=()=>i.classList.add("none");return i;}
+function pill(cls,t){return el("span","pill "+cls,t);}
+function chip(html,cls){const c=el("span","chip"+(cls?" "+cls:""));c.innerHTML=html;return c;}
+function avatar(name){const a=el("div","av",(name||"?").trim().charAt(0).toUpperCase());a.style.background="hsl("+hue(name)+" 55% 42%)";return a;}
 
-function videoCard(v,n,api){
-  const c=el("article","vid");
-  c.append(el("div","rk",String(n+1)));
-  const a=document.createElement("a");a.href=v.url;a.target="_blank";a.rel="noopener noreferrer";a.append(thumb(v,"th"));c.append(a);
-  const b=el("div");
-  const h=el("h3");h.append(ytLink(v.title,v.url));b.append(h);
-  b.append(el("div","by",v.channel+" · "+ago(v.published)));
-  const s=el("div","stats");
-  if(api){const s1=el("span");s1.innerHTML="<b>"+nfmt(v.score)+"</b> engagement";s.append(s1);}
-  const s2=el("span");s2.innerHTML="<b>"+nfmt(v.views)+"</b> views";s.append(s2);
-  if(api){const s3=el("span");s3.innerHTML="<b>"+nfmt(v.likes)+"</b> likes";s.append(s3);const s4=el("span");s4.innerHTML="<b>"+nfmt(v.comments)+"</b> comments";s.append(s4);}
-  const s5=el("span");s5.innerHTML="<b>"+nfmt(v.per_hour)+"</b> views/hour";s.append(s5);
-  b.append(s);
-  const tg=el("div","tags");
-  (v.priority||[]).forEach(p=>tg.append(el("span","badge prio","★ "+p)));
-  (v.topics||[]).forEach(t=>tg.append(el("span","tag",t)));
-  if(tg.children.length)b.append(tg);
-  c.append(b);return c;
+function videoCard(v,n,opt){
+  opt=opt||{};
+  const c=el("article","yc");
+  const th=document.createElement("a");th.className="yc-th";th.href=v.url;th.target="_blank";th.rel="noopener noreferrer";
+  th.append(thumbImg(v));
+  if(n!=null)th.append(pill("rk",String(n+1)));
+  if(v.seconds!=null)th.append(pill("du",dur(v.seconds)));
+  if(opt.cat&&v.category)th.append(pill("cat",v.category));
+  else if(opt.hot)th.append(pill("hot","🔥 Fast"));
+  c.append(th);
+  const body=el("div","yc-body");body.append(avatar(v.channel));
+  const r=el("div");const h=el("h3");h.append(ytLink(v.title,v.url));r.append(h);
+  r.append(el("div","yc-ch",v.channel));
+  r.append(el("div","yc-meta",nfmt(v.views)+" views · "+ago(v.published)));
+  const s=el("div","yc-st");
+  if(v.likes!=null)s.append(chip("👍 <b>"+nfmt(v.likes)+"</b>"));
+  if(v.comments!=null)s.append(chip("💬 <b>"+nfmt(v.comments)+"</b>"));
+  s.append(chip("⚡ <b>"+nfmt(v.per_hour)+"</b>/hour",opt.hot?"fire":""));
+  r.append(s);
+  if(opt.max){const b=el("div","bar");const i=document.createElement("i");i.style.width=Math.max(4,Math.round(100*(v.score||0)/opt.max))+"%";b.append(i);b.title=opt.api?"Engagement compared with the best video here":"Views compared with the best video here";r.append(b);}
+  body.append(r);c.append(body);return c;
+}
+function shortCard(v,n){
+  const c=el("article","sh");
+  const a=document.createElement("a");a.className="sh-th";a.href=v.url;a.target="_blank";a.rel="noopener noreferrer";
+  a.append(thumbImg(v),pill("rk",String(n+1)));
+  const t=el("div","sh-tx");t.append(el("b",null,v.title),el("span",null,v.channel+" · "+nfmt(v.views)+" views · "+ago(v.published)));
+  a.append(t);c.append(a);return c;
+}
+function tile(k,n,s,color){const t=el("div","tile");t.style.setProperty("--tc",color);t.append(el("div","k",k),el("div","n",n),el("div","s",s||""));return t;}
+function head(t,sub){const d=el("div");const h=el("div","yh");h.append(el("h2",null,t));d.append(h);if(sub)d.append(el("p","ysub",sub));return d;}
+function hbars(rows,color){ // rows: [label,value,text]
+  const box=el("div");const mx=Math.max(1,...rows.map(r=>r[1]));
+  rows.forEach(r=>{const d=el("div","hb");d.style.setProperty("--bc",color);const l=el("div","l",r[0]);l.title=r[0];const t=el("div","t");const i=document.createElement("i");i.style.width=Math.max(3,Math.round(100*r[1]/mx))+"%";t.append(i);d.append(l,t,el("div","v",r[2]));box.append(d);});
+  return box;
 }
 
 function renderYouTube(d){
   const y=d.youtube;
-  $("hint").textContent="The best-performing videos and Shorts from Gujarati news channels, and explainer videos your team could make next.";
+  $("hint").textContent="What is working on YouTube in Gujarat: top videos, Shorts, what is going viral, and video ideas for our team.";
   if(!y||!y.ok&&!(y.videos||[]).length&&!(y.shorts||[]).length){
     setMsg((y&&y.note)||"YouTube videos are not available yet. They appear after the next update.");
     if(y&&(y.channels||[]).length)$("page").append(channelStatus(y));
     return;
   }
   setMsg("");
-  const api=y.mode==="api";
-  const all=(ytKind==="shorts"?(y.shorts||[]):(y.videos||[])).filter(v=>Date.now()-new Date(v.published).getTime()<=ytWin*3600000);
-  all.sort((a,b)=>ytSort==="fast"?(b.per_hour-a.per_hour):((b.score-a.score)||(b.views-a.views)));
-  const list=[],per={};
-  all.forEach(v=>{if(list.length<10&&(per[v.channel]||0)<4){per[v.channel]=(per[v.channel]||0)+1;list.push(v);}});
-  $("count").textContent="Top "+list.length+(ytKind==="shorts"?" Shorts":" videos")+" · "+(YT_WINS.find(w=>w[0]===ytWin)||[0,""])[1].toLowerCase()+" · updated "+ago(y.updated);
-  const note=el("div","yt-note");
-  if(api)note.innerHTML="<b>How the ranking works:</b> Score = likes + 5 × comments. YouTube keeps true “engaged views” private to each channel owner, so this is the best public measure of how strongly people reacted. Views per hour shows how fast a video is growing.";
-  else note.innerHTML="<b>Ranked by views for now.</b> Without a YouTube API key only views are public, so likes and comments are not shown.";
-  const wrap=el("div","yt"),main=el("div"),side=el("aside","side");
-  const tg=el("div","toggle");
-  [["videos","Top 10 videos"],["shorts","Top 10 Shorts"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytKind===k));b.onclick=()=>{ytKind=k;render();};tg.append(b);});
-  const fl=el("div","toggle");
-  YT_WINS.forEach(([h,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytWin===h));b.onclick=()=>{ytWin=h;render();};fl.append(b);});
-  [["score",api?"Most engaged":"Most viewed"],["fast","Fastest growing"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytSort===k));b.onclick=()=>{ytSort=k;render();};fl.append(b);});
-  main.append(tg,fl,note);
-  if(y.note)main.append(el("div","yt-note",y.note));
-  if(!list.length)main.append(el("div","yt-note","No "+(ytKind==="shorts"?"Shorts":"videos")+" found in this time window. Try a longer window above."));
-  list.forEach((v,n)=>main.append(videoCard(v,n,api)));
-  main.append(channelStatus(y));
-  const ins=y.insights||{};
+  const api=y.mode==="api",ins=y.insights||{};
+  const inWin=v=>Date.now()-new Date(v.published).getTime()<=ytWin*3600000;
+  const sorter=(a,b)=>ytSort==="fast"?(b.per_hour-a.per_hour):((b.score-a.score)||(b.views-a.views));
+  const vids=(y.videos||[]).filter(inWin).sort(sorter),shs=(y.shorts||[]).filter(inWin).sort(sorter);
+  const capped=(arr,n)=>{const out=[],per={};arr.forEach(v=>{if(out.length<n&&(per[v.channel]||0)<4){per[v.channel]=(per[v.channel]||0)+1;out.push(v);}});return out;};
+  const topV=capped(vids,12),topS=capped(shs,12),viral=ins.viral||[],ideas=ins.ideas||[];
+  const winTxt=(YT_WINS.find(w=>w[0]===ytWin)||[0,""])[1];
+  $("count").textContent="Updated "+ago(y.updated);
+  const root=el("div","ytx");
 
-  const ideas=ins.ideas||[];
-  const ic=sideCard("ideas","Explainer video ideas","Built from big news, Google Trends and what other channels are doing. Check the facts before you shoot.");
-  if(ideas.length){const ul=el("ul");ideas.forEach(i=>{
-    const li=el("li");if((i.priority||[]).length)li.append(el("span","badge prio","★ "+i.priority[0])," ");
-    li.append(ytLink(i.title,i.link));if(i.format)li.append(el("span","small"," · "+i.format));
-    li.append(labels(i.labels),el("div","small",i.why));
-    if(i.ref){const m=el("div","mini");m.append(thumb(i.ref,""));const t=el("div","small");t.append("Seen on "+i.ref.channel+": ",ytLink(i.ref.title,i.ref.url));m.append(t);li.append(m);}
-    ul.append(li);});ic.append(ul);}
-  else ic.append(el("p","small","No ideas yet. They appear when big stories or trends are found."));
-  side.append(ic);
+  // data tiles
+  const all=vids.concat(shs),tv=all.reduce((s,v)=>s+(v.views||0),0);
+  const fast=all.slice().sort((a,b)=>b.per_hour-a.per_hour)[0];
+  const tiles=el("div","tiles");
+  tiles.append(tile("Videos tracked",String(all.length),(y.channels||[]).filter(c=>c.ok&&c.name).length+" channels · last "+winTxt,"#e5262b"));
+  tiles.append(tile("Total views",nfmt(tv),"Across all videos and Shorts above","#1c7ed6"));
+  tiles.append(tile("Fastest growing",fast?nfmt(fast.per_hour)+"/hr":"n/a",fast?fast.channel+": "+fast.title:"","#f08c00"));
+  tiles.append(tile("Viral in Gujarat",viral.length?nfmt(viral[0].per_hour)+"/hr":"n/a",viral.length?viral[0].title:"No viral video found yet","#9c36b5"));
+  const tt=(ins.topics||[])[0];
+  tiles.append(tile("Hottest topic",tt?tt.topic:"n/a",tt?tt.videos+" videos · "+nfmt(tt.score)+(api?" engagement":" views"):"","#2f9e44"));
+  root.append(tiles);
 
-  if((ins.learn||[]).length){
-    const c=sideCard("learn","Working well on other channels","Recent videos from trusted national channels (Hindi and English). Use them for ideas, not to copy.");const ul=el("ul");
-    ins.learn.forEach(v=>{const li=el("li");const m=el("div","mini");m.append(thumb(v,""));const t=el("div");t.append(ytLink(v.title,v.url),el("div","small",v.channel+" · "+nfmt(v.views)+" views"));m.append(t);li.append(m);ul.append(li);});
-    c.append(ul);side.append(c);
+  // tabs
+  const tabs=el("div","ytabs");
+  [["videos","▶ Top videos",topV.length],["shorts","Shorts",topS.length],["viral","🔥 Viral in Gujarat",viral.length],["ideas","🎬 Video ideas",ideas.length],["data","📊 Data",null]].forEach(([k,t,n])=>{
+    const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytTab===k));
+    if(n!=null)b.append(el("span","ct",String(n)));
+    b.onclick=()=>{ytTab=k;render();};tabs.append(b);});
+  root.append(tabs);
+  if(y.note)root.append(el("div","ynote",y.note));
+
+  const filters=()=>{
+    const f=el("div","ytf");
+    YT_WINS.forEach(([h,t])=>{const b=el("button",null,"Last "+t);b.type="button";b.setAttribute("aria-pressed",String(ytWin===h));b.onclick=()=>{ytWin=h;render();};f.append(b);});
+    f.append(el("span","sp"));
+    [["score",api?"Most engaged":"Most viewed"],["fast","Fastest growing"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytSort===k));b.onclick=()=>{ytSort=k;render();};f.append(b);});
+    return f;};
+
+  if(ytTab==="videos"){
+    root.append(head("Top videos from Gujarati news channels",api?"Ranked by engagement (likes + 5 × comments). The bar shows how strong a video is against the best one. ⚡ is views per hour.":"Ranked by views. Likes and comments need the YouTube API key. ⚡ is views per hour."),filters());
+    if(!topV.length)root.append(el("div","ynote","No videos found in this time window. Try a longer one above."));
+    const g=el("div","ygrid"),mx=Math.max(1,...topV.map(v=>v.score||0)),fth=topV.map(v=>v.per_hour).sort((a,b)=>b-a)[Math.min(2,topV.length-1)];
+    topV.forEach((v,n)=>g.append(videoCard(v,n,{max:mx,api,hot:topV.length>3&&v.per_hour>=fth})));
+    root.append(g);
+  }else if(ytTab==="shorts"){
+    root.append(head("Top Shorts",api?"Short vertical videos, ranked by engagement.":"Short vertical videos, ranked by views."),filters());
+    if(!topS.length)root.append(el("div","ynote","No Shorts found in this time window. Try a longer one above."));
+    const g=el("div","hs");topS.forEach((v,n)=>g.append(shortCard(v,n)));root.append(g);
+  }else if(ytTab==="viral"){
+    root.append(head("Going viral in Gujarat","Gujarati videos from the last 3 days, fastest growing first. Not only news: features, vlogs, music, comedy, food and more. News channels we already track are left out. Use them to spot themes, not to copy."));
+    if(ins.viral_note)root.append(el("div","ynote",ins.viral_note));
+    const g=el("div","ygrid");viral.forEach((v,n)=>g.append(videoCard(v,n,{cat:true,hot:n<3})));root.append(g);
+  }else if(ytTab==="ideas"){
+    root.append(head("Video ideas for our team","Built from today's big stories, Google Trends and what is going viral. Each one is written the way BBC, Indian Express or The Lallantop would tell it. Check the facts before you shoot."));
+    if(!ideas.length)root.append(el("div","ynote","No ideas yet. They appear when big stories or trends are found."));
+    const g=el("div","ideas");
+    ideas.forEach(i=>{
+      const c=el("article","idc");c.style.setProperty("--sc",STYLE_COL[i.style_key]||"#555");
+      const top=el("div");top.append(el("span","stl",i.style||"Idea"),el("span","stt",(i.style_tag||"")+(i.format?" · "+(i.format==="short"?"Short, under 60 sec":"Long, 3 to 5 min"):"")));c.append(top);
+      const h=el("h3");h.append(i.link?ytLink(i.title,i.link):i.title);c.append(h);
+      if(i.hook)c.append(el("div","hook",i.hook));
+      if((i.beats||[]).length){const ol=el("ol");i.beats.forEach(b=>ol.append(el("li",null,b)));c.append(ol);}
+      const lb=labels((i.priority||[]).map(p=>"★ "+p).concat(i.labels||[]));c.append(lb);
+      c.append(el("div","small",i.why));
+      if(i.ref){const m=el("div","mini");m.append(thumbImg(i.ref));const t=el("div","small");t.append("Seen on "+i.ref.channel+": ",ytLink(i.ref.title,i.ref.url));m.append(t);c.append(m);}
+      g.append(c);});
+    root.append(g);
+  }else{
+    root.append(head("The numbers","Last "+(ins.window_hours||48)+" hours on Gujarati channels."));
+    const g=el("div","dgrid");
+    const by={};(y.videos||[]).concat(y.shorts||[]).filter(v=>Date.now()-new Date(v.published).getTime()<=(ins.window_hours||48)*3600000).forEach(v=>{const b=by[v.channel]||(by[v.channel]={n:0,views:0});b.n++;b.views+=v.views||0;});
+    const ch=Object.entries(by).sort((a,b)=>b[1].views-a[1].views).slice(0,10);
+    const c1=el("section","dc");c1.append(el("h3",null,"Which channels are getting views"),el("div","small","Total views of videos posted in this period."));
+    if(ch.length)c1.append(hbars(ch.map(([n,b])=>[n,b.views,nfmt(b.views)+" · "+b.n+" videos"]),"#e5262b"));else c1.append(el("p","small","No data yet."));
+    g.append(c1);
+    const c2=el("section","dc");c2.append(el("h3",null,"What viewers are watching"),el("div","small","Topics by total "+(api?"engagement":"views")+"."));
+    if((ins.topics||[]).length){c2.append(hbars(ins.topics.map(t=>[t.topic,t.score,nfmt(t.score)+" · "+t.videos+" video"+(t.videos>1?"s":"")]),"#1c7ed6"));
+      const ul=el("ul");ins.topics.slice(0,4).forEach(t=>{const li=el("li");li.append(el("b",null,t.topic+": "),ytLink(t.example.title,t.example.url),el("span","small"," · "+t.example.channel));ul.append(li);});c2.append(ul);}
+    else c2.append(el("p","small","Not enough videos to find a pattern yet."));
+    g.append(c2);
+    if((ins.hot||[]).length){const c=el("section","dc");c.append(el("h3",null,"Everyone is covering this"),el("div","small","Same story on two or more channels. Find a new angle, not a copy."));
+      const ul=el("ul");ins.hot.forEach(h=>{const li=el("li");li.append(ytLink(h.title,h.url),el("div","small",h.channels.join(", ")+" · "+nfmt(h.views)+" views"));ul.append(li);});c.append(ul);g.append(c);}
+    const f=ins.format||{};
+    if(f.n_short||f.n_long){const c=el("section","dc");c.append(el("h3",null,"Format and timing"));const ul=el("ul");
+      if(f.avg_short!=null&&f.avg_long!=null){const li=el("li");li.textContent="Average "+(api?"engagement":"views")+": Shorts "+nfmt(f.avg_short)+" ("+f.n_short+" videos) vs long videos "+nfmt(f.avg_long)+" ("+f.n_long+").";ul.append(li);}
+      if((f.best_hours||[]).length){const li=el("li");li.textContent="Most top videos were published around "+f.best_hours.map(h=>{const t=h%12||12;return t+(h<12?" am":" pm");}).join(", ")+" IST.";ul.append(li);}
+      c.append(ul);g.append(c);}
+    if((ins.priority||[]).length){const c=el("section","dc");c.append(el("h3",null,"Priority topics on YouTube"));const ul=el("ul");
+      ins.priority.forEach(p=>{const li=el("li");li.append(el("b",null,"★ "+p.topic+" "));
+        if(p.videos){li.append(el("span","small","· "+p.videos+" video"+(p.videos>1?"s":"")+" · "+nfmt(p.views)+" views"));li.append(el("br"),ytLink(p.best.title,p.best.url),el("span","small"," · "+p.best.channel));}
+        else li.append(el("span","small","· no video yet. Open for us."));ul.append(li);});c.append(ul);g.append(c);}
+    root.append(g);
+    root.append(channelStatus(y));
   }
-  const h1=sideCard("","What viewers are watching","Topics in the last "+(ins.window_hours||48)+" hours on Gujarati channels, by total "+(api?"engagement":"views")+".");
-  if((ins.topics||[]).length){const ul=el("ul");ins.topics.forEach(t=>{const li=el("li");li.append(el("b",null,t.topic)," ",el("span","small","· "+t.videos+" video"+(t.videos>1?"s":"")+" · "+nfmt(t.score)));li.append(el("br"),ytLink(t.example.title,t.example.url),el("span","small"," · "+t.example.channel));ul.append(li);});h1.append(ul);}
-  else h1.append(el("p","small","Not enough videos to find a pattern yet."));
-  side.append(h1);
-  if((ins.priority||[]).length){
-    const c=sideCard("","Priority topics on YouTube");const ul=el("ul");
-    ins.priority.forEach(p=>{const li=el("li");li.append(el("b",null,"★ "+p.topic)," ");
-      if(p.videos){li.append(el("span","small","· "+p.videos+" video"+(p.videos>1?"s":"")+" on "+p.channels.length+" channel"+(p.channels.length>1?"s":"")+" · "+nfmt(p.views)+" views"));li.append(el("br"),ytLink(p.best.title,p.best.url),el("span","small"," · "+p.best.channel));}
-      else li.append(el("span","small","· no video yet. Open for us."));ul.append(li);});
-    c.append(ul);side.append(c);
-  }
-  if((ins.hot||[]).length){
-    const c=sideCard("","Everyone is covering this","Same story on two or more channels. Find a new angle, not a copy.");const ul=el("ul");
-    ins.hot.forEach(h=>{const li=el("li");li.append(ytLink(h.title,h.url));li.append(el("div","small",h.channels.join(", ")+" · "+nfmt(h.views)+" views"));ul.append(li);});
-    c.append(ul);side.append(c);
-  }
-  const f=ins.format||{};
-  if(f.n_short||f.n_long){
-    const c=sideCard("","Format and timing");const ul=el("ul");
-    if(f.avg_short!=null&&f.avg_long!=null){const li=el("li");li.textContent="Average "+(api?"engagement":"views")+": Shorts "+nfmt(f.avg_short)+" ("+f.n_short+") vs long videos "+nfmt(f.avg_long)+" ("+f.n_long+").";ul.append(li);}
-    if((f.best_hours||[]).length){const li=el("li");li.textContent="Most top videos were published around "+f.best_hours.map(h=>{const t=h%12||12;return t+(h<12?" am":" pm");}).join(", ")+" IST.";ul.append(li);}
-    c.append(ul);side.append(c);
-  }
-  wrap.append(main,side);$("page").append(wrap);
+  $("page").append(root);
 }
 function channelStatus(y){
   const box=el("div","chst");
@@ -160,7 +254,7 @@ window.story=function(r,cfg,extra){
   try{
     const y=state.data&&state.data.youtube,m=(y&&y.news_ideas)||[];
     const idea=m.find(x=>x.title===r.c.title);
-    if(idea){const bar=el("div","idea-bar");bar.append(el("b",null,"🎬 Explainer idea: "),idea.text);bar.append(labels(idea.labels),el("span","small",idea.why));a.append(bar);}
+    if(idea){const bar=el("div","idea-bar");bar.append(el("b",null,"🎬 Video idea · "+(idea.style||"Explainer")+": "),idea.text);if(idea.hook)bar.append(el("span","small","“"+idea.hook+"”"));bar.append(labels(idea.labels),el("span","small",idea.why));a.append(bar);}
   }catch(e){}
   return a;
 };
@@ -171,7 +265,7 @@ window.capStory=function(st,n,lead,color){
   const a=baseCap(st,n,lead,color);
   try{
     if(st.why||st.watch){const b=el("div","idea-bar");if(st.why){b.append(el("b",null,"Why it matters: "),st.why);}if(st.watch){const w=el("span","small");w.append(el("b",null,"Watch next: "),st.watch);b.append(w);}a.append(b);}
-    if(st.idea){const b=el("div","idea-bar");b.append(el("b",null,"🎬 Explainer idea: "),st.idea.text);b.append(labels(st.idea.labels),el("span","small",st.idea.why));a.append(b);}
+    if(st.idea){const b=el("div","idea-bar");b.append(el("b",null,"🎬 Video idea"+(st.idea.style?" · "+st.idea.style:"")+": "),st.idea.text);b.append(labels(st.idea.labels),el("span","small",st.idea.why));a.append(b);}
   }catch(e){}
   return a;
 };
