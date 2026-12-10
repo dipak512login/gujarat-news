@@ -239,7 +239,7 @@ const WINDOWS=[["1h","Last hour"],["2h","Last 2 hours"],["3h","Last 3 hours"],["
 const MINS=[["1","Any"],["2","2+ outlets"],["3","3+ outlets"],["4","4+ outlets"]];
 const AGES=[["1","Last 24 hours"],["3","Last 3 days"],["7","Last 7 days"],["14","Last 14 days"],["30","Last 30 days"]];
 const opts=(list,all)=>list.map(x=>x===""?["",all]:[x,x]);
-const TYPES=opts(["","Explainer","Human story","Impact","Data & analysis","Debate","Feature"],"All angle types");
+const TYPES=opts(["","Ground report","Human story","Explainer","Feature"],"All stories");
 const THEMES=opts(["","Women","Environment & Energy","Farming & Rural","Economy & Work","Society & Culture","Health & Education","Cities & Infra"],"All themes");
 const REGIONS=opts(["","Statewide","Kutch","Saurashtra","North Gujarat","Central Gujarat","South Gujarat","Ahmedabad & Gandhinagar"],"All regions");
 const ALLAGES=[["1","Last hour"],["2","Last 2 hours"],["3","Last 3 hours"]];
@@ -313,9 +313,9 @@ function render(){
   $("app").style.setProperty("--sec","var("+color+")");
   show("secs",v==="top");show("controls",!cap);
   show("windows",v==="top");show("mins",v==="top");
-  show("ages",v==="angles");show("types",v==="angles");show("themes",v==="angles");show("regions",v==="angles");
+  show("ages",false);show("types",v==="angles");show("themes",false);show("regions",false);
   show("cities",rec||(v==="top"&&cfg.city));
-  show("langs",rec||v==="angles"||(v==="top"&&cfg.lang));show("allage",v==="all");show("rsec",v==="all");show("prio",v==="angles");show("boostrow",v==="top");
+  show("langs",rec||(v==="top"&&cfg.lang));show("allage",v==="all");show("rsec",v==="all");show("prio",false);show("boostrow",v==="top");
   show("geos",tr);show("sportsrow",tr);show("qrow",!tr);
   $("src").hidden=v!=="all";
   $("page").innerHTML="";setNote("");$("count").textContent="";
@@ -509,18 +509,18 @@ function renderCapsule(kind){
 }
 
 function renderAngles(d){
-  const q=state.q.trim().toLowerCase(),from=Date.now()-(+state.age)*86400000;
+  const q=state.q.trim().toLowerCase(),from=Date.now()-30*86400000;
   let rows=d.items.filter(i=>i.section==="angles"&&new Date(i.published)>=from&&
-    (!state.type||(i.types||[]).includes(state.type))&&(!state.theme||(i.themes||[]).includes(state.theme))&&
-    (!state.region||i.region===state.region)&&(!state.lang||i.lang===state.lang)&&(!state.prio||(i.priority||[]).length>0)&&
+    (!state.type||(i.types||[]).includes(state.type))&&
+    
     (!q||i.title.toLowerCase().includes(q)||(i.summary||"").toLowerCase().includes(q)));
   // mix the outlets: one story from each outlet first, then the second story from each, and so on
   const seen={};
   rows=rows.map(i=>{seen[i.source]=(seen[i.source]||0)+1;return {i,rank:seen[i.source]};})
     .sort((a,b)=>((b.i.priority||[]).length>0)-((a.i.priority||[]).length>0)||a.rank-b.rank||new Date(b.i.published)-new Date(a.i.published)).map(x=>x.i);
-  $("hint").textContent="Features, explainers and ground reports about Gujarat that other outlets have already published, framed the way newsrooms like the BBC do: Explainer (why and how), Human story (real people), Impact (consequences), Data & analysis, and Debate (perspectives). Use them as inspiration for your own angles.";
+  $("hint").textContent="Features, ground reports, human stories and explainers about Gujarat from other outlets — not daily news. Use them as ideas for our own stories.";
   $("count").textContent=rows.length+(rows.length===1?" story":" stories");
-  if(!rows.length){setMsg("No angle stories match. Try a longer time range, All themes, All regions or All angle types.");return;}
+  if(!rows.length){setMsg("No stories match. Try All stories or clear the search box.");return;}
   setMsg("");
   const cards=el("div","cards");
   rows.forEach(i=>{

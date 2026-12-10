@@ -184,6 +184,7 @@ CAP_SYSTEM = ("You are a careful editor on a Gujarat newsroom desk. For each sto
               "Use ONLY the information given. Never add facts, names, numbers or places from your own knowledge. "
               "Write in English. Return only JSON.")
 
+
 def enrich_capsules():
     try:
         news = json.load(open("site/news.json", encoding="utf-8"))
@@ -332,6 +333,8 @@ def build_discover_step():
 
 if __name__ == "__main__":
     add_extra_feeds()
+    import angles_filter
+    angles_filter.install(F)
     F.main()
     for step in (enrich_capsules, build_events, build_discover_step, build_gap_step, patch_page):               # extras after the main update; they can never stop the news
         try:

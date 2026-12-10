@@ -1,1 +1,283 @@
-{"feeds":[{"name":"Google News: Bhavnagar","section":"gujarat","lang":"en","search":"Bhavnagar Gujarat when:1d"},{"name":"Google News: Jamnagar","section":"gujarat","lang":"en","search":"Jamnagar Gujarat when:1d"},{"name":"Google News: Junagadh","section":"gujarat","lang":"en","search":"Junagadh Gujarat when:1d"},{"name":"Google News: Mehsana","section":"gujarat","lang":"en","search":"Mehsana Gujarat when:1d"},{"name":"Google News: Kutch","section":"gujarat","lang":"en","search":"Kutch Gujarat when:1d"},{"name":"Google News: Anand","section":"gujarat","lang":"en","search":"Anand Gujarat when:1d"},{"name":"Google News: Morbi","section":"gujarat","lang":"en","search":"Morbi Gujarat when:1d"},{"name":"Google News: Bharuch","section":"gujarat","lang":"en","search":"Bharuch Gujarat when:1d"},{"name":"Google News: Navsari","section":"gujarat","lang":"en","search":"Navsari Gujarat when:1d"},{"name":"Google News: Gandhinagar police","section":"gujarat","lang":"en","search":"Gandhinagar police Gujarat when:1d"},{"name":"Google News: Banaskantha","section":"gujarat","lang":"en","search":"Banaskantha Gujarat when:1d"},{"name":"Google News: ભાવનગર","section":"gujarat","lang":"gu","search":"ભાવનગર when:1d"},{"name":"Google News: જામનગર","section":"gujarat","lang":"gu","search":"જામનગર when:1d"},{"name":"Google News: જૂનાગઢ","section":"gujarat","lang":"gu","search":"જૂનાગઢ when:1d"},{"name":"Google News: મહેસાણા","section":"gujarat","lang":"gu","search":"મહેસાણા when:1d"},{"name":"Google News: કચ્છ","section":"gujarat","lang":"gu","search":"કચ્છ when:1d"},{"name":"Google News: આણંદ","section":"gujarat","lang":"gu","search":"આણંદ when:1d"},{"name":"Google News: મોરબી","section":"gujarat","lang":"gu","search":"મોરબી when:1d"},{"name":"Google News: ભરૂચ","section":"gujarat","lang":"gu","search":"ભરૂચ when:1d"},{"name":"Sandesh","section":"gujarat","lang":"gu","search":"ગુજરાત site:sandesh.com when:1d"},{"name":"Sandesh","section":"gujarat","lang":"gu","search":"પોલીસ site:sandesh.com when:1d"},{"name":"ABP Asmita","section":"gujarat","lang":"gu","search":"ગુજરાત site:gujarati.abplive.com when:1d"},{"name":"ABP Asmita","section":"gujarat","lang":"gu","search":"પોલીસ site:gujarati.abplive.com when:1d"},{"name":"News18 Gujarati","section":"gujarat","lang":"gu","search":"ગુજરાત site:gujarati.news18.com when:1d"},{"name":"News18 Gujarati","section":"gujarat","lang":"gu","search":"પોલીસ site:gujarati.news18.com when:1d"},{"name":"Zee 24 Kalak","section":"gujarat","lang":"gu","search":"ગુજરાત site:zeenews.india.com/gujarati when:1d"},{"name":"Zee 24 Kalak","section":"gujarat","lang":"gu","search":"પોલીસ site:zeenews.india.com/gujarati when:1d"},{"name":"GSTV","section":"gujarat","lang":"gu","search":"ગુજરાત site:gstv.in when:1d"},{"name":"GSTV","section":"gujarat","lang":"gu","search":"પોલીસ site:gstv.in when:1d"},{"name":"ABP Asmita","section":"gujarat","lang":"gu","url":"https://gujarati.abplive.com/news/gujarat/feed","local":true},{"name":"Loktej","section":"gujarat","lang":"en","url":"https://english.loktej.com/tag/18/rss","local":true}]}
+{
+"feeds": [
+{
+"name": "Google News: Bhavnagar",
+"section": "gujarat",
+"lang": "en",
+"search": "Bhavnagar Gujarat when:1d"
+},
+{
+"name": "Google News: Jamnagar",
+"section": "gujarat",
+"lang": "en",
+"search": "Jamnagar Gujarat when:1d"
+},
+{
+"name": "Google News: Junagadh",
+"section": "gujarat",
+"lang": "en",
+"search": "Junagadh Gujarat when:1d"
+},
+{
+"name": "Google News: Mehsana",
+"section": "gujarat",
+"lang": "en",
+"search": "Mehsana Gujarat when:1d"
+},
+{
+"name": "Google News: Kutch",
+"section": "gujarat",
+"lang": "en",
+"search": "Kutch Gujarat when:1d"
+},
+{
+"name": "Google News: Anand",
+"section": "gujarat",
+"lang": "en",
+"search": "Anand Gujarat when:1d"
+},
+{
+"name": "Google News: Morbi",
+"section": "gujarat",
+"lang": "en",
+"search": "Morbi Gujarat when:1d"
+},
+{
+"name": "Google News: Bharuch",
+"section": "gujarat",
+"lang": "en",
+"search": "Bharuch Gujarat when:1d"
+},
+{
+"name": "Google News: Navsari",
+"section": "gujarat",
+"lang": "en",
+"search": "Navsari Gujarat when:1d"
+},
+{
+"name": "Google News: Gandhinagar police",
+"section": "gujarat",
+"lang": "en",
+"search": "Gandhinagar police Gujarat when:1d"
+},
+{
+"name": "Google News: Banaskantha",
+"section": "gujarat",
+"lang": "en",
+"search": "Banaskantha Gujarat when:1d"
+},
+{
+"name": "Google News: ભાવનગર",
+"section": "gujarat",
+"lang": "gu",
+"search": "ભાવનગર when:1d"
+},
+{
+"name": "Google News: જામનગર",
+"section": "gujarat",
+"lang": "gu",
+"search": "જામનગર when:1d"
+},
+{
+"name": "Google News: જૂનાગઢ",
+"section": "gujarat",
+"lang": "gu",
+"search": "જૂનાગઢ when:1d"
+},
+{
+"name": "Google News: મહેસાણા",
+"section": "gujarat",
+"lang": "gu",
+"search": "મહેસાણા when:1d"
+},
+{
+"name": "Google News: કચ્છ",
+"section": "gujarat",
+"lang": "gu",
+"search": "કચ્છ when:1d"
+},
+{
+"name": "Google News: આણંદ",
+"section": "gujarat",
+"lang": "gu",
+"search": "આણંદ when:1d"
+},
+{
+"name": "Google News: મોરબી",
+"section": "gujarat",
+"lang": "gu",
+"search": "મોરબી when:1d"
+},
+{
+"name": "Google News: ભરૂચ",
+"section": "gujarat",
+"lang": "gu",
+"search": "ભરૂચ when:1d"
+},
+{
+"name": "Sandesh",
+"section": "gujarat",
+"lang": "gu",
+"search": "ગુજરાત site:sandesh.com when:1d"
+},
+{
+"name": "Sandesh",
+"section": "gujarat",
+"lang": "gu",
+"search": "પોલીસ site:sandesh.com when:1d"
+},
+{
+"name": "ABP Asmita",
+"section": "gujarat",
+"lang": "gu",
+"search": "ગુજરાત site:gujarati.abplive.com when:1d"
+},
+{
+"name": "ABP Asmita",
+"section": "gujarat",
+"lang": "gu",
+"search": "પોલીસ site:gujarati.abplive.com when:1d"
+},
+{
+"name": "News18 Gujarati",
+"section": "gujarat",
+"lang": "gu",
+"search": "ગુજરાત site:gujarati.news18.com when:1d"
+},
+{
+"name": "News18 Gujarati",
+"section": "gujarat",
+"lang": "gu",
+"search": "પોલીસ site:gujarati.news18.com when:1d"
+},
+{
+"name": "Zee 24 Kalak",
+"section": "gujarat",
+"lang": "gu",
+"search": "ગુજરાત site:zeenews.india.com/gujarati when:1d"
+},
+{
+"name": "Zee 24 Kalak",
+"section": "gujarat",
+"lang": "gu",
+"search": "પોલીસ site:zeenews.india.com/gujarati when:1d"
+},
+{
+"name": "GSTV",
+"section": "gujarat",
+"lang": "gu",
+"search": "ગુજરાત site:gstv.in when:1d"
+},
+{
+"name": "GSTV",
+"section": "gujarat",
+"lang": "gu",
+"search": "પોલીસ site:gstv.in when:1d"
+},
+{
+"name": "ABP Asmita",
+"section": "gujarat",
+"lang": "gu",
+"url": "https://gujarati.abplive.com/news/gujarat/feed",
+"local": true
+},
+{
+"name": "Loktej",
+"section": "gujarat",
+"lang": "en",
+"url": "https://english.loktej.com/tag/18/rss",
+"local": true
+},
+{
+"name": "Features: ground reports",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat (\"ground report\" OR \"on the ground\" OR \"special report\") when:30d",
+"angle_filter": true
+},
+{
+"name": "Features: people and journeys",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat (profile OR interview OR journey OR \"story of\" OR inspiring) when:30d",
+"angle_filter": true
+},
+{
+"name": "Features: heritage and craft",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat (heritage OR craft OR artisans OR weavers OR folk OR tradition OR textile) story when:30d",
+"angle_filter": true
+},
+{
+"name": "Features: food",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat (food OR cuisine OR \"street food\" OR sweets OR recipe) when:30d",
+"angle_filter": true
+},
+{
+"name": "Features: travel and offbeat",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat (offbeat OR village OR travel OR \"hidden gem\" OR trail) when:30d",
+"angle_filter": true
+},
+{
+"name": "Features: startups and success",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat (startup OR entrepreneur OR \"success story\" OR founder) when:30d",
+"angle_filter": true
+},
+{
+"name": "Features: youth and education",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat (students OR teacher OR youth) (story OR inspiring OR journey) when:30d",
+"angle_filter": true
+},
+{
+"name": "Features: photo stories",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat (\"in pictures\" OR \"photo essay\" OR \"long read\") when:30d",
+"angle_filter": true
+},
+{
+"name": "Homegrown",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat site:homegrown.co.in when:60d",
+"angle_filter": true
+},
+{
+"name": "Outlook Traveller",
+"section": "angles",
+"lang": "en",
+"search": "Gujarat site:outlooktraveller.com when:60d",
+"angle_filter": true
+},
+{
+"name": "Features (Gujarati): ground report",
+"section": "angles",
+"lang": "gu",
+"search": "ગુજરાત ગ્રાઉન્ડ રિપોર્ટ when:30d",
+"angle_filter": true
+},
+{
+"name": "Features (Gujarati): stories",
+"section": "angles",
+"lang": "gu",
+"search": "ગુજરાત (કહાણી OR સફર OR પ્રેરણા OR ઇન્ટરવ્યૂ) when:30d",
+"angle_filter": true
+},
+{
+"name": "Features (Gujarati): culture",
+"section": "angles",
+"lang": "gu",
+"search": "ગુજરાત (પરંપરા OR હસ્તકલા OR વારસો OR ખાણીપીણી) when:30d",
+"angle_filter": true
+}
+]
+}
