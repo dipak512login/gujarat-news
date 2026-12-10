@@ -84,11 +84,57 @@ const css=`
 .ynote b{color:var(--ink)}
 @media (max-width:560px){.ygrid{grid-template-columns:1fr}.sh{width:150px}.tiles{grid-template-columns:1fr 1fr;gap:8px}.tile{padding:9px 10px 9px 14px}.tile .n{font-size:22px}.tile .s{font-size:12px;-webkit-line-clamp:1}}
 `;
-const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
+const st=document.createElement("style");st.textContent=css+`
+/* ---- young, bold look: the YouTube tab is its own dark page ---- */
+body.yt-on{--bg:#0c0618;--panel:#1a1030;--ink:#f6f1ff;--muted:#b6a9d6;--line:#34244f;--rule:#34244f;--shadow:0 6px 24px rgba(0,0,0,.45);
+  background:#0c0618;background-image:radial-gradient(900px 420px at 8% -60px,rgba(255,61,110,.28),transparent 70%),radial-gradient(900px 480px at 100% 0,rgba(124,58,237,.32),transparent 70%),radial-gradient(700px 400px at 50% 100%,rgba(6,182,212,.16),transparent 70%);background-attachment:fixed}
+body.yt-on h1,body.yt-on .eyebrow{color:var(--ink)}
+.ytx{--yt:#ff3d6e}
+.yhero{position:relative;overflow:hidden;border-radius:26px;padding:26px 28px;margin:0 0 18px;color:#fff;background:linear-gradient(115deg,#ff3d6e 0%,#ff8a00 42%,#7c3aed 100%);box-shadow:0 10px 36px rgba(255,61,110,.35)}
+.yhero:after{content:"▶";position:absolute;right:-18px;top:-40px;font-size:230px;line-height:1;color:rgba(255,255,255,.13);transform:rotate(-8deg);pointer-events:none}
+.yhero h1{margin:0;font-family:var(--sans,inherit);font-size:clamp(26px,4.6vw,42px);font-weight:900;letter-spacing:-.02em;line-height:1.05}
+.yhero p{margin:6px 0 0;font-size:16px;font-weight:600;opacity:.96;max-width:640px}
+.yhero .yk{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;position:relative;z-index:1}
+.yhero .yk span{background:rgba(0,0,0,.3);backdrop-filter:blur(4px);border-radius:999px;padding:5px 14px;font-size:14.5px;font-weight:700}
+.tiles{gap:14px}
+.tile{border:0;border-radius:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 30%,var(--panel)),var(--panel) 75%);box-shadow:var(--shadow);padding:15px 17px}
+.tile:before{display:none}
+.tile .k{color:var(--tc);filter:brightness(1.35)}
+.tile .n{font-size:32px;font-weight:900;font-family:var(--sans,inherit)}
+.ytabs{padding:8px 0;gap:10px;background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 85%,transparent))}
+.ytabs button{border:0;background:var(--panel);color:var(--ink);padding:10px 20px;font-size:16px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.3);transition:transform .15s,box-shadow .15s}
+.ytabs button:hover{transform:translateY(-2px)}
+.ytabs button[aria-pressed="true"]{background:linear-gradient(100deg,#ff3d6e,#ff8a00);color:#fff;box-shadow:0 6px 18px rgba(255,61,110,.5)}
+.ytf button{border:1px solid var(--line);background:var(--panel);color:var(--ink);font-weight:700;transition:transform .15s}
+.ytf button:hover{transform:translateY(-1px)}
+.ytf button[aria-pressed="true"]{background:var(--kc,#fff);color:#fff;border-color:transparent;box-shadow:0 4px 14px color-mix(in srgb,var(--kc,#fff) 55%,transparent)}
+.ytf button[aria-pressed="true"]:not([style*="--kc"]){background:#fff;color:#1a1030}
+.yh h2{font-family:var(--sans,inherit);font-size:27px;font-weight:900;letter-spacing:-.01em}
+.ysub{color:var(--muted)}
+.ygrid{gap:20px 18px}
+.yc{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:10px 10px 14px;transition:transform .18s,box-shadow .18s,border-color .18s}
+.yc:hover{transform:translateY(-5px);box-shadow:0 14px 34px rgba(255,61,110,.28);border-color:#ff3d6e}
+.yc-th{border-radius:16px}
+.yc-body{padding:0 4px}
+.ypill.rk{background:linear-gradient(135deg,#ff3d6e,#ff8a00);font-size:15px;border-radius:9px}
+.ypill.cat{background:var(--kc,#7c3aed);font-size:13px;padding:2px 10px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.ypill.hot{background:linear-gradient(90deg,#ff8a00,#ff3d6e)}
+.ychip{background:color-mix(in srgb,#fff 10%,transparent);color:var(--ink)}
+.ychip.fire{background:linear-gradient(90deg,#ff8a00,#ff3d6e);color:#fff;font-weight:700}
+.sh-th{border-radius:20px}
+.idc,.dc{border-radius:22px;border-color:var(--line);background:var(--panel)}
+.idc{border-top-width:6px}
+.ynote{border-radius:14px;background:var(--panel);border-color:var(--line);border-left-color:#ff8a00}
+.hb .t{background:color-mix(in srgb,#fff 12%,transparent)}
+.ynote ul{margin:8px 0 0;padding-left:20px}
+.ynote summary{cursor:pointer;font-weight:700;color:var(--ink)}
+@media (max-width:560px){.yhero{padding:20px 18px;border-radius:20px}.yhero:after{font-size:150px}}`;document.head.appendChild(st);
 
 let ytTab="videos",ytWin=24,ytSort="score";
 const YT_WINS=[[6,"6 hours"],[24,"24 hours"],[48,"2 days"],[72,"3 days"]];
 const STYLE_COL={lallantop:"#e8590c",express:"#c4302b",bbc:"#2b2b2b",data:"#1c7ed6",feature:"#9c36b5"};
+const KIND={"Podcast":["🎙","#8b5cf6"],"Interview":["🎤","#ec4899"],"Human story":["💛","#f59e0b"],"Travel":["🧭","#06b6d4"],"Vlog":["📹","#f97316"],"Celebrity":["⭐","#e11d48"],"Creators":["😎","#6366f1"],"Farming":["🌾","#22c55e"],"Show":["📺","#3b82f6"],"Lifestyle":["✨","#14b8a6"],"Documentary":["🎞","#a16207"],"Fashion":["👗","#d946ef"],"Feature":["📰","#64748b"]};
+const kmeta=k=>KIND[k]||["▶","#7c3aed"];
 function nfmt(n){if(n==null)return"n/a";if(n>=1e7)return(n/1e7).toFixed(1)+" Cr";if(n>=1e5)return(n/1e5).toFixed(1)+" L";if(n>=1e3)return(n/1e3).toFixed(1)+"K";return String(Math.round(n));}
 function dur(s){if(s==null)return"";const m=Math.floor(s/60),x=s%60;return m>=60?Math.floor(m/60)+":"+String(m%60).padStart(2,"0")+":"+String(x).padStart(2,"0"):m+":"+String(x).padStart(2,"0");}
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h;}
@@ -106,7 +152,7 @@ function videoCard(v,n,opt){
   th.append(thumbImg(v));
   if(n!=null)th.append(pill("rk",String(n+1)));
   if(v.seconds!=null)th.append(pill("du",dur(v.seconds)));
-  if(opt.cat&&v.category)th.append(pill("cat",v.category));
+  if(opt.cat&&v.category){const p=pill("cat",kmeta(v.category)[0]+" "+v.category);p.style.setProperty("--kc",kmeta(v.category)[1]);th.append(p);}
   else if(opt.hot)th.append(pill("hot","🔥 Fast"));
   c.append(th);
   const body=el("div","yc-body");body.append(avatar(v.channel));
@@ -156,6 +202,9 @@ function renderYouTube(d){
   $("count").textContent="Updated "+ago(y.updated);
   const root=el("div","ytx");
 
+  const hero=el("div","yhero");
+  hero.append(el("h1",null,"Gujarati YouTube Lab"),el("p",null,"What Gujarat is watching right now: news, stories, podcasts, travel, vlogs and creators. Find the format, steal the idea, make it ours."));
+  const yk=el("div","yk");yk.append(el("span",null,"🔥 "+(vids.length+shs.length)+" videos tracked"),el("span",null,"🎙 "+viral.length+" stories & shows"),el("span",null,"🕒 updated "+ago(y.updated)));hero.append(yk);root.append(hero);
   // data tiles
   const all=vids.concat(shs),tv=all.reduce((s,v)=>s+(v.views||0),0);
   const fast=all.slice().sort((a,b)=>b.per_hour-a.per_hour)[0];
@@ -195,12 +244,13 @@ function renderYouTube(d){
     if(!topS.length)root.append(el("div","ynote","No Shorts found in this time window. Try a longer one above."));
     const g=el("div","hs");topS.forEach((v,n)=>g.append(shortCard(v,n)));root.append(g);
   }else if(ytTab==="viral"){
-    root.append(head("Gujarati stories & shows","Recent videos from a hand-picked list of Gujarati story, podcast, interview, lifestyle and vlog channels (each with 50,000+ subscribers), last 2 days, only videos with real viewership. Fastest growing first. Use them to see what Gujarati audiences like, not to copy."));
+    root.append(head("Gujarati stories & shows","Hand-picked Gujarati podcasts, interviews, travel, vlogs, celebrities, farming and creators (50,000+ subscribers each). Last 2 days, only videos with real viewership, fastest growing first. See what young Gujarat likes, then make our own version."));
     if(ins.viral_note)root.append(el("div","ynote",ins.viral_note));
     const fm=[...new Set(viral.map(v=>v.format).filter(Boolean))];
     if(window.ytFmt&&!fm.includes(window.ytFmt))window.ytFmt="";
     if(fm.length>1){const row=el("div","ytf");
-      [["","All"]].concat(fm.map(f=>[f,f])).forEach(([k,l])=>{const b=el("button",null,l);b.type="button";b.setAttribute("aria-pressed",String((window.ytFmt||"")===k));b.onclick=()=>{window.ytFmt=k;render()};row.append(b);});
+      const cnt=k=>viral.filter(v=>!k||v.format===k).length;
+      [["","All"]].concat(fm.sort((x,y)=>cnt(y)-cnt(x)).map(f=>[f,f])).forEach(([k,l])=>{const m=kmeta(k);const b=el("button",null,(k?m[0]+" ":"🔥 ")+l+" "+cnt(k));b.type="button";if(k)b.style.setProperty("--kc",m[1]);b.setAttribute("aria-pressed",String((window.ytFmt||"")===k));b.onclick=()=>{window.ytFmt=k;render()};row.append(b);});
       root.append(row);}
     const list=viral.filter(v=>!window.ytFmt||v.format===window.ytFmt);
     const g=el("div","ygrid");list.forEach((v,n)=>g.append(videoCard(v,n,{cat:true,hot:n<3})));root.append(g);
@@ -299,6 +349,7 @@ const allBtn=document.getElementById("v-all");nav.insertBefore(btn,allBtn);
 viewBtns.youtube=btn;btn.onclick=()=>{state.view="youtube";render();};
 const baseRender=window.render;
 window.render=function(){
+  document.body.classList.toggle("yt-on",state.view==="youtube");
   baseRender();
   const d=state.data;
   if(state.view!=="youtube"||!d)return;

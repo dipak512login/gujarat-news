@@ -338,7 +338,7 @@ YT_CATS = {"1": "Film", "2": "Cars", "10": "Music", "15": "Pets", "19": "Travel"
            "25": "News", "26": "How-to", "27": "Education", "28": "Science and tech", "29": "Social causes"}
 VIRAL_FILE = RUNCACHE + "/yt_viral.json"
 STORY_FILE = "story_channels.json"
-VIRAL_STATS_MINUTES, VIRAL_VERSION = 60, 3
+VIRAL_STATS_MINUTES, VIRAL_VERSION = 120, 4
 STORY_FORMATS = [  # (label, pattern): first match wins
     ("Podcast", r"podcast|પોડકાસ્ટ"),
     ("Interview", r"interview|ઇન્ટરવ્યૂ|ઇન્ટરવ્યુ|મુલાકાત|વાર્તાલાપ|સંવાદ"),
@@ -407,10 +407,10 @@ def story_one(ch, cfg, key, now, ids):
             if views < cfg.get("min_views", 5000) and not (ratio and ratio >= 2.5 and views >= 3000):
                 continue
             age_h = max(0.5, (now - d).total_seconds() / 3600)
-            label = fmt or ch.get("kind", "")
+            label = fmt if fmt in ("Documentary", "Interview", "Fashion") else (ch.get("kind") or fmt)
             if label == "Benchmark":
                 label = "Feature"
-            out.append({"id": v["id"], "title": title, "channel": ch["name"], "published": d.isoformat(), "views": views,
+            out.append({"id": v["id"], "title": title, "channel": st["real"] or ch["name"], "published": d.isoformat(), "views": views,
                         "likes": int(s["likeCount"]) if "likeCount" in s else None, "comments": int(s["commentCount"]) if "commentCount" in s else None,
                         "seconds": secs, "short": False, "per_hour": round(views / age_h), "format": label, "category": label,
                         "vs_avg": ratio, "subs": st["subs"], "url": "https://www.youtube.com/watch?v=" + v["id"],
@@ -444,13 +444,14 @@ def viral_block(key, news_names, now):
         save_ids(ids)
         chans = [st for _, st in res]
         allv = sorted([v for r, _ in res for v in r], key=lambda x: (x["per_hour"], x["views"]), reverse=True)
-        items, per = [], {}
-        for x in allv:
-            if per.get(x["channel"], 0) >= 3:
+        items, per, kinds = [], {}, {}
+        for x in allv:   # at most 3 per channel and 8 per kind, so one kind (say celebrities) cannot fill the tab
+            if per.get(x["channel"], 0) >= 3 or kinds.get(x["format"], 0) >= 8:
                 continue
             per[x["channel"]] = per.get(x["channel"], 0) + 1
+            kinds[x["format"]] = kinds.get(x["format"], 0) + 1
             items.append(x)
-            if len(items) == 24:
+            if len(items) == 48:
                 break
         bad = [c["name"] for c in chans if not c["ok"] and "skipped" not in c["error"]]
         note = ("" if items else f"No popular Gujarati story or show videos in the last {cfg.get('hours', 48)} hours from the {len(chans)} channels checked.")
