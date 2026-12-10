@@ -170,7 +170,7 @@ def patch_page():
         ("const MIN_STORIES=10;", "const MIN_STORIES=15;"),
         ("slice(0,25);const main=rows.length;", "slice(0,45);const main=rows.length;"),
         ("</head>", ('<link rel="stylesheet" href="theme.css">\n' if "theme.css" not in html else "") + ('<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" type="image/png" href="icon-192.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<meta name="theme-color" content="#1e2a78">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="Gujarati News">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n' if "manifest.webmanifest" not in html else "") + "</head>"),
-        ('<script src="youtube.js"></script>', '<script src="youtube.js"></script>\n  <script src="events.js"></script>\n  <script src="epapers.js"></script>\n  <script src="discover.js"></script>' if 'events.js' not in html else '<script src="youtube.js"></script>'),
+        ('<script src="youtube.js"></script>', '<script src="youtube.js"></script>\n  <script src="events.js"></script>\n  <script src="discover.js"></script>' if 'events.js' not in html else '<script src="youtube.js"></script>'),
     ]
     for a, b in reps:
         if a in html:
@@ -305,8 +305,6 @@ def build_events():
     try:
         import shutil
         shutil.copy("events.js", "site/events.js")
-        shutil.copy("epapers.js", "site/epapers.js")
-        shutil.copy("epapers.json", "site/epapers.json")
         shutil.copy("theme.css", "site/theme.css")
         for f in ("manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"):
             shutil.copy(f, "site/" + f)
@@ -321,33 +319,6 @@ try:                                                              # the login sc
 except Exception as e:
     print("gate.js not copied:", type(e).__name__)
 
-def check_epapers():
-    """Tests which e-paper sites allow being shown inside our page (X-Frame-Options / CSP frame-ancestors) and writes the result to site/epapers.json."""
-    from urllib.request import Request, urlopen
-    from concurrent.futures import ThreadPoolExecutor
-    cfg = json.load(open("epapers.json", encoding="utf-8"))
-    def one(p):
-        p = dict(p)
-        try:
-            with urlopen(Request(p["url"], headers={"User-Agent": "Mozilla/5.0 (compatible; GujaratNewsDesk/1.0)"}), timeout=15) as r:
-                h = {k.lower(): v for k, v in r.headers.items()}
-                xfo = h.get("x-frame-options", "").lower()
-                csp = h.get("content-security-policy", "").lower()
-                fa = re.search(r"frame-ancestors([^;]*)", csp)
-                if "deny" in xfo or "sameorigin" in xfo:
-                    p["embed"] = False
-                elif fa and "*" not in fa.group(1).split():
-                    p["embed"] = False
-                else:
-                    p["embed"] = True
-        except Exception:
-            p["embed"] = None
-        return p
-    with ThreadPoolExecutor(max_workers=6) as ex:
-        cfg["papers"] = list(ex.map(one, cfg["papers"]))
-    json.dump(cfg, open("site/epapers.json", "w", encoding="utf-8"), ensure_ascii=False)
-    print("E-papers:", ", ".join(f"{p['name']}={'embed' if p['embed'] else 'link' if p['embed'] is False else '?'}" for p in cfg["papers"]))
-
 def build_discover_step():
     import discover
     discover.build_discover()
@@ -355,7 +326,7 @@ def build_discover_step():
 if __name__ == "__main__":
     add_extra_feeds()
     F.main()
-    for step in (enrich_capsules, build_events, check_epapers, build_discover_step, patch_page):               # extras after the main update; they can never stop the news
+    for step in (enrich_capsules, build_events, build_discover_step, patch_page):               # extras after the main update; they can never stop the news
         try:
             step()
         except Exception as e:
