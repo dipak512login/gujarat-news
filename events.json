@@ -1,0 +1,275 @@
+{
+ "help": "HOW TO ADD AN EVENT: copy one block below and change it. date and end are YYYY-MM-DD. cat is one of: politics, govt, sports, culture, festival, day. sure=false shows a 'date expected' tag. repeat='yearly' makes it come back every year automatically. lead = how many days before the event the team should start planning. Past events are hidden automatically. Concerts, singing shows, stage shows, comedy and theatre are skipped automatically.",
+ "events": [
+  {
+   "date": "2026-12-15",
+   "title": "Sardar Patel death anniversary (Punyatithi)",
+   "gu": "સરદાર પટેલ પુણ્યતિથિ",
+   "cat": "day",
+   "place": "Statue of Unity, Ekta Nagar",
+   "note": "Tributes across the state. Possible feature on Sardar Patel legacy and Statue of Unity.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 2
+  },
+  {
+   "date": "2026-11-01",
+   "title": "Rann Utsav 2026-27 (Tent City, Dhordo)",
+   "gu": "રણોત્સવ 2026-27, ધોરડો",
+   "cat": "culture",
+   "place": "Dhordo, Kutch",
+   "note": "Season runs to 7 Mar 2027. Full-moon nights: 22-24 Dec, 21-23 Jan, 19-21 Feb. Tourism numbers, White Rann stories.",
+   "sure": true,
+   "end": "2027-03-07",
+   "url": "https://www.outlooktraveller.com/responsible-tourism/rann-utsav-2026-27-everything-you-need-to-know-before-visiting-kutch",
+   "lead": 7
+  },
+  {
+   "date": "2027-01-10",
+   "title": "Vibrant Gujarat Global Summit 2027",
+   "gu": "વાઇબ્રન્ટ ગુજરાત ગ્લોબલ સમિટ 2027",
+   "cat": "govt",
+   "place": "Gandhinagar",
+   "note": "Investment MoUs, global delegates, Prime Minister's visit, sector-wise announcements. Plan explainers on past summits vs actual investment.",
+   "sure": true,
+   "end": "2027-01-12",
+   "url": "https://www.eoibudapest.gov.in/section/public-advisories/conference-vibrant-gujarat-summit-10-12-jan-2027-at-gujarat-india/",
+   "lead": 21
+  },
+  {
+   "date": "2027-01-10",
+   "title": "International Kite Festival",
+   "gu": "આંતરરાષ્ટ્રીય પતંગ મહોત્સવ",
+   "cat": "culture",
+   "place": "Sabarmati Riverfront, Ahmedabad",
+   "note": "Foreign kite flyers, city-wise events, manja/safety stories, patang bazaar economy.",
+   "sure": true,
+   "end": "2027-01-14",
+   "url": "https://www.incredibleindia.gov.in/en/festivals-and-events/gujarat/International-Kite-Festival",
+   "lead": 10
+  },
+  {
+   "date": "2027-01-14",
+   "title": "Uttarayan (Makar Sankranti)",
+   "gu": "ઉત્તરાયણ",
+   "cat": "festival",
+   "place": "All Gujarat",
+   "note": "Public holiday. Injuries and bird deaths from manja, 108 calls, kite market, weather and wind forecast. Vasi Uttarayan is 15 Jan.",
+   "sure": true,
+   "url": "https://pixidia.com/en/uttarayan-2027-ahmedabad-gujarat-kite-festival-guide/",
+   "lead": 10
+  },
+  {
+   "date": "2027-01-25",
+   "title": "National Voters' Day",
+   "gu": "રાષ્ટ્રીય મતદાર દિવસ",
+   "cat": "day",
+   "place": "All Gujarat",
+   "note": "Voter list numbers (4.48 crore in the draft roll), first-time voters, 2027 election preparation.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 5
+  },
+  {
+   "date": "2027-01-26",
+   "title": "Republic Day (state function)",
+   "gu": "પ્રજાસત્તાક દિવસ",
+   "cat": "day",
+   "place": "Gujarat state venue",
+   "note": "State-level flag hoisting by the Governor, tableau, awards. Check which district hosts it.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 7
+  },
+  {
+   "date": "2027-01-27",
+   "title": "Ahmedabad Flower Show",
+   "gu": "અમદાવાદ ફ્લાવર શો",
+   "cat": "culture",
+   "place": "Sabarmati Riverfront, Ahmedabad",
+   "note": "Annual AMC show: themes, records, ticket numbers, crowd and traffic arrangements.",
+   "sure": true,
+   "url": "https://www.incredibleindia.gov.in/en/festivals-and-events/gujarat/flower-show",
+   "lead": 7
+  },
+  {
+   "date": "2027-02-15",
+   "title": "Gujarat Assembly Budget session (expected)",
+   "gu": "ગુજરાત વિધાનસભા બજેટ સત્ર (અપેક્ષિત)",
+   "cat": "politics",
+   "place": "Gandhinagar",
+   "note": "Dates not announced yet. Last year: session 16 Feb to 25 Mar, budget on 18 Feb. Last full budget before the 2027 election: plan budget explainers and what changed.",
+   "sure": false,
+   "end": "2027-03-25",
+   "lead": 21
+  },
+  {
+   "date": "2027-03-06",
+   "title": "Maha Shivratri",
+   "gu": "મહાશિવરાત્રિ",
+   "cat": "festival",
+   "place": "Junagadh (Bhavnath Mela), Somnath and all Shiva temples",
+   "note": "Bhavnath Mela in Junagadh, crowd management, Somnath arrangements.",
+   "sure": true,
+   "lead": 10
+  },
+  {
+   "date": "2027-03-10",
+   "title": "IPL 2027 start (expected)",
+   "gu": "આઇપીએલ 2027 (અપેક્ષિત શરૂઆત)",
+   "cat": "sports",
+   "place": "Narendra Modi Stadium, Ahmedabad (Gujarat Titans home games)",
+   "note": "Reports say 10 March; BCCI has not confirmed. Gujarat Titans home fixtures to be announced. Plan GT squad, traffic and metro arrangements stories.",
+   "sure": false,
+   "lead": 14
+  },
+  {
+   "date": "2027-03-10",
+   "title": "Eid-ul-Fitr (moon dependent)",
+   "gu": "ઈદ-ઉલ-ફિત્ર",
+   "cat": "festival",
+   "place": "All Gujarat",
+   "note": "Date depends on moon sighting (9 or 10 March).",
+   "sure": false,
+   "lead": 5
+  },
+  {
+   "date": "2027-03-21",
+   "title": "Holika Dahan and Dhuleti (22 Mar)",
+   "gu": "હોળી અને ધુળેટી",
+   "cat": "festival",
+   "place": "All Gujarat",
+   "note": "Dahan on 21 Mar, Dhuleti on 22 Mar. Safety, colour and water use, Dakor and Dwarka Holi.",
+   "sure": true,
+   "end": "2027-03-22",
+   "lead": 7
+  },
+  {
+   "date": "2027-05-01",
+   "title": "Gujarat Foundation Day (Gujarat Sthapna Din)",
+   "gu": "ગુજરાત સ્થાપના દિવસ",
+   "cat": "day",
+   "place": "Gujarat state venue",
+   "note": "Anniversary of the state. State function, achievements and gaps, data stories.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 14
+  },
+  {
+   "date": "2027-07-05",
+   "title": "Ahmedabad Rath Yatra (about 5 July)",
+   "gu": "અમદાવાદ રથયાત્રા",
+   "cat": "festival",
+   "place": "Jagannath Temple, Ahmedabad",
+   "note": "Security, route, drones and CCTV, Mangla Aarti, CM and Home Minister attendance. Date follows Ashadhi Bij.",
+   "sure": false,
+   "lead": 14
+  },
+  {
+   "date": "2027-08-15",
+   "title": "Independence Day",
+   "gu": "સ્વતંત્રતા દિવસ",
+   "cat": "day",
+   "place": "All Gujarat",
+   "note": "State function, Har Ghar Tiranga, CM speech.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 7
+  },
+  {
+   "date": "2027-08-17",
+   "title": "Raksha Bandhan",
+   "gu": "રક્ષાબંધન",
+   "cat": "festival",
+   "place": "All Gujarat",
+   "note": "Free ST bus travel for women, rakhi market stories.",
+   "sure": true,
+   "lead": 5
+  },
+  {
+   "date": "2027-08-25",
+   "title": "Janmashtami (24 or 25 Aug)",
+   "gu": "જન્માષ્ટમી",
+   "cat": "festival",
+   "place": "Dwarka, Shamlaji, Dakor",
+   "note": "Dwarkadhish temple crowd and arrangements. Date can differ by calendar.",
+   "sure": false,
+   "lead": 7
+  },
+  {
+   "date": "2027-09-04",
+   "title": "Ganesh Chaturthi",
+   "gu": "ગણેશ ચતુર્થી",
+   "cat": "festival",
+   "place": "Ahmedabad, Surat, Vadodara",
+   "note": "Surat and Vadodara visarjan, eco-friendly idols, immersion safety.",
+   "sure": true,
+   "lead": 10
+  },
+  {
+   "date": "2027-09-30",
+   "title": "Navratri (9 nights)",
+   "gu": "નવરાત્રિ",
+   "cat": "festival",
+   "place": "All Gujarat",
+   "note": "30 Sep to 8 Oct. Garba rules, security, weather and rain, police and AMC arrangements, health and cardiac-safety stories.",
+   "sure": true,
+   "end": "2027-10-08",
+   "lead": 21
+  },
+  {
+   "date": "2027-10-02",
+   "title": "Gandhi Jayanti",
+   "gu": "ગાંધી જયંતી",
+   "cat": "day",
+   "place": "Sabarmati Ashram, Porbandar",
+   "note": "Sabarmati Ashram redevelopment, tributes.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 5
+  },
+  {
+   "date": "2027-10-29",
+   "title": "Diwali",
+   "gu": "દિવાળી",
+   "cat": "festival",
+   "place": "All Gujarat",
+   "note": "Firecracker rules, market spending, pollution, travel rush and ST/rail extra services.",
+   "sure": true,
+   "lead": 14
+  },
+  {
+   "date": "2027-10-31",
+   "title": "Rashtriya Ekta Diwas (Sardar Patel birth anniversary)",
+   "gu": "રાષ્ટ્રીય એકતા દિવસ",
+   "cat": "day",
+   "place": "Statue of Unity, Ekta Nagar",
+   "note": "National Unity Day parade at Ekta Nagar, Statue of Unity visitor numbers, PM or Home Minister visit.",
+   "sure": true,
+   "repeat": "yearly",
+   "lead": 10
+  },
+  {
+   "date": "2027-12-01",
+   "title": "Gujarat Assembly election (expected December 2027)",
+   "gu": "ગુજરાત વિધાનસભા ચૂંટણી (અપેક્ષિત)",
+   "cat": "politics",
+   "place": "All 182 seats",
+   "note": "Dates not announced. 2022 polls were on 1 and 5 Dec with counting on 8 Dec. Plan party, candidate and seat-wise explainers early.",
+   "sure": false,
+   "url": "https://en.wikipedia.org/wiki/Next_Gujarat_Legislative_Assembly_election",
+   "lead": 60
+  },
+  {
+   "date": "2030-10-01",
+   "title": "Commonwealth Games 2030, Ahmedabad (October 2030)",
+   "gu": "કોમનવેલ્થ ગેમ્સ 2030, અમદાવાદ",
+   "cat": "sports",
+   "place": "Ahmedabad",
+   "note": "Centenary Games. Ongoing preparation stories: sports city, new stadiums, budgets, sport list expected to be announced in 2026.",
+   "sure": false,
+   "url": "https://www.paralympic.org/news/amdavad-india-2030-commonwealth-games",
+   "lead": 90
+  }
+ ]
+}

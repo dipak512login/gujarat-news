@@ -167,6 +167,7 @@ def patch_page():
         ("const prio=pr.slice(0,8);", "const prio=pr.slice(0,30);"),
         ("const MIN_STORIES=10;", "const MIN_STORIES=15;"),
         ("slice(0,25);const main=rows.length;", "slice(0,45);const main=rows.length;"),
+        ('<script src="youtube.js"></script>', '<script src="youtube.js"></script>\n  <script src="events.js"></script>' if 'events.js' not in html else '<script src="youtube.js"></script>'),
     ]
     for a, b in reps:
         if a in html:
@@ -230,6 +231,60 @@ def enrich_capsules():
             json.dump(cap, open(f"site/capsules/{kind}.json", "w", encoding="utf-8"), ensure_ascii=False)
     print("Capsules: ideas" + (" and AI notes" if use_ai else " (no AI key: no 'why it matters' lines)") + " added")
 
+
+# ---------------- Coming events in Gujarat (political, sports, cultural, festivals, important days) ----------------
+EVENT_SKIP = re.compile(r"\b(concerts?|live show|live in concert|singing|singer|music (night|show|festival)|stage show|comedy|stand-?up|standup|"
+                        r"theat(er|re)|drama|play|musical|dj night|dandiya night|talent show|reality show|fashion show|tour live)\b", re.I)
+EVENT_CATS = {"politics", "govt", "sports", "culture", "festival", "day"}
+EVENT_LEAD = {"politics": 21, "govt": 14, "sports": 14, "culture": 7, "festival": 7, "day": 5}
+
+def build_events():
+    import datetime as dt
+    path = "events.json"
+    if not os.path.exists(path):
+        print("Events: events.json not found")
+        return
+    raw = json.load(open(path, encoding="utf-8")).get("events", [])
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+    today = dt.datetime.now(ist).date()
+    out, skipped = [], 0
+    for e in raw:
+        try:
+            title = str(e.get("title", "")).strip()
+            cat = e.get("cat") if e.get("cat") in EVENT_CATS else "culture"
+            if not title or EVENT_SKIP.search(title):
+                skipped += 1
+                continue
+            start = dt.date.fromisoformat(str(e["date"])[:10])
+            end = dt.date.fromisoformat(str(e["end"])[:10]) if e.get("end") else start
+            if e.get("repeat") == "yearly":
+                while end < today:
+                    start = start.replace(year=start.year + 1)
+                    end = end.replace(year=end.year + 1)
+            if end < today:
+                continue
+            lead = int(e.get("lead", EVENT_LEAD[cat]))
+            days = (start - today).days
+            plan_by = start - dt.timedelta(days=lead)
+            out.append({
+                "title": title, "gu": e.get("gu", ""), "cat": cat, "place": e.get("place", ""),
+                "note": e.get("note", ""), "sure": bool(e.get("sure", True)), "url": e.get("url", ""),
+                "start": start.isoformat(), "end": end.isoformat(), "days": days,
+                "ongoing": start <= today <= end, "plan_by": plan_by.isoformat(),
+                "plan_now": plan_by <= today and end >= today,
+            })
+        except Exception as ex:
+            print("Events: skipped one entry -", type(ex).__name__, str(e.get("title", ""))[:40])
+    out.sort(key=lambda x: (x["start"] if not x["ongoing"] else "0000", x["title"]))
+    os.makedirs("site", exist_ok=True)
+    json.dump({"updated": today.isoformat(), "events": out}, open("site/events.json", "w", encoding="utf-8"), ensure_ascii=False)
+    try:
+        import shutil
+        shutil.copy("events.js", "site/events.js")
+    except Exception as ex:
+        print("Events: could not copy events.js -", type(ex).__name__)
+    print("Events:", len(out), "coming events published;", skipped, "skipped as shows/concerts")
+
 try:                                                              # the login screen file must be published next to index.html
     import shutil
     os.makedirs("site", exist_ok=True)
@@ -240,7 +295,7 @@ except Exception as e:
 if __name__ == "__main__":
     add_extra_feeds()
     F.main()
-    for step in (enrich_capsules, patch_page):               # extras after the main update; they can never stop the news
+    for step in (enrich_capsules, build_events, patch_page):               # extras after the main update; they can never stop the news
         try:
             step()
         except Exception as e:
