@@ -656,7 +656,7 @@ $("src").addEventListener("change",e=>{state.src=e.target.value;render();});
 allChips();
 load();
 setInterval(load,REFRESH_MS);
-setInterval(()=>{updateStatus();render();},60000);
+setInterval(()=>{updateStatus();if(!["discover","social","plan","youtube"].includes(state.view))render();},60000); /* AI tabs are not redrawn by the timer, so answers stay on screen */
 </script>
   <script src="youtube.js"></script>
 </body>

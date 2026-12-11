@@ -38,24 +38,39 @@ function parseResult(t){t=String(t||"").trim().replace(/^```(?:json)?/i,"").repl
 const COPILOT="https://m365.cloud.microsoft/chat";
 function copy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){return navigator.clipboard.writeText(t).then(()=>true,()=>false);}}catch(e){}
   try{const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.append(a);a.select();const ok=document.execCommand("copy");a.remove();return Promise.resolve(ok);}catch(e){return Promise.resolve(false);}}
-/* make(getPrompt): getPrompt() returns the full prompt text, or "" when the box is empty */
+/* make(getPrompt, label, opts): getPrompt() returns the full prompt text, or "" when the box is empty.
+   opts.key: a name that stays the same when the page redraws, so the last answer can be shown again. */
+const STORE={},PENDING={},LIVE={};
+function hm(t){try{return new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true});}catch(e){return"";}}
 window.AIBAR={make:function(getPrompt,label,opts){opts=opts||{};
+  const key=opts.key||((label||"")+"|"+(opts.btn||""));
   const box=el("div",opts.compact?"ai cp":"ai"),row=el("div","row"),msg=el("div","msg");
   if(!opts.compact)box.append(el("h5",null,label||"Get AI help"));box.append(row);
   const BT=opts.btn||"✨ Write it for me",res=el("div","res"),go=el("button","go",BT);go.type="button";
   go.title="Sends this text to our free AI helper and shows the answer here";
+  function busy(b){go.disabled=b;go.textContent=b?"Writing...":BT;}
+  function show(r){            /* r = {items, cut, at} or {error} ; draws into THIS box */
+    res.innerHTML="";busy(false);
+    if(r.error){msg.textContent=r.error;return;}
+    const items=r.items;
+    if(opts.plan){const all=el("button","all",opts.allLabel||"Copy whole plan");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="Copied";setTimeout(()=>all.textContent=opts.allLabel||"Copy whole plan",1500);});};res.append(all);}
+    items.slice(0,opts.plan?14:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));
+      const c=el("button",null,"Copy");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="Copied";setTimeout(()=>c.textContent="Copy",1500);});};v.append(c);res.append(v);});
+    msg.textContent=(r.cut?"The answer was long and got cut short, so the last part is missing. Press the button again, or shorten your text. ":"AI drafts. ")+"Check every fact before you use it."+(r.fromStore?" (Your last answer, "+hm(r.at)+".)":"");
+  }
+  LIVE[key]=show;                                  /* the newest box with this key is the one that gets updates */
+  if(STORE[key])show(Object.assign({fromStore:true},STORE[key]));
+  else if(PENDING[key])busy(true);
   go.onclick=()=>{const p=getPrompt();if(!p){msg.textContent="Type or paste your text above first.";return;}
     if(!CFG||!CFG.worker_url){msg.textContent="The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes).";return;}
-    go.disabled=true;go.textContent="Writing...";msg.textContent="";res.innerHTML="";
+    PENDING[key]=true;busy(true);msg.textContent="";res.innerHTML="";
+    const done=r=>{PENDING[key]=false;if(r.items)STORE[key]={items:r.items,cut:r.cut,at:Date.now()};(LIVE[key]||show)(r);};
     fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(opts.plan?{prompt:p,mode:"plan"}:{prompt:p})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
-      if(!ok||j.error){msg.textContent=j.busy?j.error:"AI helper problem: "+(j.error||"unknown");return;}
-      const items=parseResult(j.result);if(!items.length){msg.textContent="The AI sent nothing back. Try again.";return;}
-      if(opts.plan){const all=el("button","all",opts.allLabel||"Copy whole plan");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="Copied";setTimeout(()=>all.textContent=opts.allLabel||"Copy whole plan",1500);});};res.append(all);}
+      if(!ok||j.error){done({error:j.busy?j.error:"AI helper problem: "+(j.error||"unknown")});return;}
+      const items=parseResult(j.result);if(!items.length){done({error:"The AI sent nothing back. Try again."});return;}
       if(opts.count)items.forEach(it=>{it.text=addCounts(it.text);});
-      items.slice(0,opts.plan?14:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));
-        const c=el("button",null,"Copy");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="Copied";setTimeout(()=>c.textContent="Copy",1500);});};v.append(c);res.append(v);});
-      msg.textContent=j.cut?"The answer was long and got cut short, so the last part is missing. Press the button again, or shorten your text. Check every fact before you use it.":"AI drafts. Check every fact before you use them.";
-    }).catch(()=>{msg.textContent="Could not reach the AI helper. Check your internet and try again.";}).finally(()=>{go.disabled=false;go.textContent=BT;});};
+      done({items,cut:!!j.cut});
+    }).catch(()=>{done({error:"Could not reach the AI helper. Check your internet and try again."});});};
   row.append(go);
   box.append(msg,res,opts.compact?el("span"):el("div","warn","Follow newsroom policy on unpublished stories, source names and details of victims or minors. Always check AI text for facts before using it."));
   return box;}};

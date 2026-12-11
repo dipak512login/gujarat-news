@@ -59,7 +59,7 @@ function render_(){
       ig:"DELIVERABLE: INSTAGRAM FEED / CAROUSEL COPY. Goal: stop the scroll and earn saves and shares.\n- Cover Headline: 3 options, each 6 to 8 words, bold and punchy, to sit on a news graphic (one section, 3 lines).\n- Caption Hook: the first 125 characters, which must hook before the '...more' cut-off (give 2 options).\n- Caption Body: 3 to 4 short bullet points or micro-paragraphs with the core facts, ending with a subtle call to action such as 'Save this for later'.\n- Hashtags: 5 to 7 niche, location and topic tags, no generic spam tags.",
       reel:"DELIVERABLE: INSTAGRAM REEL HOOKS AND TEASER. Goal: maximise 3-second retention, watch time and shares.\n- On-Screen Text Hook: 3 options, 4 to 7 words each, for the first 3 seconds (conflict, surprise or direct impact).\n- Spoken Opening Line: 3 options, one natural high-energy sentence for the anchor or voiceover in the first 3 seconds.\n- Reel Caption: 1 to 2 punchy lines that carry the tension, plus 4 to 5 targeted hashtags.\n"+(sp?"- Also tighten the spoken script I give you (about 20 to 40 seconds, main fact first) as one more section.\n":"")};
     return core+D[sPlat]+out+"\n\nARTICLE DETAILS:\n"+t+(sp?"\n\nSpoken script so far:\n"+sp:"");};
-  if(window.AIBAR)left.append(AIBAR.make(aiPrompt,"AI post copy",{btn:"📣 Make my post better",plan:true,allLabel:"Copy all"}));
+  if(window.AIBAR)left.append(AIBAR.make(aiPrompt,"AI post copy",{key:"post:"+sPlat,btn:"📣 Make my post better",plan:true,allLabel:"Copy all"}));
   right.append(out);wrap.append(left,right);root.append(wrap);
   page.append(root);
   const draw=()=>{
