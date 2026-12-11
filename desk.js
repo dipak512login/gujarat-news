@@ -51,7 +51,7 @@ function build(d){
     mk(box,"div","dk-note","Delayed Yahoo Finance prices; verify on BSE/NSE before publishing. Gold and silver are international dollar rates, not Indian city rates.");
   }});
   safe(root,()=>{if((d.weather||[]).length){
-    const box=mk(root,"section","dk-box");const h=mk(box,"h4",null,"🌤 હવામાન અને હવાની ગુણવત્તા · આજે");mk(h,"em",null,(d.weather_stale?"જૂનો ડેટા · ":"")+"Data: gujarathavaman.in · Open-Meteo");
+    const box=mk(root,"section","dk-box");const h=mk(box,"h4",null,"🌤 હવામાન અને હવાની ગુણવત્તા · આજે");if(d.weather_stale)mk(h,"em",null,"જૂનો ડેટા");
     const go=mk(h,"a","dk-go","ગુજરાત હવામાન ↗");go.href=GH;go.target="_blank";go.rel="noopener noreferrer";go.title="gujarathavaman.in પર જિલ્લાવાર આગાહી અને સત્તાવાર ચેતવણી";
     const g=mk(box,"div","dk-wx");
     d.weather.forEach(w=>{const c=mk(g,"a","dk-w");c.href=w.url||GH;c.target="_blank";c.rel="noopener noreferrer";mk(c,"b",null,CITY_GU[w.city]||w.name_gu||w.city);const t=mk(c,"div","t",w.temp==null?"n/a":Math.round(w.temp)+"°");
