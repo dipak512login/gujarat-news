@@ -49,7 +49,9 @@ export default {
     let body;
     try { body = await req.json(); } catch (e) { return reply({ error: "bad request" }, 400); }
     const prompt = String(body.prompt || "");
-    if (prompt.length < 20 || prompt.length > 7000 || !PROMPT_STARTS.some(s => prompt.startsWith(s))) return reply({ error: "bad request" }, 400);
+    if (prompt.length < 20) return reply({ error: "bad request: nothing to send" }, 400);
+    if (prompt.length > 12000) return reply({ error: "bad request: the text is too long (" + prompt.length + " characters, limit 12000)" }, 400);
+    if (!PROMPT_STARTS.some(s => prompt.startsWith(s))) return reply({ error: "bad request: unknown kind of request" }, 400);
     const plan = body.mode === "plan";
     const full = prompt + (plan ? FORMAT_PLAN : FORMAT);
     try {
