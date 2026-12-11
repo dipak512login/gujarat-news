@@ -5,6 +5,7 @@ const ALLOWED_ORIGINS = ["https://dipak512login.github.io"];
 const PROMPT_STARTS = ["You are a senior sub-editor at a Gujarati", "You are a social media editor at a Gujarati", "You are a senior news editor at a Gujarati"];
 const FORMAT = "\n\nOUTPUT FORMAT (overrides any format above): reply with ONLY a JSON array, no markdown, no extra words. Each item is an object {\"text\": \"the rewritten version\", \"why\": \"one short line on what you changed\"}.";
 const FORMAT_PLAN = "\n\nOUTPUT FORMAT (overrides any format above): reply with ONLY a JSON array, no markdown, no extra words. Each item is one section of the plan: {\"title\": \"section name\", \"text\": \"the content; put each point on its own line starting with '- '\"}.";
+const LANG = "\n\nLANGUAGE RULE (overrides any language instruction above): our team works in Gujarati. Write every explanation, reason, section title, label, finding, advice and note in simple, natural Gujarati (ગુજરાતી) as used in a Gujarati newsroom. Only the publishable copy you create (headlines, titles, post text, hooks, captions, scripts, subheads) stays in the language of the original text: Gujarati stays Gujarati, and if the original is English then that copy is English but your explanation is still Gujarati. Keep numbers, channel names and common terms such as YouTube, Shorts, AQI, CTR in English letters. Keep the JSON keys (text, why, title) in English. Never write explanations in English.";
 const FALLBACK_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -53,7 +54,7 @@ export default {
     if (prompt.length > 12000) return reply({ error: "bad request: the text is too long (" + prompt.length + " characters, limit 12000)" }, 400);
     if (!PROMPT_STARTS.some(s => prompt.startsWith(s))) return reply({ error: "bad request: unknown kind of request" }, 400);
     const plan = body.mode === "plan";
-    const full = prompt + (plan ? FORMAT_PLAN : FORMAT);
+    const full = prompt + LANG + (plan ? FORMAT_PLAN : FORMAT);
     try {
       let text = "";
       if (env.GEMINI_API_KEY) {                                   // Option A: Google Gemini (free key from AI Studio)
