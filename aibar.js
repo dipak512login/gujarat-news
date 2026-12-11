@@ -45,7 +45,7 @@ window.AIBAR={make:function(getPrompt,label,opts){opts=opts||{};
     fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(opts.plan?{prompt:p,mode:"plan"}:{prompt:p})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
       if(!ok||j.error){msg.textContent=j.busy?j.error:"AI helper problem: "+(j.error||"unknown")+". You can still use the Copilot button.";return;}
       const items=parseResult(j.result);if(!items.length){msg.textContent="The AI sent nothing back. Try again.";return;}
-      if(opts.plan){const all=el("button","all","Copy whole plan");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="Copied";setTimeout(()=>all.textContent="Copy whole plan",1500);});};res.append(all);}
+      if(opts.plan){const all=el("button","all",opts.allLabel||"Copy whole plan");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="Copied";setTimeout(()=>all.textContent=opts.allLabel||"Copy whole plan",1500);});};res.append(all);}
       items.slice(0,opts.plan?12:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));
         const c=el("button",null,"Copy");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="Copied";setTimeout(()=>c.textContent="Copy",1500);});};v.append(c);res.append(v);});
       msg.textContent="AI drafts. Check every fact before you use them.";

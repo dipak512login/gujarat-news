@@ -47,6 +47,11 @@ function renderPicks(root){
   const p=dData.picks||[];
   root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Today's stories ranked by how well they suit Google Discover: human angle, answers a question, everyday interest, trending, local. Grim crime and pure politics rank lower. Score is a guide, not a promise."));
   if(!p.length){root.append(el("div","dsc-note","No picks yet. They appear after the next update."));return;}
+  if(window.AIBAR){
+    const cand=p.slice(0,18);
+    const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Below are today's candidate stories (from many outlets) for Google Discover. Choose the 8 best for OUR audience in Gujarat and write what we should do with each.\n\nWhat Discover rewards: a human angle, a clear answer or explainer, everyday interest, local relevance, a strong original image. Grim crime, routine politics and press-note stories do poorly.\n\nFor each of your 8 picks, in order of strength, give: title = the original headline exactly as listed; text = three lines starting with '- ': 'Why:' (one line), 'Our headline:' (35 to 85 characters, same language as the original), 'Image:' (what photo to use or shoot).\n\nRules: use only facts in the listed headline. Do not invent details. If a story needs checking before we run it, say so in Why.\n\nCandidates (score = our rule score, outlets = how many covered it):\n"+cand.map((x,i)=>(i+1)+". "+x.title.slice(0,120)+" ["+(KIND[x.kind]||x.kind)+", "+x.outlets+" outlet"+(x.outlets>1?"s":"")+", score "+x.score+"]").join("\n");
+    const bx=el("div","dsc-box");bx.append(el("b",null,"Ask AI to choose"),el("p","small","AI reads the top "+cand.length+" stories below and picks the 8 best for Discover, with a headline and image idea for each. It is an editor's opinion, not Google data."),AIBAR.make(pk,"AI picks",{plan:true,allLabel:"Copy all picks"}));root.append(bx);
+  }
   const g=el("div","dsc-grid");
   p.forEach(x=>{
     const c=el("article","dsc-card");c.style.setProperty("--dc",col(x.score));
@@ -83,6 +88,11 @@ function renderAudit(root){
   if(!a.configured){const n=el("div","dsc-note");n.innerHTML="<b>Not set up yet.</b> Open <code>discover_site.json</code> in GitHub, paste your website's feed link (for example <code>https://yoursite.com/feed/</code>) and save. The audit appears after the next update.";root.append(n);return;}
   if(a.note)root.append(el("div","dsc-note",a.note));
   if(!(a.articles||[]).length)return;
+  if(window.AIBAR){
+    const arts=a.articles.slice(0,12);
+    const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Review our own recent article headlines for Google Discover. For each headline give an honest verdict and a better version.\n\nFor each headline: title = the original headline exactly; text = three lines starting with '- ': 'Verdict:' (Strong, OK or Weak, with one reason), 'Better headline:' (35 to 85 characters, same language, key fact first, no clickbait), 'Image idea:' (what lead image would suit it).\n\nRules: use only facts in the headline. Do not invent details. The technical checks (image size, dates, structured data) are done separately, so judge only the headline and image idea.\n\nHeadlines:\n"+arts.map((x,i)=>(i+1)+". "+String(x.title||x.url).slice(0,140)).join("\n");
+    const bx=el("div","dsc-box");bx.append(el("b",null,"Ask AI about our headlines"),el("p","small","The technical checks below are exact. This adds an editor's opinion on the headline and lead image of our latest "+arts.length+" articles."),AIBAR.make(pk,"AI headline review",{plan:true,allLabel:"Copy all"}));root.append(bx);
+  }
   const sum=el("div","dsc-box");sum.append(el("b",null,"Average score "+a.avg+" across "+a.checked+" latest articles"));
   if((a.common||[]).length){const ul=el("ul","dsc-ck");a.common.forEach(f=>{const li=el("li");li.append(el("span","no","✗"),el("span",null,f.label+" — failing on "+f.count+" of "+a.checked));li.append(el("span","small",f.fix));ul.append(li);});sum.append(el("div","small","Fix these first:"),ul);}
   root.append(sum);

@@ -49,7 +49,7 @@ export default {
     let body;
     try { body = await req.json(); } catch (e) { return reply({ error: "bad request" }, 400); }
     const prompt = String(body.prompt || "");
-    if (prompt.length < 20 || prompt.length > 4000 || !PROMPT_STARTS.some(s => prompt.startsWith(s))) return reply({ error: "bad request" }, 400);
+    if (prompt.length < 20 || prompt.length > 7000 || !PROMPT_STARTS.some(s => prompt.startsWith(s))) return reply({ error: "bad request" }, 400);
     const plan = body.mode === "plan";
     const full = prompt + (plan ? FORMAT_PLAN : FORMAT);
     try {
