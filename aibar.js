@@ -2,6 +2,8 @@
 (function(){
 const css=`
 .ai{margin-top:14px;border:1.5px dashed var(--line);border-radius:14px;padding:11px 13px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
+.ai.cp{margin-top:10px;padding:8px 10px}
+.ai.cp .msg{min-height:0;margin-top:0}
 .ai h5{margin:0 0 7px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .ai .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ai button{font:inherit;font-weight:700;font-size:14.5px;border:0;border-radius:999px;padding:7px 16px;color:#fff;cursor:pointer;transition:transform .12s}
@@ -35,8 +37,8 @@ function copy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){retu
   try{const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity="0";document.body.append(a);a.select();const ok=document.execCommand("copy");a.remove();return Promise.resolve(ok);}catch(e){return Promise.resolve(false);}}
 /* make(getPrompt): getPrompt() returns the full prompt text, or "" when the box is empty */
 window.AIBAR={make:function(getPrompt,label,opts){opts=opts||{};
-  const box=el("div","ai"),row=el("div","row"),msg=el("div","msg");
-  box.append(el("h5",null,label||"Get AI help"),row);
+  const box=el("div",opts.compact?"ai cp":"ai"),row=el("div","row"),msg=el("div","msg");
+  if(!opts.compact)box.append(el("h5",null,label||"Get AI help"));box.append(row);
   const BT=opts.btn||"✨ Write it for me",res=el("div","res"),go=el("button","go",BT);go.type="button";
   go.title="Sends this text to our free AI helper and shows the answer here";
   go.onclick=()=>{const p=getPrompt();if(!p){msg.textContent="Type or paste your text above first.";return;}
@@ -52,6 +54,6 @@ window.AIBAR={make:function(getPrompt,label,opts){opts=opts||{};
       msg.textContent="AI drafts. Check every fact before you use them.";
     }).catch(()=>{msg.textContent="Could not reach the AI helper. Check your internet and try again.";}).finally(()=>{go.disabled=false;go.textContent=BT;});};
   row.append(go);
-  box.append(msg,res,el("div","warn","Follow newsroom policy on unpublished stories, source names and details of victims or minors. Always check AI text for facts before using it."));
+  box.append(msg,res,opts.compact?el("span"):el("div","warn","Follow newsroom policy on unpublished stories, source names and details of victims or minors. Always check AI text for facts before using it."));
   return box;}};
 })();
