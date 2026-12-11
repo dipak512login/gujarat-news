@@ -124,7 +124,7 @@ function render_(){
   const aiPrompt=()=>{const t=ta.value.trim(),sp=sc?sc.value.trim():"";if(!t&&!sp)return"";
     const plat={fb:"a Facebook post for a Gujarati news page",ig:"an Instagram caption for a Gujarati news page",reel:"a Reel caption and a short spoken script for a Gujarati news page"}[sPlat];
     return "You are a social media editor at a Gujarati newsroom. Improve "+plat+".\n\nRules:\n- Keep the language of the original (Gujarati stays Gujarati).\n- Lead with the news in the first line. First "+P.hook+" characters must make sense alone.\n- Use only facts in the original. Do not invent names, numbers, quotes or places.\n- No engagement bait (no like/share/tag/comment-to-win), no clickbait, no ALL CAPS.\n- Calm, accurate tone. No emojis beyond "+P.emoji+".\n- "+(sPlat==="reel"?"Also give a spoken script of about 20 to 40 seconds (about 50 to 90 words), with the main fact in the first sentence.":"Add at most "+P.tags+" relevant hashtags at the end.")+"\n\nGive 3 versions: short, medium and one that ends with a genuine question for readers. Then list what you changed.\n\nOriginal text:\n"+t+(sp?"\n\nOriginal spoken script:\n"+sp:"");};
-  if(window.AIBAR)left.append(AIBAR.make(aiPrompt,"Rewrite with AI (opens a new tab)"));
+  if(window.AIBAR)left.append(AIBAR.make(aiPrompt,"Rewrite with Copilot (opens a new tab)"));
   right.append(out);wrap.append(left,right);root.append(wrap);
   const note=el("div","sp-note");note.innerHTML="<b>Want real AI rewrites?</b> This tool checks and tidies with fixed rules. Writing a fresh version in your newsroom's voice needs an AI service connected. Ask the team to set that up if you want it.";root.append(note);
   page.append(root);
