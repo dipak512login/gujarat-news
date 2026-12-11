@@ -30,7 +30,10 @@ fetch("ai_config.json?"+Date.now()).then(r=>r.ok?r.json():null).then(c=>{CFG=c||
 function gl(s){try{return [...new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)].length;}catch(e){return [...s.replace(/\p{M}/gu,"")].length;}}
 function addCounts(t){return t.split("\n").map(l=>/^\s*-\s/.test(l)?l.replace(/\s*\[\d+\s*chars?\]\s*$/i,"")+"  ["+gl(l.replace(/^\s*-\s*/,"").replace(/\s*\[\d+\s*chars?\]\s*$/i,""))+" chars]":l).join("\n");}
 function parseResult(t){t=String(t||"").trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
+  const norm=x=>typeof x==="string"?{text:x,why:""}:{text:Array.isArray(x.text)?x.text.map(y=>"- "+y).join("\n"):String(x.text||x.headline||x.version||""),why:String(x.why||x.reason||""),title:String(x.title||x.section||"")};
   try{const a=JSON.parse(t);const arr=Array.isArray(a)?a:(a.versions||a.items||[a]);return arr.map(x=>typeof x==="string"?{text:x,why:""}:{text:Array.isArray(x.text)?x.text.map(y=>"- "+y).join("\n"):String(x.text||x.headline||x.version||""),why:String(x.why||x.reason||""),title:String(x.title||x.section||"")}).filter(x=>x.text);}catch(e){}
+  const got=[];(t.match(/\{[^{}]*\}/g)||[]).forEach(m=>{try{const o=norm(JSON.parse(m));if(o.text)got.push(o);}catch(e){}});
+  if(got.length)return got;
   return t?[{text:t,why:""}]:[];}
 const COPILOT="https://m365.cloud.microsoft/chat";
 function copy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){return navigator.clipboard.writeText(t).then(()=>true,()=>false);}}catch(e){}
@@ -51,7 +54,7 @@ window.AIBAR={make:function(getPrompt,label,opts){opts=opts||{};
       if(opts.count)items.forEach(it=>{it.text=addCounts(it.text);});
       items.slice(0,opts.plan?14:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));
         const c=el("button",null,"Copy");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="Copied";setTimeout(()=>c.textContent="Copy",1500);});};v.append(c);res.append(v);});
-      msg.textContent="AI drafts. Check every fact before you use them.";
+      msg.textContent=j.cut?"The answer was long and got cut short, so the last part is missing. Press the button again, or shorten your text. Check every fact before you use it.":"AI drafts. Check every fact before you use them.";
     }).catch(()=>{msg.textContent="Could not reach the AI helper. Check your internet and try again.";}).finally(()=>{go.disabled=false;go.textContent=BT;});};
   row.append(go);
   box.append(msg,res,opts.compact?el("span"):el("div","warn","Follow newsroom policy on unpublished stories, source names and details of victims or minors. Always check AI text for facts before using it."));

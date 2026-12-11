@@ -16,14 +16,15 @@ async function askGemini(env, full, plan) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.6, maxOutputTokens: plan ? 3500 : 1800, responseMimeType: "application/json" } })
+        body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.6, maxOutputTokens: plan ? 8192 : 3000, responseMimeType: "application/json" } })
       });
       let j = {};
       try { j = await r.json(); } catch (e) { /* not JSON */ }
       if (r.ok) {
         const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
         const text = parts.map(p => p.text || "").join("");
-        if (text) return { text };
+        const cut = ((j.candidates || [])[0] || {}).finishReason === "MAX_TOKENS";
+        if (text) return { text, cut };
         lastErr = "empty answer"; break;                          // try the next model
       }
       const msg = (j.error && j.error.message) || String(r.status);
@@ -56,11 +57,11 @@ export default {
     const plan = body.mode === "plan";
     const full = prompt + LANG + (plan ? FORMAT_PLAN : FORMAT);
     try {
-      let text = "";
+      let text = "", cut = false;
       if (env.GEMINI_API_KEY) {                                   // Option A: Google Gemini (free key from AI Studio)
         const g = await askGemini(env, full, plan);
         if (g.error) return reply({ error: g.error, busy: !!g.busy }, g.busy ? 503 : 502);
-        text = g.text;
+        text = g.text; cut = !!g.cut;
       } else if (env.AI) {                                         // Option B: Cloudflare Workers AI (no key needed)
         const model = env.CF_MODEL || "@cf/google/gemma-3-12b-it";
         const r = await env.AI.run(model, { messages: [{ role: "user", content: full }], max_tokens: plan ? 2500 : 1200 });
@@ -68,7 +69,7 @@ export default {
       } else {
         return reply({ error: "No AI is connected to this Worker yet" }, 500);
       }
-      return reply({ result: text });
+      return reply({ result: text, cut });
     } catch (e) {
       return reply({ error: String(e).slice(0, 160) }, 502);
     }
