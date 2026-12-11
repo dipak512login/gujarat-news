@@ -58,7 +58,6 @@ function build(d){
       const a=aqiInfo(w.aqi);if(a){const s=mk(t,"span","dk-aqi","AQI "+Math.round(w.aqi));s.style.background=a[1];}
       c.title="ગુજરાત હવામાન પર જુઓ · "+(WX[w.code]||"")+(w.max!=null?" · "+Math.round(w.min)+"–"+Math.round(w.max)+"°C":"")+(w.rain!=null?" · rain chance "+w.rain+"%":"")+(a?" · air: "+a[0]:"");
       if(w.rain!=null&&w.rain>=40||[61,63,65,80,81,82,95,96,99].includes(w.code))mk(c,"div","s",(WX[w.code]||"Rain")+(w.rain!=null?" "+w.rain+"%":""));});
-    mk(box,"div","dk-note","તાપમાન અને AQI: Open-Meteo. કોઈ પણ શહેર પર ક્લિક કરો તો ગુજરાત હવામાન (gujarathavaman.in) ખુલશે, જ્યાં જિલ્લાવાર આગાહી અને સત્તાવાર ચેતવણી મળે છે.");
   }
   const lb=mk(root,"section","dk-box");mk(lb,"h4",null,"🔗 Quick links for reporters");
   const ln=mk(lb,"div","dk-ln");LINKS.forEach(([t,u])=>{const a=mk(ln,"a",null,t);a.href=u;a.target="_blank";a.rel="noopener noreferrer";});
