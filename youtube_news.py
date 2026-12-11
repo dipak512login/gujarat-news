@@ -114,7 +114,7 @@ def first_item(data):
 
 def find_channel(ch, key, now, ids, st):
     """Finds the real channel: by id, then by @handle, then (once a day at most) by searching its name. Every match must pass the 'expect' name check."""
-    part = "snippet,contentDetails"
+    part = "snippet,contentDetails,statistics"
     cid = ch.get("channel_id") or ids["ok"].get(ch["name"])
     if cid:
         info = first_item(yt_api("channels", {"part": part, "id": cid}, key))
@@ -158,6 +158,52 @@ def find_channel(ch, key, now, ids, st):
         st["error"] = "no channel with a matching name was found - add channel_id to youtube_channels.json"
     return None
 
+def channel_stats(hist, info, now):
+    """Plain numbers about how one channel works, from its last ~50 uploads. 'usual' = the median views of videos older than 3 days."""
+    vids = []
+    for r in hist:
+        d = parse_date(r["published"])
+        if not d or r.get("live") not in (None, "none") or d > now:
+            continue
+        r = dict(r); r["_d"] = d; r["_short"] = (r.get("seconds") or 0) <= SHORT_SECONDS
+        vids.append(r)
+    if len(vids) < 3:
+        return {"n": len(vids)}
+    def med(a):
+        a = sorted(a); n = len(a)
+        return None if not n else (a[n // 2] if n % 2 else round((a[n // 2 - 1] + a[n // 2]) / 2))
+    old = [v for v in vids if now - v["_d"] >= timedelta(hours=72)]
+    pool = old if len(old) >= 5 else vids
+    span = max(1.0, (now - min(v["_d"] for v in vids)).total_seconds() / 86400)
+    longs = [v for v in pool if not v["_short"]]; shorts = [v for v in pool if v["_short"]]
+    usual_all = med([v["views"] for v in pool])
+    hit = sum(1 for v in pool if usual_all and v["views"] >= 2 * usual_all)
+    hours = {}
+    for v in vids:
+        h = v["_d"].astimezone(IST).hour
+        hours[h] = hours.get(h, 0) + 1
+    topics = {}
+    for v in vids:
+        for t in video_topics(v["title"]):
+            topics[t] = topics.get(t, 0) + 1
+    best = max(pool, key=lambda v: v["views"])
+    longsec = [v["seconds"] for v in vids if not v["_short"] and v.get("seconds")]
+    subs = None
+    try:
+        subs = int(info.get("statistics", {}).get("subscriberCount"))
+    except Exception:
+        pass
+    return {"n": len(vids), "days": round(span, 1), "per_day": round(len(vids) / span, 1),
+            "short_share": round(100 * sum(1 for v in vids if v["_short"]) / len(vids)),
+            "usual_long": med([v["views"] for v in longs]) if len(longs) >= 3 else None, "n_long": len(longs),
+            "usual_short": med([v["views"] for v in shorts]) if len(shorts) >= 3 else None, "n_short": len(shorts),
+            "hit_rate": round(100 * hit / len(pool)) if pool else None, "sampled": len(pool),
+            "hours": [h for h, _ in sorted(hours.items(), key=lambda x: -x[1])[:3]],
+            "topics": [t for t, _ in sorted(topics.items(), key=lambda x: -x[1])[:3]],
+            "avg_long_min": round(sum(longsec) / len(longsec) / 60, 1) if longsec else None,
+            "best": {"title": best["title"][:90], "views": best["views"], "url": "https://www.youtube.com/watch?v=" + best["id"]},
+            "subs": subs}
+
 def yt_one_api(ch, key, now, ids):
     st = {"name": ch["name"], "group": ch["group"], "ok": False, "error": "", "count": 0, "real": "", "via": ""}
     raw = []
@@ -168,20 +214,38 @@ def yt_one_api(ch, key, now, ids):
         st["real"] = info["snippet"].get("title", "")
         up = info["contentDetails"]["relatedPlaylists"]["uploads"]
         pl = yt_api("playlistItems", {"part": "contentDetails", "playlistId": up, "maxResults": 50}, key)
-        vids = []
+        allv = []
         for it in pl.get("items", []):
             d = parse_date(it["contentDetails"].get("videoPublishedAt", ""))
-            if d and now - d <= timedelta(hours=YT_WINDOW_HOURS):
-                vids.append(it["contentDetails"]["videoId"])
-        if vids:
-            vd = yt_api("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(vids[:50])}, key)
+            if d:
+                allv.append(it["contentDetails"]["videoId"])
+        hist = []
+        if allv:
+            vd = yt_api("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(allv[:50])}, key)
             for v in vd.get("items", []):
                 s, sn = v.get("statistics", {}), v["snippet"]
                 num = lambda k: int(s[k]) if k in s else None
-                raw.append({"id": v["id"], "title": clean(sn.get("title", "")), "channel": ch["name"], "group": ch["group"], "published": sn.get("publishedAt", ""),
-                            "views": num("viewCount") or 0, "likes": num("likeCount"), "comments": num("commentCount"),
-                            "seconds": iso_seconds(v.get("contentDetails", {}).get("duration")), "live": sn.get("liveBroadcastContent", "none")})
-                st["count"] += 1
+                rec = {"id": v["id"], "title": clean(sn.get("title", "")), "channel": ch["name"], "group": ch["group"], "published": sn.get("publishedAt", ""),
+                       "views": num("viewCount") or 0, "likes": num("likeCount"), "comments": num("commentCount"),
+                       "seconds": iso_seconds(v.get("contentDetails", {}).get("duration")), "live": sn.get("liveBroadcastContent", "none")}
+                d = parse_date(rec["published"])
+                hist.append(rec)
+                if d and now - d <= timedelta(hours=YT_WINDOW_HOURS):
+                    raw.append(rec)
+                    st["count"] += 1
+        try:
+            st["stats"] = channel_stats(hist, info, now)
+            ref = st["stats"]
+            for r in raw:                              # how far each recent video is above this channel's usual
+                d = parse_date(r["published"])
+                if not d or now - d < timedelta(hours=24) or r.get("live") != "none":
+                    continue
+                shortv = (r.get("seconds") or 0) <= SHORT_SECONDS
+                base = ref.get("usual_short") if shortv else ref.get("usual_long")
+                if base and base >= 500:
+                    r["vs_usual"] = round(r["views"] / base, 1)
+        except Exception as e:
+            print("YouTube: channel stats failed for", ch["name"], str(e)[:80])
         st["ok"] = True
         st["error"] = ""
     except Exception as e:
@@ -265,7 +329,7 @@ def make_videos(raw, prios, now, metric):
         out.append({"id": r["id"], "title": title, "channel": r["channel"], "group": group, "published": d.isoformat(),
                     "url": "https://www.youtube.com/watch?v=" + r["id"], "thumb": "https://i.ytimg.com/vi/" + r["id"] + "/mqdefault.jpg",
                     "views": r["views"], "likes": r.get("likes"), "comments": r.get("comments"), "seconds": r.get("seconds"), "engaged": engaged, "score": score or 0,
-                    "per_hour": round(r["views"] / age_h), "short": short, "topics": video_topics(title),
+                    "per_hour": round(r["views"] / age_h), "vs_usual": r.get("vs_usual"), "short": short, "topics": video_topics(title),
                     "priority": match_priority(title, "gujarat", prios) if group == "gujarat" else []})
     out.sort(key=lambda v: (v["score"], v["views"]), reverse=True)
     return out
@@ -671,7 +735,7 @@ def youtube_block(clusters, prios, now):
     if not channels:
         return {"ok": False, "note": "No channels listed in youtube_channels.json", "videos": [], "shorts": [], "channels": []}
     key = os.environ.get("YOUTUBE_API_KEY", "").strip()
-    sig = hashlib.md5((json.dumps(channels, sort_keys=True, ensure_ascii=False) + ("api" if key else "rss") + "v3").encode()).hexdigest()
+    sig = hashlib.md5((json.dumps(channels, sort_keys=True, ensure_ascii=False) + ("api" if key else "rss") + "v4").encode()).hexdigest()
     cache = None
     try:
         cache = json.load(open(YT_CACHE, encoding="utf-8"))

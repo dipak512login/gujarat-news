@@ -26,6 +26,11 @@ const css=`
 .ytf{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 14px;align-items:center}
 .ytf button{font-size:14px;font-weight:500;padding:4px 13px}
 .ytf button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.tbw{overflow-x:auto;margin-top:8px}
+.tbl{border-collapse:collapse;width:100%;font-size:14px}
+.tbl th{text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+.tbl td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl tr:last-child td{border:0}
 .yai{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin:0 0 16px;align-items:start}
 .ytf .sp{width:1px;height:22px;background:var(--line);margin:0 4px}
 .yh{display:flex;align-items:baseline;gap:10px;margin:4px 0 4px}
@@ -294,6 +299,33 @@ function renderYouTube(d){
     root.append(g);
   }else{
     root.append(head("The numbers","Last "+(ins.window_hours||48)+" hours on Gujarati channels."));
+    {
+      const rows=(y.channels||[]).filter(c=>c.ok&&c.group==="gujarat"&&c.stats&&c.stats.n>=5).sort((a,b)=>((b.stats.usual_long||b.stats.usual_short||0)-(a.stats.usual_long||a.stats.usual_short||0)));
+      const hr=h=>{const t=h%12||12;return t+(h<12?"am":"pm");};
+      const line=c=>{const t=c.stats;return c.name+" | "+(t.subs?nfmt(t.subs)+" subscribers | ":"")+t.per_day+" uploads/day | "+t.short_share+"% Shorts | usual views: long "+(t.usual_long!=null?nfmt(t.usual_long):"n/a")+", Short "+(t.usual_short!=null?nfmt(t.usual_short):"n/a")+" | hit rate "+t.hit_rate+"% (videos with 2x usual or more, of "+t.sampled+" checked) | avg long video "+(t.avg_long_min||"n/a")+" min | posts mostly around "+t.hours.map(hr).join(", ")+" IST | topics: "+((t.topics||[]).join(", ")||"n/a")+" | best recent: "+(t.best?t.best.title+" ("+nfmt(t.best.views)+" views)":"n/a");};
+      if(rows.length){
+        const sec=el("section","dc");sec.style.marginBottom="14px";
+        sec.append(el("h3",null,"How each news channel works"),el("div","small","From each channel's last ~50 uploads. \"Usual\" = the middle (median) views of videos older than 3 days. Hit rate = share of videos with 2x the usual views or more."));
+        const wrap=el("div","tbw"),tb=document.createElement("table");tb.className="tbl";
+        const th=document.createElement("tr");["Channel","Subs","Uploads/day","Shorts","Usual views (long)","Usual views (Short)","Hit rate","Best hours (IST)","Top topics"].forEach(x=>th.append(Object.assign(document.createElement("th"),{textContent:x})));tb.append(th);
+        rows.forEach(c=>{const t=c.stats,tr=document.createElement("tr");[c.name,t.subs?nfmt(t.subs):"n/a",String(t.per_day),t.short_share+"%",t.usual_long!=null?nfmt(t.usual_long):"n/a",t.usual_short!=null?nfmt(t.usual_short):"n/a",t.hit_rate!=null?t.hit_rate+"%":"n/a",t.hours.map(hr).join(", "),(t.topics||[]).join(", ")||"n/a"].forEach((x,i)=>{const td=document.createElement("td");td.textContent=x;if(i===0)td.style.fontWeight="700";tr.append(td);});tb.append(tr);});
+        wrap.append(tb);sec.append(wrap);root.append(sec);
+        if(window.AIBAR){
+          const days=Math.round(rows.reduce((a,c)=>a+c.stats.days,0)/rows.length);
+          const lines=rows.map(line).join("\n");
+          const other=[];
+          if((ins.topics||[]).length)other.push("Topics by "+(api?"engagement":"views")+" in the last "+(ins.window_hours||48)+" hours: "+ins.topics.map(t=>t.topic+" ("+t.videos+" videos, "+nfmt(t.score)+")").join("; "));
+          if((ins.hot||[]).length)other.push("Stories covered by 2 or more channels: "+ins.hot.map(h=>h.title.slice(0,80)+" ["+h.channels.join(", ")+"]").join("; "));
+          const f=ins.format||{};if(f.n_short||f.n_long)other.push("Average "+(api?"engagement":"views")+": Shorts "+nfmt(f.avg_short)+" ("+f.n_short+" videos), long "+nfmt(f.avg_long)+" ("+f.n_long+" videos)");
+          const explain=()=>"You are a senior news editor at a Gujarati digital newsroom. Explain these YouTube numbers to our video team in simple words, then say how WE can use them. Our team are journalists, not data people.\n\nGive these sections (title = section name, text = lines starting with '- '):\n1. What each number means: one plain line each for usual views, hit rate, uploads per day, Shorts share, best hours and subscribers.\n2. What stands out: 4 clear findings from the table, each with the numbers behind it.\n3. What this means for us: how a small Gujarati newsroom can use each finding.\n4. Do this week: 3 specific actions, and for each a small test we can run and what result would tell us we were wrong.\n5. Be careful: the limits of this data (sample size, views are not watch time, etc.).\n\nRules:\n- Use only the numbers below. Do not invent figures.\n- Say 'went with', never 'because'. Do not claim causes.\n- Data informs editors, it does not decide. Our editorial standards come first, so never suggest copying a viral crime or sensational video.\n- Each channel was checked on about "+days+" days of uploads; say if a sample looks small.\n\nChannel numbers:\n"+lines+(other.length?"\n\nOther numbers:\n"+other.join("\n"):"");
+          const comp=()=>"You are a senior news editor at a Gujarati digital newsroom. Using ONLY the numbers below, explain how each competitor Gujarati news channel works on YouTube and where we can win.\n\nFor each of the first 8 channels, one section (title = channel name, text = lines starting with '- '): 'How they work:' (volume, format mix, timing), 'Strong at:' , 'Weak or missing:', 'Our opening:' (one specific thing we could do differently).\nThen a last section titled 'Gaps for us' with 3 to 5 lines: formats, topics or posting times that no or few channels use well.\n\nRules:\n- Use only the numbers below. Do not invent figures or facts about the channels.\n- Say 'went with', never 'because'. If a channel has few videos in a format, say the sample is small.\n- Competitor numbers do not always transfer to us (they have TV brands behind them), so suggest tests, not certainties.\n- Never suggest copying a video; suggest our own angle.\n\nChannels (sorted by usual views):\n"+lines;
+          const ab=el("div","yai");
+          const b1=el("div","ynote"),b2=el("div","ynote");
+          b1.append(el("b",null,"🧭 What do these numbers mean?"),el("p","small","AI explains the numbers on this page in simple words and says how we can use them."),AIBAR.make(explain,"AI numbers explained",{plan:true,btn:"🧭 Explain these numbers",allLabel:"Copy all"}));
+          b2.append(el("b",null,"🕵 How are competitors working?"),el("p","small","AI writes a short profile of each channel above: how it works, where it is strong or weak, and our opening."),AIBAR.make(comp,"AI competitor profiles",{plan:true,btn:"🕵 Competitor profiles",allLabel:"Copy all"}));
+          ab.append(b1,b2);root.append(ab);}
+      }else root.append(el("div","ynote","Channel numbers appear after the next update (they need the YouTube API key to be working)."));
+    }
     const g=el("div","dgrid");
     const by={};(y.videos||[]).concat(y.shorts||[]).filter(v=>Date.now()-new Date(v.published).getTime()<=(ins.window_hours||48)*3600000).forEach(v=>{const b=by[v.channel]||(by[v.channel]={n:0,views:0});b.n++;b.views+=v.views||0;});
     const ch=Object.entries(by).sort((a,b)=>b[1].views-a[1].views).slice(0,10);
