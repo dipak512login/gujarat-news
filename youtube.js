@@ -133,7 +133,7 @@ body.yt-on h1,body.yt-on .eyebrow{color:var(--ink)}
 let ytTab="videos",ytWin=24,ytSort="score";
 const YT_WINS=[[6,"6 hours"],[24,"24 hours"],[48,"2 days"],[72,"3 days"]];
 const STYLE_COL={lallantop:"#e8590c",express:"#c4302b",bbc:"#2b2b2b",data:"#1c7ed6",feature:"#9c36b5"};
-const KIND={"Podcast":["🎙","#8b5cf6"],"Interview":["🎤","#ec4899"],"Human story":["💛","#f59e0b"],"Travel":["🧭","#06b6d4"],"Vlog":["📹","#f97316"],"Celebrity":["⭐","#e11d48"],"Creators":["😎","#6366f1"],"Farming":["🌾","#22c55e"],"Show":["📺","#3b82f6"],"Lifestyle":["✨","#14b8a6"],"Documentary":["🎞","#a16207"],"Fashion":["👗","#d946ef"],"Feature":["📰","#64748b"]};
+const KIND={"Podcast":["🎙","#8b5cf6"],"Interview":["🎤","#ec4899"],"Human story":["💛","#f59e0b"],"Travel":["🧭","#06b6d4"],"Vlog":["📹","#f97316"],"Celebrity":["⭐","#e11d48"],"Creators":["😎","#6366f1"],"Farming":["🌾","#22c55e"],"Show":["📺","#3b82f6"],"TV show":["📡","#0ea5e9"],"Lifestyle":["✨","#14b8a6"],"Documentary":["🎞","#a16207"],"Fashion":["👗","#d946ef"],"Feature":["📰","#64748b"]};
 const kmeta=k=>KIND[k]||["▶","#7c3aed"];
 function nfmt(n){if(n==null)return"n/a";if(n>=1e7)return(n/1e7).toFixed(1)+" Cr";if(n>=1e5)return(n/1e5).toFixed(1)+" L";if(n>=1e3)return(n/1e3).toFixed(1)+"K";return String(Math.round(n));}
 function dur(s){if(s==null)return"";const m=Math.floor(s/60),x=s%60;return m>=60?Math.floor(m/60)+":"+String(m%60).padStart(2,"0")+":"+String(x).padStart(2,"0"):m+":"+String(x).padStart(2,"0");}
@@ -212,7 +212,7 @@ function renderYouTube(d){
   tiles.append(tile("Videos tracked",String(all.length),(y.channels||[]).filter(c=>c.ok&&c.name).length+" channels · last "+winTxt,"#e5262b"));
   tiles.append(tile("Total views",nfmt(tv),"Across all videos and Shorts above","#1c7ed6"));
   tiles.append(tile("Fastest growing",fast?nfmt(fast.per_hour)+"/hr":"n/a",fast?fast.channel+": "+fast.title:"","#f08c00"));
-  tiles.append(tile("Stories & shows",viral.length?viral.length+" videos":"n/a",viral.length?"Top: "+viral[0].title:"None found in the last 2 days","#9c36b5"));
+  tiles.append(tile("Stories & shows",viral.length?viral.length+" videos":"n/a",viral.length?"Top: "+viral[0].title:"None found in the last 7 days","#9c36b5"));
   const tt=(ins.topics||[])[0];
   tiles.append(tile("Hottest topic",tt?tt.topic:"n/a",tt?tt.videos+" videos · "+nfmt(tt.score)+(api?" engagement":" views"):"","#2f9e44"));
   root.append(tiles);
@@ -244,7 +244,7 @@ function renderYouTube(d){
     if(!topS.length)root.append(el("div","ynote","No Shorts found in this time window. Try a longer one above."));
     const g=el("div","hs");topS.forEach((v,n)=>g.append(shortCard(v,n)));root.append(g);
   }else if(ytTab==="viral"){
-    root.append(head("Gujarati stories & shows","Hand-picked Gujarati podcasts, interviews, travel, vlogs, celebrities, farming and creators (50,000+ subscribers each). Last 2 days, only videos with real viewership, fastest growing first. See what young Gujarat likes, then make our own version."));
+    root.append(head("Gujarati stories & shows","Hand-picked Gujarati podcasts, interviews, travel, vlogs, celebrities, farming and creators (50,000+ subscribers each). Last 7 days, only videos with real viewership (small channels only if a video beats their usual by 3×), fastest growing first. Includes feature shows from the Gujarati news channels. See what young Gujarat likes, then make our own version."));
     if(ins.viral_note)root.append(el("div","ynote",ins.viral_note));
     const fm=[...new Set(viral.map(v=>v.format).filter(Boolean))];
     if(window.ytFmt&&!fm.includes(window.ytFmt))window.ytFmt="";

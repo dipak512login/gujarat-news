@@ -1,8 +1,8 @@
 {
- "_help": "Gujarati channels for the 'Stories & shows' tab (human stories, podcasts, interviews, documentaries, lifestyle, vlogs). Only these channels are checked. Add a channel by its @handle (handle) or its id starting with UC (channel_id). A channel with fewer subscribers than min_subs is skipped. A video needs min_views views within the last 48 hours. If the tab says a channel was not found, add its channel_id here.",
+ "_help": "Gujarati channels for the 'Stories & shows' tab. Add a channel by @handle (handle) or id starting with UC (channel_id). Channels with at least min_subs subscribers need min_views views; smaller channels (small_subs to min_subs) are shown only if a video gets 3 times that channel's usual views. 'shows': true marks a news channel: only its feature shows (interviews, documentaries, stories) are picked, using show_queries, and it needs show_min_views views. hours is how far back to look.",
  "min_subs": 50000,
  "min_views": 5000,
- "hours": 48,
+ "hours": 168,
  "channels": [
   {
    "name": "Jalso Podcasts",
@@ -455,6 +455,120 @@
    "handle": "raghavthakkarcomedy",
    "kind": "Creators",
    "keep_all": true
+  },
+  {
+   "name": "TV9 Gujarati",
+   "channel_id": "UCeJWZgSMlzqYEDytDnvzHnw",
+   "expect": "tv9 gujarati",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "ABP Asmita",
+   "channel_id": "UC3C6_1ETXfE807LltDbKYxg",
+   "expect": "asmita",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "VTV Gujarati",
+   "channel_id": "UCMX41X1am8oYxT336dqk4sA",
+   "expect": "vtv",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "News18 Gujarati",
+   "channel_id": "UCqfX_f4rBbPhq_KESE4saCA",
+   "expect": "news18 gujarati",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "Zee 24 Kalak",
+   "channel_id": "UCkNL_TQio--h85-14lUVY3A",
+   "expect": "24 kalak",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "Sandesh News",
+   "channel_id": "UCiAH2s_M6nPfGZk-PpfyPkg",
+   "expect": "sandesh",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "GSTV",
+   "channel_id": "UCR6arqcGnmild76MuXQjezA",
+   "expect": "gstv",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "Gujarat Tak",
+   "channel_id": "UCwPAS11WSOQvZh5RA36Wr-Q",
+   "expect": "gujarat tak",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "Navajivan News",
+   "channel_id": "UCPe3RQBKQG1DB4DhV7GdYzg",
+   "expect": "navajivan",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "Trishul News",
+   "channel_id": "UC8kArvgS1w1uWxCcEO25ZXA",
+   "expect": "trishul",
+   "kind": "TV show",
+   "shows": true,
+   "keep_all": true
+  },
+  {
+   "name": "Khajur Bhai",
+   "search": "Khajur Bhai Gujarati",
+   "handle": "KhajurBhai",
+   "kind": "Creators",
+   "keep_all": true,
+   "expect": "khajur"
+  },
+  {
+   "name": "Dhaval Domadiya",
+   "search": "Dhaval Domadiya Gujarati",
+   "handle": "dhavaldomadiya",
+   "kind": "Creators",
+   "keep_all": true,
+   "expect": "dhaval"
+  },
+  {
+   "name": "PagalGujju",
+   "search": "PagalGujju Gujarati",
+   "handle": "PagalGujju2",
+   "kind": "Creators",
+   "keep_all": true,
+   "expect": "pagalgujju"
+  },
+  {
+   "name": "JD Gujarati",
+   "search": "JD Gujarati human stories",
+   "kind": "Human story",
+   "keep_all": true,
+   "expect": "jd gujarati"
   }
- ]
+ ],
+ "small_subs": 10000,
+ "show_min_views": 8000,
+ "show_queries": "ઇન્ટરવ્યૂ | ડોક્યુમેન્ટરી | કહાણી | ગ્રાઉન્ડ રિપોર્ટ | સંઘર્ષ | પોડકાસ્ટ | વિશેષ કાર્યક્રમ | special report | interview | documentary | podcast"
 }

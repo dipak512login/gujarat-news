@@ -365,6 +365,28 @@ def load_story_cfg():
     c["channels"] = [x for x in c.get("channels", []) if x.get("name") and (x.get("channel_id") or x.get("handle") or x.get("search")) and x.get("enabled", True)]
     return c
 
+SHOW_CACHE = "story_shows.json"
+
+def show_ids(channel_id, cfg, key, now, hours):
+    """Feature-show videos of a news channel. One search per channel, repeated at most every 12 hours (a search costs 100 quota units)."""
+    path = os.path.join(RUNCACHE, SHOW_CACHE)
+    try:
+        cache = json.load(open(path, encoding="utf-8"))
+    except Exception:
+        cache = {}
+    ent = cache.get(channel_id)
+    if ent and now - iso(ent["at"]) < timedelta(hours=12) and ent.get("q") == cfg.get("show_queries"):
+        return ent["ids"]
+    after = (now - timedelta(hours=hours)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    r = yt_api("search", {"part": "id", "type": "video", "channelId": channel_id, "q": cfg.get("show_queries", ""), "order": "viewCount",
+                          "publishedAfter": after, "maxResults": 25}, key)
+    ids = [i["id"]["videoId"] for i in r.get("items", []) if i.get("id", {}).get("videoId")]
+    cache[channel_id] = {"at": now.isoformat(), "q": cfg.get("show_queries"), "ids": ids}
+    os.makedirs(RUNCACHE, exist_ok=True)
+    with _lock:
+        json.dump(cache, open(path, "w", encoding="utf-8"), ensure_ascii=False)
+    return ids
+
 def story_one(ch, cfg, key, now, ids):
     """One curated channel: checks its size, then keeps its recent videos that are real stories/shows and clearly popular."""
     st = {"name": ch["name"], "kind": ch.get("kind", ""), "ok": False, "error": "", "subs": None, "count": 0, "real": ""}
@@ -377,14 +399,20 @@ def story_one(ch, cfg, key, now, ids):
         stats = first_item(yt_api("channels", {"part": "statistics", "id": info["id"]}, key)) or {}
         cs = stats.get("statistics", {})
         st["subs"] = None if cs.get("hiddenSubscriberCount") else int(cs.get("subscriberCount", 0))
+        small = False
         if st["subs"] is not None and st["subs"] < cfg.get("min_subs", 50000):
-            st["error"] = f"skipped: only {st['subs']:,} subscribers (minimum {cfg.get('min_subs', 50000):,})"
-            return out, st
-        up = info["contentDetails"]["relatedPlaylists"]["uploads"]
-        pl = yt_api("playlistItems", {"part": "contentDetails", "playlistId": up, "maxResults": 25}, key)
-        vids = [it["contentDetails"]["videoId"] for it in pl.get("items", [])]
+            if st["subs"] < cfg.get("small_subs", 10000):
+                st["error"] = f"skipped: only {st['subs']:,} subscribers (minimum {cfg.get('small_subs', 10000):,})"
+                return out, st
+            small = True                                  # small channel: only clear hits count (3x its usual views)
+        hours = cfg.get("hours", 168)
+        if ch.get("shows"):                               # news channel: it uploads hundreds a day, so search only its feature shows (cached 12 h)
+            vids = show_ids(info["id"], cfg, key, now, hours)
+        else:
+            up = info["contentDetails"]["relatedPlaylists"]["uploads"]
+            pl = yt_api("playlistItems", {"part": "contentDetails", "playlistId": up, "maxResults": 50}, key)
+            vids = [it["contentDetails"]["videoId"] for it in pl.get("items", [])]
         rows = yt_api("videos", {"part": "snippet,statistics,contentDetails", "id": ",".join(vids)}, key).get("items", []) if vids else []
-        hours = cfg.get("hours", 48)
         old = sorted(int(v.get("statistics", {}).get("viewCount", 0)) for v in rows
                      if (parse_date(v["snippet"].get("publishedAt", "")) or now) < now - timedelta(hours=72))
         base = old[len(old) // 2] if len(old) >= 3 else None            # this channel's usual views for a video
@@ -404,7 +432,13 @@ def story_one(ch, cfg, key, now, ids):
                 continue
             views = int(s.get("viewCount", 0))
             ratio = round(views / base, 1) if base else None
-            if views < cfg.get("min_views", 5000) and not (ratio and ratio >= 2.5 and views >= 3000):
+            if ch.get("shows"):
+                if views < cfg.get("show_min_views", 8000):
+                    continue
+            elif small:
+                if not (ratio and ratio >= 3 and views >= 3000):
+                    continue
+            elif views < cfg.get("min_views", 5000) and not (ratio and ratio >= 2.5 and views >= 3000):
                 continue
             age_h = max(0.5, (now - d).total_seconds() / 3600)
             label = fmt if fmt in ("Documentary", "Interview", "Fashion") else (ch.get("kind") or fmt)
@@ -454,7 +488,7 @@ def viral_block(key, news_names, now):
             if len(items) == 48:
                 break
         bad = [c["name"] for c in chans if not c["ok"] and "skipped" not in c["error"]]
-        note = ("" if items else f"No popular Gujarati story or show videos in the last {cfg.get('hours', 48)} hours from the {len(chans)} channels checked.")
+        note = ("" if items else f"No popular Gujarati story or show videos in the last {cfg.get('hours', 168) // 24} days from the {len(chans)} channels checked.")
         if bad:
             note = (note + " " if note else "") + f"{len(bad)} channel(s) could not be found - see the list below and add their channel_id in story_channels.json."
         os.makedirs(RUNCACHE, exist_ok=True)
