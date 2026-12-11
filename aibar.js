@@ -25,6 +25,8 @@ const st=document.createElement("style");st.textContent=css;document.head.append
 function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
 let CFG=null;
 fetch("ai_config.json?"+Date.now()).then(r=>r.ok?r.json():null).then(c=>{CFG=c||{};}).catch(()=>{CFG={};});
+function gl(s){try{return [...new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)].length;}catch(e){return [...s.replace(/\p{M}/gu,"")].length;}}
+function addCounts(t){return t.split("\n").map(l=>/^\s*-\s/.test(l)?l.replace(/\s*\[\d+\s*chars?\]\s*$/i,"")+"  ["+gl(l.replace(/^\s*-\s*/,"").replace(/\s*\[\d+\s*chars?\]\s*$/i,""))+" chars]":l).join("\n");}
 function parseResult(t){t=String(t||"").trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
   try{const a=JSON.parse(t);const arr=Array.isArray(a)?a:(a.versions||a.items||[a]);return arr.map(x=>typeof x==="string"?{text:x,why:""}:{text:Array.isArray(x.text)?x.text.map(y=>"- "+y).join("\n"):String(x.text||x.headline||x.version||""),why:String(x.why||x.reason||""),title:String(x.title||x.section||"")}).filter(x=>x.text);}catch(e){}
   return t?[{text:t,why:""}]:[];}
@@ -44,7 +46,8 @@ window.AIBAR={make:function(getPrompt,label,opts){opts=opts||{};
       if(!ok||j.error){msg.textContent=j.busy?j.error:"AI helper problem: "+(j.error||"unknown");return;}
       const items=parseResult(j.result);if(!items.length){msg.textContent="The AI sent nothing back. Try again.";return;}
       if(opts.plan){const all=el("button","all",opts.allLabel||"Copy whole plan");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="Copied";setTimeout(()=>all.textContent=opts.allLabel||"Copy whole plan",1500);});};res.append(all);}
-      items.slice(0,opts.plan?12:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));
+      if(opts.count)items.forEach(it=>{it.text=addCounts(it.text);});
+      items.slice(0,opts.plan?14:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));
         const c=el("button",null,"Copy");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="Copied";setTimeout(()=>c.textContent="Copy",1500);});};v.append(c);res.append(v);});
       msg.textContent="AI drafts. Check every fact before you use them.";
     }).catch(()=>{msg.textContent="Could not reach the AI helper. Check your internet and try again.";}).finally(()=>{go.disabled=false;go.textContent=BT;});};

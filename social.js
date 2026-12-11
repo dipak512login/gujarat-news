@@ -30,9 +30,9 @@ const css=`
 .sp-note b{color:var(--ink)}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
-const PLAT={fb:{name:"Facebook post",col:"#1877f2",tags:2,emoji:3,hook:125,ph:"Paste your Facebook post text here..."},
-            ig:{name:"Instagram post",col:"#c13584",tags:5,emoji:5,hook:125,ph:"Paste your Instagram caption here..."},
-            reel:{name:"Reel",col:"#e8590c",tags:4,emoji:3,hook:100,ph:"Paste your Reel caption here..."}};
+const PLAT={fb:{name:"Facebook post",col:"#1877f2",tags:2,emoji:3,hook:125,ph:"Paste the article text, key facts or your draft post here..."},
+            ig:{name:"Instagram post",col:"#c13584",tags:5,emoji:5,hook:125,ph:"Paste the article text, key facts or your draft caption here..."},
+            reel:{name:"Reel",col:"#e8590c",tags:4,emoji:3,hook:100,ph:"Paste the article text, key facts or your draft caption here..."}};
 let sPlat="fb",sText="",sScript="";
 function vlen(s){try{return [...new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)].length;}catch(e){return [...s.replace(/\p{M}/gu,"")].length;}}
 const isGu=s=>/[઀-૿]/.test(s);
@@ -42,7 +42,7 @@ function render_(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="Paste a Facebook post, Instagram caption or Reel caption. AI writes better versions you can copy.";
   const root=el("div","sp"),P=PLAT[sPlat];root.style.setProperty("--pc",P.col);
-  root.append(el("h2",null,"Post helper"),el("p","sp-sub","Works in Gujarati and English. Press Make my post better and AI writes short, medium and question-ending versions. Check the facts before you post."));
+  root.append(el("h2",null,"Post helper"),el("p","sp-sub","Works in Gujarati and English. Press Make my post better and AI writes copy made for the platform you picked: Facebook teasers, Instagram cover headlines, caption and hashtags, or Reel hooks. Check the facts before you post."));
   const tabs=el("div","sp-tabs");
   Object.keys(PLAT).forEach(k=>{const b=el("button",null,PLAT[k].name);b.type="button";b.style.setProperty("--pc",PLAT[k].col);b.setAttribute("aria-pressed",String(k===sPlat));b.onclick=()=>{sPlat=k;render();};tabs.append(b);});
   root.append(tabs);
@@ -51,10 +51,15 @@ function render_(){
   const ta=document.createElement("textarea");ta.className="sp-in";ta.placeholder=P.ph;ta.value=sText;left.append(ta);
   let sc=null;
   if(sPlat==="reel"){left.append(el("label","sp-lab","Spoken script (optional)"));left.firstChild;sc=document.createElement("textarea");sc.className="sp-in s";sc.placeholder="Paste what will be said in the video. We estimate how long it runs and check the first seconds.";sc.value=sScript;left.append(sc);}
-  const aiPrompt=()=>{const t=ta.value.trim(),sp=sc?sc.value.trim():"";if(!t&&!sp)return"";
-    const plat={fb:"a Facebook post for a Gujarati news page",ig:"an Instagram caption for a Gujarati news page",reel:"a Reel caption and a short spoken script for a Gujarati news page"}[sPlat];
-    return "You are a social media editor at a Gujarati newsroom. Improve "+plat+".\n\nRules:\n- Keep the language of the original (Gujarati stays Gujarati).\n- Lead with the news in the first line. First "+P.hook+" characters must make sense alone.\n- Use only facts in the original. Do not invent names, numbers, quotes or places.\n- No engagement bait (no like/share/tag/comment-to-win), no clickbait, no ALL CAPS.\n- Calm, accurate tone. No emojis beyond "+P.emoji+".\n- "+(sPlat==="reel"?"Also give a spoken script of about 20 to 40 seconds (about 50 to 90 words), with the main fact in the first sentence.":"Add at most "+P.tags+" relevant hashtags at the end.")+"\n\nGive 3 versions: short, medium and one that ends with a genuine question for readers. Then list what you changed.\n\nOriginal text:\n"+t+(sp?"\n\nOriginal spoken script:\n"+sp:"");};
-  if(window.AIBAR)left.append(AIBAR.make(aiPrompt,"AI post rewrite",{btn:"📣 Make my post better"}));
+  const aiPrompt=()=>{const t=ta.value.trim().slice(0,3800),sp=sc?sc.value.trim().slice(0,1200):"";if(!t&&!sp)return"";
+    const core="You are a social media editor at a Gujarati digital newsroom and an audience-growth strategist. Turn the news details below into high-performing, platform-native copy.\n\nCORE RULES:\n1. Platform-native psychology: adapt the hook, pacing and call to action to this platform only.\n2. Zero cheap clickbait: build curiosity and stakes, but keep every claim 100% faithful to the facts given. Do not invent names, numbers, quotes or places.\n3. Scannable: short lines, natural conversational phrasing for mobile.\n4. Write in the same language as the original (Gujarati stays Gujarati, English stays English).\n5. No engagement bait: never write 'Click the link below', 'Comment YES', 'tag a friend' or 'like and share'.\n\n";
+    const out="\n\nFormat: each option or item below is its own section (title = its name, for example 'Option A: The Curiosity Gap'). Inside a section put each line of copy on its own line starting with '- '.";
+    const D={
+      fb:"DELIVERABLE: FACEBOOK LINK TEASERS (3 options). Goal: drive clicks to the website without engagement-bait.\n- Option A (The Curiosity Gap): 2 to 3 short sentences that set up an intriguing shift or hidden detail and stop right before the payoff.\n- Option B (Direct Stakes / Utility): 1 to 2 punchy lines on why this matters to the reader's daily life, wallet or city.\n- Option C (Discussion Starter): a conversational observation followed by one open, non-spammy question.\nEach teaser under 45 words.",
+      ig:"DELIVERABLE: INSTAGRAM FEED / CAROUSEL COPY. Goal: stop the scroll and earn saves and shares.\n- Cover Headline: 3 options, each 6 to 8 words, bold and punchy, to sit on a news graphic (one section, 3 lines).\n- Caption Hook: the first 125 characters, which must hook before the '...more' cut-off (give 2 options).\n- Caption Body: 3 to 4 short bullet points or micro-paragraphs with the core facts, ending with a subtle call to action such as 'Save this for later'.\n- Hashtags: 5 to 7 niche, location and topic tags, no generic spam tags.",
+      reel:"DELIVERABLE: INSTAGRAM REEL HOOKS AND TEASER. Goal: maximise 3-second retention, watch time and shares.\n- On-Screen Text Hook: 3 options, 4 to 7 words each, for the first 3 seconds (conflict, surprise or direct impact).\n- Spoken Opening Line: 3 options, one natural high-energy sentence for the anchor or voiceover in the first 3 seconds.\n- Reel Caption: 1 to 2 punchy lines that carry the tension, plus 4 to 5 targeted hashtags.\n"+(sp?"- Also tighten the spoken script I give you (about 20 to 40 seconds, main fact first) as one more section.\n":"")};
+    return core+D[sPlat]+out+"\n\nARTICLE DETAILS:\n"+t+(sp?"\n\nSpoken script so far:\n"+sp:"");};
+  if(window.AIBAR)left.append(AIBAR.make(aiPrompt,"AI post copy",{btn:"📣 Make my post better",plan:true,allLabel:"Copy all"}));
   right.append(out);wrap.append(left,right);root.append(wrap);
   page.append(root);
   const draw=()=>{
