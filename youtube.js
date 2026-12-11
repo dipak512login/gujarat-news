@@ -26,6 +26,7 @@ const css=`
 .ytf{display:flex;flex-wrap:wrap;gap:6px 8px;margin:0 0 14px;align-items:center}
 .ytf button{font-size:14px;font-weight:500;padding:4px 13px}
 .ytf button[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.yai{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin:0 0 16px;align-items:start}
 .ytf .sp{width:1px;height:22px;background:var(--line);margin:0 4px}
 .yh{display:flex;align-items:baseline;gap:10px;margin:4px 0 4px}
 .yh h2{margin:0;font-family:var(--serif);font-size:23px}
@@ -252,6 +253,18 @@ function renderYouTube(d){
       const cnt=k=>viral.filter(v=>!k||v.format===k).length;
       [["","All"]].concat(fm.sort((x,y)=>cnt(y)-cnt(x)).map(f=>[f,f])).forEach(([k,l])=>{const m=kmeta(k);const b=el("button",null,(k?m[0]+" ":"🔥 ")+l+" "+cnt(k));b.type="button";if(k)b.style.setProperty("--kc",m[1]);b.setAttribute("aria-pressed",String((window.ytFmt||"")===k));b.onclick=()=>{window.ytFmt=k;render()};row.append(b);});
       root.append(row);}
+    if(window.AIBAR&&viral.length){
+      const top=viral.slice().sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,20);
+      const lines=top.map((v,i)=>(i+1)+". "+String(v.title).slice(0,100)+" | "+v.channel+" | "+(v.format||"Video")+" | "+nfmt(v.views)+" views"+(v.vs_avg&&v.vs_avg>=1.5?" | "+v.vs_avg+"x channel usual":"")).join("\n");
+      const stat={};viral.forEach(v=>{const k=v.format||"Video";const o=stat[k]||(stat[k]={n:0,views:0,fire:0});o.n++;o.views+=v.views||0;if(v.vs_avg&&v.vs_avg>=1.5)o.fire++;});
+      const stxt=Object.keys(stat).sort((a,b)=>stat[b].n-stat[a].n).map(k=>k+": "+stat[k].n+" videos, average "+nfmt(Math.round(stat[k].views/stat[k].n))+" views, "+stat[k].fire+" beat their channel usual by 1.5x or more").join("\n");
+      const ideas=()=>"You are a senior news editor at a Gujarati digital newsroom. Below are Gujarati YouTube stories and shows that did well in the last 7 days (title | channel | format | views).\n\nSuggest 6 video or show ideas OUR team could make. For each idea, title = a ready title in Gujarati (add an English line in the text); text = lines starting with '- ': 'Format:' (podcast, interview, human story, travel, explainer, short and so on), 'Angle:' (what is new or ours), 'Guest or place:' (the kind of guest or location to look for), 'Why it should work:' (point to a pattern in the list), 'Make it ours:' (how it differs from the videos listed).\n\nRules:\n- Ideas must be original versions, never a copy of a listed video.\n- Use only what is in the list. Do not invent numbers, names or events.\n- Prefer human stories, real people, local relevance and clear promises. No clickbait.\n\nVideos:\n"+lines;
+      const week=()=>"You are a senior news editor at a Gujarati digital newsroom. Write a short weekly note for our video team on what is working on Gujarati YouTube, using ONLY the numbers and videos below (last 7 days).\n\nGive exactly these sections (title = section name, text = lines starting with '- '):\n1. What is working: 3 clear patterns (topics, formats, titles, length of promise), each backed by a listed video.\n2. Formats up: formats that beat their channel usual or lead on views.\n3. Formats weak or missing: formats with few videos or low views, and say if the sample is too small to judge.\n4. Do this week: 3 specific actions for our team.\n\nRules: keep every line short. Do not invent figures. If the data is thin, say so.\n\nFormat summary:\n"+stxt+"\n\nTop videos:\n"+lines;
+      const ab=el("div","yai");
+      const b1=el("div","ynote"),b2=el("div","ynote");
+      b1.append(el("b",null,"💡 What should we make?"),el("p","small","AI reads the top "+top.length+" videos below and suggests 6 original ideas for our team."),AIBAR.make(ideas,"AI video ideas",{plan:true,btn:"💡 Ideas for us",allLabel:"Copy all ideas"}));
+      b2.append(el("b",null,"📊 This week's pattern note"),el("p","small","A short summary of which topics and formats are beating their channel average."),AIBAR.make(week,"AI weekly note",{plan:true,btn:"📊 Weekly pattern note",allLabel:"Copy the note"}));
+      ab.append(b1,b2);root.append(ab);}
     const list=viral.filter(v=>!window.ytFmt||v.format===window.ytFmt);
     const g=el("div","ygrid");list.forEach((v,n)=>g.append(videoCard(v,n,{cat:true,hot:n<3})));root.append(g);
     const chs=ins.viral_channels||[];
