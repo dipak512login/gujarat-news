@@ -102,6 +102,17 @@ def weather_om():
     return out
 
 
+def clean_nums(x):
+    """JSON from Python can hold NaN, which browsers cannot read. Turn any NaN or infinity into null."""
+    if isinstance(x, float) and (x != x or x in (float("inf"), float("-inf"))):
+        return None
+    if isinstance(x, dict):
+        return {k: clean_nums(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [clean_nums(v) for v in x]
+    return x
+
+
 def build_desk():
     import fetch_news as F
     try:
@@ -125,6 +136,7 @@ def build_desk():
     if out["markets"] or out["weather"]:
         os.makedirs(F.RUNCACHE, exist_ok=True)
         json.dump(out, open(os.path.join(F.RUNCACHE, CACHE), "w", encoding="utf-8"), ensure_ascii=False)
+    out = clean_nums(out)
     os.makedirs("site", exist_ok=True)
     json.dump(out, open("site/desk.json", "w", encoding="utf-8"), ensure_ascii=False)
     shutil.copy("desk.js", "site/desk.js")

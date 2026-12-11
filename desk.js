@@ -39,7 +39,7 @@ function ist(t){try{return new Date(t*1000).toLocaleString("en-IN",{timeZone:"As
 function mk(parent,tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;parent.append(e);return e;}
 function build(d){
   const root=document.createElement("div");root.className="desk";
-  if((d.markets||[]).length){
+  safe(root,()=>{if((d.markets||[]).length){
     const box=mk(root,"section","dk-box");const h=mk(box,"h4",null,"📈 Markets");
     const last=Math.max(...d.markets.map(m=>m.time||0));mk(h,"em",null,(d.markets_stale?"old data · ":"")+"last trade "+ist(last)+" IST");
     const g=mk(box,"div","dk-mk");
@@ -49,8 +49,8 @@ function build(d){
     draw(d.markets.filter(m=>m.kind!=="stock"));
     d.markets.filter(m=>m.kind==="stock").forEach(m=>{const cls=m.pct>0.005?"up":m.pct<-0.005?"dn":"fl";const q=mk(g,"div","dk-q "+cls);mk(q,"div","n",m.name);mk(q,"div","p","₹"+fmt(m.price,2));mk(q,"div","c",(m.pct>0?"▲ +":m.pct<0?"▼ ":"")+fmt(m.pct,2)+"%");});
     mk(box,"div","dk-note","Delayed Yahoo Finance prices; verify on BSE/NSE before publishing. Gold and silver are international dollar rates, not Indian city rates.");
-  }
-  if((d.weather||[]).length){
+  }});
+  safe(root,()=>{if((d.weather||[]).length){
     const box=mk(root,"section","dk-box");const h=mk(box,"h4",null,"🌤 હવામાન અને હવાની ગુણવત્તા · આજે");mk(h,"em",null,(d.weather_stale?"જૂનો ડેટા · ":"")+"Data: gujarathavaman.in · Open-Meteo");
     const go=mk(h,"a","dk-go","ગુજરાત હવામાન ↗");go.href=GH;go.target="_blank";go.rel="noopener noreferrer";go.title="gujarathavaman.in પર જિલ્લાવાર આગાહી અને સત્તાવાર ચેતવણી";
     const g=mk(box,"div","dk-wx");
@@ -59,21 +59,27 @@ function build(d){
       c.title="ગુજરાત હવામાન પર જુઓ · "+(w.sky_gu||WX[w.code]||"")+(w.max!=null?" · "+Math.round(w.min)+"–"+Math.round(w.max)+"°C":"")+(w.rain!=null?" · વરસાદની શક્યતા "+w.rain+"%":"")+(a?" · air: "+a[0]:"")+(w.alert_gu?" · ચેતવણી: "+w.alert_gu:"");
       if(w.alert>=2)mk(c,"div","s","⚠ "+(w.alert_gu||"ચેતવણી")).style.color=w.alert>=3?"#dc2626":"#b45309";
       else if(w.rain!=null&&w.rain>=40||[61,63,65,80,81,82,95,96,99].includes(w.code))mk(c,"div","s",(w.sky_gu||WX[w.code]||"Rain")+(w.rain!=null?" "+w.rain+"%":""));});
-  }
+  }});
   const lb=mk(root,"section","dk-box");mk(lb,"h4",null,"🔗 Quick links for reporters");
   const ln=mk(lb,"div","dk-ln");LINKS.forEach(([t,u])=>{const a=mk(ln,"a",null,t);a.href=u;a.target="_blank";a.rel="noopener noreferrer";});
   return root;
 }
-let data=null,tried=false;
-function load(){if(tried)return;tried=true;fetch("desk.json?"+Date.now()).then(r=>r.ok?r.json():null).then(d=>{data=d;if(d&&window.state&&state.view==="top")render();}).catch(()=>{});}
+let data=null,tried=false,loadErr="";
+function load(){if(tried)return;tried=true;fetch("desk.json?"+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("desk.json HTTP "+r.status);return r.json();}).then(d=>{data=d;if(window.state&&state.view==="top")render();}).catch(e=>{loadErr=String(e&&e.message||e);if(window.state&&state.view==="top")render();});}
+function safe(root,fn){try{fn();}catch(e){const n=document.createElement("div");n.className="dk-note";n.textContent="Panel part could not be drawn: "+String(e&&e.message||e);root.append(n);}}
 const base=window.render;
 window.render=function(){
   base();
   load();
   try{
-    if(state.view!=="top"||!data)return;
+    if(state.view!=="top")return;
     const lead=document.querySelector("#page .front-top .lead");
-    if(lead&&!lead.querySelector(".desk"))lead.append(build(data));
-  }catch(e){}
+    if(!lead||lead.querySelector(".desk"))return;
+    if(loadErr){const w=document.createElement("div");w.className="desk";const n=document.createElement("div");n.className="dk-note";n.textContent="Markets and weather could not load: "+loadErr;w.append(n);lead.append(w);return;}
+    if(!data)return;
+    lead.append(build(data));
+  }catch(e){
+    try{const lead=document.querySelector("#page .front-top .lead");if(lead&&!lead.querySelector(".desk")){const w=document.createElement("div");w.className="desk";const n=document.createElement("div");n.className="dk-note";n.textContent="Markets and weather panel error: "+String(e&&e.message||e);w.append(n);lead.append(w);}}catch(x){}
+  }
 };
 })();
