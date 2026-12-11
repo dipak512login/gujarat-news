@@ -50,7 +50,7 @@ function renderPicks(root){
   if(window.AIBAR){
     const cand=p.slice(0,18);
     const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Below are today's candidate stories (from many outlets) for Google Discover. Choose the 8 best for OUR audience in Gujarat and write what we should do with each.\n\nWhat Discover rewards: a human angle, a clear answer or explainer, everyday interest, local relevance, a strong original image. Grim crime, routine politics and press-note stories do poorly.\n\nFor each of your 8 picks, in order of strength, give: title = the original headline exactly as listed; text = three lines starting with '- ': 'Why:' (one line), 'Our headline:' (35 to 85 characters, same language as the original), 'Image:' (what photo to use or shoot).\n\nRules: use only facts in the listed headline. Do not invent details. If a story needs checking before we run it, say so in Why.\n\nCandidates (score = our rule score, outlets = how many covered it):\n"+cand.map((x,i)=>(i+1)+". "+x.title.slice(0,120)+" ["+(KIND[x.kind]||x.kind)+", "+x.outlets+" outlet"+(x.outlets>1?"s":"")+", score "+x.score+"]").join("\n");
-    const bx=el("div","dsc-box");bx.append(el("b",null,"Ask AI to choose"),el("p","small","AI reads the top "+cand.length+" stories below and picks the 8 best for Discover, with a headline and image idea for each. It is an editor's opinion, not Google data."),AIBAR.make(pk,"AI picks",{plan:true,allLabel:"Copy all picks"}));root.append(bx);
+    const bx=el("div","dsc-box");bx.append(el("b",null,"Let AI choose"),el("p","small","AI reads the top "+cand.length+" stories below and picks the 8 best for Discover, with a headline and image idea for each. It is an editor's opinion, not Google data."),AIBAR.make(pk,"AI picks",{plan:true,allLabel:"Copy all picks",btn:"⭐ Pick for me"}));root.append(bx);
   }
   const g=el("div","dsc-grid");
   p.forEach(x=>{
@@ -66,12 +66,12 @@ function renderPicks(root){
   root.append(g);
 }
 function renderChecker(root){
-  root.append(el("h2",null,"Headline helper"),el("p","dsc-sub","Paste a headline in Gujarati or English, then press the orange button. AI writes five Discover-friendly versions, each with a one-line reason."));
+  root.append(el("h2",null,"Headline helper"),el("p","dsc-sub","Paste a headline in Gujarati or English, then press Improve my headline. AI writes five Discover-friendly versions, each with a one-line reason."));
   const box=el("div","dsc-box"),ta=document.createElement("textarea");ta.className="dsc-in";ta.placeholder="Paste your headline here...";ta.value=dText;
   const cnt=el("div","small");
   const aiPrompt=()=>{const t=ta.value.trim();if(!t)return"";
     return "You are a senior sub-editor at a Gujarati digital newsroom. Rewrite the headline below for Google Discover.\n\nRules:\n- Write in the same language as the headline (Gujarati stays Gujarati).\n- 35 to 85 characters, plain and specific, the key fact first.\n- Name the place or the person when the original does.\n- No clickbait, no ALL CAPS, no hype words, no question that hides the answer.\n- Use only facts that are in the original. Do not invent names, numbers or quotes.\n\nGive 5 versions, each with a one-line reason. Put your best pick first.\n\nOriginal headline: "+t;};
-  box.append(ta,cnt,window.AIBAR?AIBAR.make(aiPrompt,"AI headline rewrite"):el("p",null,"The AI bar did not load. Refresh the page."));root.append(box);
+  box.append(ta,cnt,window.AIBAR?AIBAR.make(aiPrompt,"AI headline rewrite",{btn:"✍ Improve my headline"}):el("p",null,"The AI bar did not load. Refresh the page."));root.append(box);
   const draw=()=>{dText=ta.value;const n=vlen(ta.value.trim());cnt.textContent=n?n+" characters (about 35 to 85 works well on Discover)":"";};
   ta.addEventListener("input",draw);draw();
   const d=el("details","dsc-box dsc-rules");d.append(el("summary",null,"Discover rules in one minute"));
@@ -91,7 +91,7 @@ function renderAudit(root){
   if(window.AIBAR){
     const arts=a.articles.slice(0,12);
     const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Review our own recent article headlines for Google Discover. For each headline give an honest verdict and a better version.\n\nFor each headline: title = the original headline exactly; text = three lines starting with '- ': 'Verdict:' (Strong, OK or Weak, with one reason), 'Better headline:' (35 to 85 characters, same language, key fact first, no clickbait), 'Image idea:' (what lead image would suit it).\n\nRules: use only facts in the headline. Do not invent details. The technical checks (image size, dates, structured data) are done separately, so judge only the headline and image idea.\n\nHeadlines:\n"+arts.map((x,i)=>(i+1)+". "+String(x.title||x.url).slice(0,140)).join("\n");
-    const bx=el("div","dsc-box");bx.append(el("b",null,"Ask AI about our headlines"),el("p","small","The technical checks below are exact. This adds an editor's opinion on the headline and lead image of our latest "+arts.length+" articles."),AIBAR.make(pk,"AI headline review",{plan:true,allLabel:"Copy all"}));root.append(bx);
+    const bx=el("div","dsc-box");bx.append(el("b",null,"Ask AI about our headlines"),el("p","small","The technical checks below are exact. This adds an editor's opinion on the headline and lead image of our latest "+arts.length+" articles."),AIBAR.make(pk,"AI headline review",{plan:true,allLabel:"Copy all",btn:"🔎 Check and suggest"}));root.append(bx);
   }
   const sum=el("div","dsc-box");sum.append(el("b",null,"Average score "+a.avg+" across "+a.checked+" latest articles"));
   if((a.common||[]).length){const ul=el("ul","dsc-ck");a.common.forEach(f=>{const li=el("li");li.append(el("span","no","✗"),el("span",null,f.label+" — failing on "+f.count+" of "+a.checked));li.append(el("span","small",f.fix));ul.append(li);});sum.append(el("div","small","Fix these first:"),ul);}

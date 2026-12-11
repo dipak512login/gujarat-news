@@ -42,7 +42,7 @@ function render_(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="Paste a Facebook post, Instagram caption or Reel caption. AI writes better versions you can copy.";
   const root=el("div","sp"),P=PLAT[sPlat];root.style.setProperty("--pc",P.col);
-  root.append(el("h2",null,"Post helper"),el("p","sp-sub","Works in Gujarati and English. Press the orange button and AI writes short, medium and question-ending versions. Check the facts before you post."));
+  root.append(el("h2",null,"Post helper"),el("p","sp-sub","Works in Gujarati and English. Press Make my post better and AI writes short, medium and question-ending versions. Check the facts before you post."));
   const tabs=el("div","sp-tabs");
   Object.keys(PLAT).forEach(k=>{const b=el("button",null,PLAT[k].name);b.type="button";b.style.setProperty("--pc",PLAT[k].col);b.setAttribute("aria-pressed",String(k===sPlat));b.onclick=()=>{sPlat=k;render();};tabs.append(b);});
   root.append(tabs);
@@ -54,7 +54,7 @@ function render_(){
   const aiPrompt=()=>{const t=ta.value.trim(),sp=sc?sc.value.trim():"";if(!t&&!sp)return"";
     const plat={fb:"a Facebook post for a Gujarati news page",ig:"an Instagram caption for a Gujarati news page",reel:"a Reel caption and a short spoken script for a Gujarati news page"}[sPlat];
     return "You are a social media editor at a Gujarati newsroom. Improve "+plat+".\n\nRules:\n- Keep the language of the original (Gujarati stays Gujarati).\n- Lead with the news in the first line. First "+P.hook+" characters must make sense alone.\n- Use only facts in the original. Do not invent names, numbers, quotes or places.\n- No engagement bait (no like/share/tag/comment-to-win), no clickbait, no ALL CAPS.\n- Calm, accurate tone. No emojis beyond "+P.emoji+".\n- "+(sPlat==="reel"?"Also give a spoken script of about 20 to 40 seconds (about 50 to 90 words), with the main fact in the first sentence.":"Add at most "+P.tags+" relevant hashtags at the end.")+"\n\nGive 3 versions: short, medium and one that ends with a genuine question for readers. Then list what you changed.\n\nOriginal text:\n"+t+(sp?"\n\nOriginal spoken script:\n"+sp:"");};
-  if(window.AIBAR)left.append(AIBAR.make(aiPrompt,"AI rewrite"));
+  if(window.AIBAR)left.append(AIBAR.make(aiPrompt,"AI post rewrite",{btn:"📣 Make my post better"}));
   right.append(out);wrap.append(left,right);root.append(wrap);
   page.append(root);
   const draw=()=>{
@@ -62,7 +62,7 @@ function render_(){
     const t=ta.value.trim(),bits=[];
     if(t)bits.push(vlen(t)+" characters, "+words(t)+" words");
     if(sc&&sc.value.trim()){const w=words(sc.value);bits.push("script: "+w+" words, about "+Math.round(w/2.3)+" seconds spoken");}
-    out.append(el("div","sp-box",bits.length?bits.join(" · "):"Paste your text on the left, then press the orange button. The AI versions appear under the button."));
+    out.append(el("div","sp-box",bits.length?bits.join(" · "):"Paste your text on the left, then press Make my post better. The AI versions appear under the button."));
   };
   ta.addEventListener("input",draw);if(sc)sc.addEventListener("input",draw);draw();
 }

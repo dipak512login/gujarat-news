@@ -1,4 +1,4 @@
-/* "Ask Copilot" bar: copies a ready prompt and opens Microsoft 365 Copilot Chat. No keys, no cost: staff use their office login. */
+/* AI bar: sends the prompt to our free AI helper (Cloudflare Worker) and shows copyable answers. */
 (function(){
 const css=`
 .ai{margin-top:14px;border:1.5px dashed var(--line);border-radius:14px;padding:11px 13px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
@@ -35,28 +35,20 @@ function copy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){retu
 window.AIBAR={make:function(getPrompt,label,opts){opts=opts||{};
   const box=el("div","ai"),row=el("div","row"),msg=el("div","msg");
   box.append(el("h5",null,label||"Get AI help"),row);
-  const prev=el("details"),sm=el("summary",null,"See the prompt that will be sent"),pre=el("pre");prev.append(sm,pre);
-  prev.addEventListener("toggle",()=>{pre.textContent=getPrompt()||"Type something above first.";});
-  const res=el("div","res"),go=el("button","go","✨ Write it for me (free)");go.type="button";
-  go.title="Sends this text to our free AI helper and shows rewrites here";
+  const BT=opts.btn||"✨ Write it for me",res=el("div","res"),go=el("button","go",BT);go.type="button";
+  go.title="Sends this text to our free AI helper and shows the answer here";
   go.onclick=()=>{const p=getPrompt();if(!p){msg.textContent="Type or paste your text above first.";return;}
-    if(!CFG||!CFG.worker_url){msg.textContent="The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes). Until then use the Copilot button.";return;}
+    if(!CFG||!CFG.worker_url){msg.textContent="The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes).";return;}
     go.disabled=true;go.textContent="Writing...";msg.textContent="";res.innerHTML="";
     fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(opts.plan?{prompt:p,mode:"plan"}:{prompt:p})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
-      if(!ok||j.error){msg.textContent=j.busy?j.error:"AI helper problem: "+(j.error||"unknown")+". You can still use the Copilot button.";return;}
+      if(!ok||j.error){msg.textContent=j.busy?j.error:"AI helper problem: "+(j.error||"unknown");return;}
       const items=parseResult(j.result);if(!items.length){msg.textContent="The AI sent nothing back. Try again.";return;}
       if(opts.plan){const all=el("button","all",opts.allLabel||"Copy whole plan");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="Copied";setTimeout(()=>all.textContent=opts.allLabel||"Copy whole plan",1500);});};res.append(all);}
       items.slice(0,opts.plan?12:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));
         const c=el("button",null,"Copy");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="Copied";setTimeout(()=>c.textContent="Copy",1500);});};v.append(c);res.append(v);});
       msg.textContent="AI drafts. Check every fact before you use them.";
-    }).catch(()=>{msg.textContent="Could not reach the AI helper. Check your internet, or use the Copilot button.";}).finally(()=>{go.disabled=false;go.textContent="✨ Write it for me (free)";});};
+    }).catch(()=>{msg.textContent="Could not reach the AI helper. Check your internet and try again.";}).finally(()=>{go.disabled=false;go.textContent=BT;});};
   row.append(go);
-  const b=el("button","cop","Open Microsoft Copilot ↗");b.type="button";b.title="Copies the prompt, then opens Copilot in a new tab";
-  b.onclick=()=>{const p=getPrompt();if(!p){msg.textContent="Type or paste your text above first.";return;}
-    copy(p).then(ok=>{window.open(COPILOT,"_blank","noopener");
-      msg.textContent=ok?"Prompt copied. In Copilot, click the message box, press Ctrl+V, then Enter. (First time only: sign in with your office account.)":"Copilot opened, but copying failed. Open 'See the prompt' below, copy it by hand and paste it in Copilot.";
-      if(!ok){prev.open=true;pre.textContent=p;}});};
-  row.append(b);
-  box.append(msg,res,prev,el("div","warn","Follow newsroom policy on unpublished stories, source names and details of victims or minors. Always check AI text for facts before using it."));
+  box.append(msg,res,el("div","warn","Follow newsroom policy on unpublished stories, source names and details of victims or minors. Always check AI text for facts before using it."));
   return box;}};
 })();
