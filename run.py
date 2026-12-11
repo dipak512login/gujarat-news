@@ -309,6 +309,7 @@ def build_events():
         shutil.copy("navorder.js", "site/navorder.js")
         shutil.copy("social.js", "site/social.js")
         shutil.copy("aibar.js", "site/aibar.js")
+        shutil.copy("ai_config.json", "site/ai_config.json")
         shutil.copy("story.js", "site/story.js")
         shutil.copy("theme.css", "site/theme.css")
         for f in ("manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"):

@@ -91,7 +91,7 @@ function renderChecker(root){
   const out=el("div");
   const aiPrompt=()=>{const t=ta.value.trim();if(!t)return"";const r=checkHeadline(t);const fails=r.checks.filter(c=>!c.ok).map(c=>"- "+c.label+": "+c.tip).join("\n");
     return "You are a senior sub-editor at a Gujarati digital newsroom. Rewrite the headline below for Google Discover.\n\nRules:\n- Write in the same language as the headline (Gujarati stays Gujarati).\n- 35 to 85 characters, plain and specific, the key fact first.\n- No clickbait, no ALL CAPS, no hype words, no question that hides the answer.\n- Use only facts that are in the original. Do not invent names, numbers or quotes.\n\nGive 5 versions, each with a one-line reason. Then say which one you would pick.\n\nOriginal headline: "+t+(fails?"\n\nProblems found by our checker:\n"+fails:"");};
-  box.append(ta,window.AIBAR?AIBAR.make(aiPrompt,"Rewrite with Copilot (opens a new tab)"):el("span"),out);root.append(box);
+  box.append(ta,window.AIBAR?AIBAR.make(aiPrompt,"Rewrite with AI"):el("span"),out);root.append(box);
   const draw=()=>{
     out.innerHTML="";dText=ta.value;if(!ta.value.trim())return;
     const r=checkHeadline(ta.value),m=el("div","dsc-meter"),bar=el("div","bar"),i=document.createElement("i");i.style.width=r.score+"%";i.style.background=col(r.score);bar.append(i);
