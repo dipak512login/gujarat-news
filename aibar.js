@@ -60,7 +60,7 @@ window.AIBAR={make:function(getPrompt,label,opts){opts=opts||{};
   }
   LIVE[key]=show;                                  /* the newest box with this key is the one that gets updates */
   if(STORE[key])show(Object.assign({fromStore:true},STORE[key]));
-  else if(PENDING[key])busy(true);
+  if(PENDING[key])busy(true);
   go.onclick=()=>{const p=getPrompt();if(!p){msg.textContent="Type or paste your text above first.";return;}
     if(!CFG||!CFG.worker_url){msg.textContent="The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes).";return;}
     PENDING[key]=true;busy(true);msg.textContent="";res.innerHTML="";
