@@ -1,4 +1,4 @@
-/* Discover tab: story picks ranked for Google Discover, a headline checker, and an audit of our own articles. */
+/* Discover tab: story picks ranked for Google Discover, an AI headline helper, and an audit of our own articles. */
 (function(){
 const css=`
 .dsc a{color:inherit;text-decoration:none}
@@ -42,32 +42,7 @@ const st=document.createElement("style");st.textContent=css;document.head.append
 let dData=null,dLoading=false,dErr="",dTab="picks",dText="";
 const KIND={human:"Human story",explain:"Explainer",life:"Everyday interest",news:"News"};
 const col=s=>s>=60?"#2f9e44":s>=40?"#f08c00":"#c4302b";
-const GU_PLACES=["અમદાવાદ","સુરત","વડોદરા","રાજકોટ","ગાંધીનગર","ભાવનગર","જામનગર","કચ્છ","ભુજ","ગીર","દ્વારકા","સોમનાથ","અંબાજી","મહેસાણા","નવસારી","વલસાડ","ગુજરાત","પાટણ","આણંદ","નડિયાદ","જૂનાગઢ","પોરબંદર","મોરબી","બનાસકાંઠા","સાબરકાંઠા","અરવલ્લી"];
-const EN_PLACES=["Gujarat","Ahmedabad","Surat","Vadodara","Rajkot","Gandhinagar","Bhavnagar","Jamnagar","Kutch","Bhuj","Gir","Dwarka","Somnath","Ambaji","Mehsana","Navsari","Valsad","Patan","Anand","Nadiad","Junagadh","Porbandar","Morbi","Banaskantha","Sabarkantha"];
-const CB=/won'?t believe|shocking|shocked|jaw[- ]?dropping|unbelievable|must[- ]watch|goes viral|went viral|this is why|what happened next|secret|miracle|you need to see|ચોંકાવનારુ|ચોંકાવનારું|ચોંકી|ચમત્કાર|હચમચાવી|વાયરલ|જુઓ વીડિયો|જુઓ વિડિયો/i;
-
 function vlen(s){try{return [...new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)].length;}catch(e){return [...s.replace(/\p{M}/gu,"")].length;}}
-function checkHeadline(h){
-  const t=h.trim(),n=vlen(t),gu=/[઀-૿]/.test(t),r=[];
-  const add=(ok,label,tip,w)=>r.push({ok,label,tip,w});
-  add(n>=35&&n<=85,"Length is 35 to 85 characters ("+n+")",n<35?"Too short: add the place, the person or the number.":"Too long: Discover cuts it off. Move the main point to the front.",2);
-  add(!CB.test(t),"No clickbait wording","Remove words like shocking, viral, you won't believe, must watch. Say what the story is. Google lowers reach for sensational headlines.",3);
-  add(!/[!?]{2,}|!.*!/.test(t)&&!(/[A-Z]{4,}/.test(t)&&!gu&&t===t.toUpperCase()),"No shouting (CAPITALS, !!, ?!)","Use normal capitals and at most one exclamation mark.",1);
-  const places=(gu?GU_PLACES:EN_PLACES).some(p=>t.toLowerCase().includes(p.toLowerCase()));
-  const STOP=/^(You|This|That|These|Those|Here|Why|How|What|Who|When|Where|Watch|See|Look|Breaking|Live|The|And|But|His|Her|Our|Your|They|There|It)$/;
-  const named=places||(!gu&&t.replace(/^\S+\s/,"").split(/[^A-Za-z']+/).some(w=>/^[A-Z][a-z]{2,}$/.test(w)&&!STOP.test(w)));
-  add(named,"Names a place or a person","Discover likes clear local subjects. Add the town, district or the person's name.",2);
-  add(/\d/.test(t)||/[:?]/.test(t)||/\b(why|how|what|who)\b|કેમ|કેવી રીતે|શું|કોણ|જાણો|સમજો/i.test(t),"Gives a reason to read (number, question or explainer)","Add a number (\"5 reasons\"), a question, or start with Why or How.",2);
-  add(!/^(this|these|here'?s|watch|see|look|breaking|live)\b/i.test(t)&&!/^(જુઓ|લાઈવ|બ્રેકિંગ)/.test(t),"Does not start with Watch, This, Breaking or Live","Start with the subject of the story instead.",1);
-  add(!/\b(says|said)\b.*\b(says|said)\b/i.test(t)&&t.split(/[,:|-]/).length<=3,"Simple structure","Keep to one main idea. Too many commas and dashes make it hard to read on a phone.",1);
-  const tot=r.reduce((a,x)=>a+x.w,0),got=r.filter(x=>x.ok).reduce((a,x)=>a+x.w,0);
-  return {score:Math.round(100*got/tot),checks:r,gu};
-}
-function templates(h,gu){
-  const b=h.trim().replace(/[.!?\s]+$/,"");if(!b)return[];
-  return gu?[b+": જાણો શું છે આખો મામલો",b+" - 3 મહત્વની વાતો","સમજો: "+b]:["Explained: "+b+" - what it means for Gujarat","Why "+b.charAt(0).toLowerCase()+b.slice(1)+": 3 things to know","Ground report: "+b];
-}
-
 function renderPicks(root){
   const p=dData.picks||[];
   root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Today's stories ranked by how well they suit Google Discover: human angle, answers a question, everyday interest, trending, local. Grim crime and pure politics rank lower. Score is a guide, not a promise."));
@@ -86,19 +61,13 @@ function renderPicks(root){
   root.append(g);
 }
 function renderChecker(root){
-  root.append(el("h2",null,"Headline checker"),el("p","dsc-sub","Type or paste a headline in Gujarati or English. The score shows how well it fits Discover rules. The rewrites are starting points built from patterns, not AI."));
+  root.append(el("h2",null,"Headline helper"),el("p","dsc-sub","Paste a headline in Gujarati or English, then press the orange button. AI writes five Discover-friendly versions, each with a one-line reason."));
   const box=el("div","dsc-box"),ta=document.createElement("textarea");ta.className="dsc-in";ta.placeholder="Paste your headline here...";ta.value=dText;
-  const out=el("div");
-  const aiPrompt=()=>{const t=ta.value.trim();if(!t)return"";const r=checkHeadline(t);const fails=r.checks.filter(c=>!c.ok).map(c=>"- "+c.label+": "+c.tip).join("\n");
-    return "You are a senior sub-editor at a Gujarati digital newsroom. Rewrite the headline below for Google Discover.\n\nRules:\n- Write in the same language as the headline (Gujarati stays Gujarati).\n- 35 to 85 characters, plain and specific, the key fact first.\n- No clickbait, no ALL CAPS, no hype words, no question that hides the answer.\n- Use only facts that are in the original. Do not invent names, numbers or quotes.\n\nGive 5 versions, each with a one-line reason. Then say which one you would pick.\n\nOriginal headline: "+t+(fails?"\n\nProblems found by our checker:\n"+fails:"");};
-  box.append(ta,window.AIBAR?AIBAR.make(aiPrompt,"Rewrite with AI"):el("span"),out);root.append(box);
-  const draw=()=>{
-    out.innerHTML="";dText=ta.value;if(!ta.value.trim())return;
-    const r=checkHeadline(ta.value),m=el("div","dsc-meter"),bar=el("div","bar"),i=document.createElement("i");i.style.width=r.score+"%";i.style.background=col(r.score);bar.append(i);
-    const b=el("b",null,String(r.score));b.style.color=col(r.score);m.append(b,bar,el("span","small",r.score>=75?"Good for Discover":r.score>=50?"Needs work":"Weak"));out.append(m);
-    const ul=el("ul","dsc-ck");r.checks.forEach(c=>{const li=el("li");li.append(el("span",c.ok?"yes":"no",c.ok?"✓":"✗"),el("span",null,c.label));if(!c.ok)li.append(el("span","small",c.tip));ul.append(li);});out.append(ul);
-    out.append(el("h3",null,"Starting points to rewrite from"));const ol=el("ul","dsc-tpl");templates(ta.value,r.gu).forEach(t=>ol.append(el("li",null,t)));out.append(ol);
-  };
+  const cnt=el("div","small");
+  const aiPrompt=()=>{const t=ta.value.trim();if(!t)return"";
+    return "You are a senior sub-editor at a Gujarati digital newsroom. Rewrite the headline below for Google Discover.\n\nRules:\n- Write in the same language as the headline (Gujarati stays Gujarati).\n- 35 to 85 characters, plain and specific, the key fact first.\n- Name the place or the person when the original does.\n- No clickbait, no ALL CAPS, no hype words, no question that hides the answer.\n- Use only facts that are in the original. Do not invent names, numbers or quotes.\n\nGive 5 versions, each with a one-line reason. Put your best pick first.\n\nOriginal headline: "+t;};
+  box.append(ta,cnt,window.AIBAR?AIBAR.make(aiPrompt,"AI headline rewrite"):el("p",null,"The AI bar did not load. Refresh the page."));root.append(box);
+  const draw=()=>{dText=ta.value;const n=vlen(ta.value.trim());cnt.textContent=n?n+" characters (about 35 to 85 works well on Discover)":"";};
   ta.addEventListener("input",draw);draw();
   const d=el("details","dsc-box dsc-rules");d.append(el("summary",null,"Discover rules in one minute"));
   const ul=el("ul");["Large photo at least 1200 px wide, and the tag max-image-preview:large on every article page.",
@@ -125,11 +94,11 @@ function renderAudit(root){
 }
 function renderDiscover(){
   const page=$("page");page.innerHTML="";
-  $("hint").textContent="Tools for Google Discover: which stories to push, how strong a headline is, and whether our articles are set up right.";
+  $("hint").textContent="Tools for Google Discover: which stories to push, better headline versions, and whether our articles are set up right.";
   if(dErr){page.append(el("p",null,dErr));return;}
   if(!dData){page.append(el("p",null,"Loading..."));return;}
   const root=el("div","dsc"),tabs=el("div","dsc-tabs");
-  [["picks","⭐ Discover Picks"],["head","✍ Headline checker"],["audit","🔎 Site audit"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(dTab===k));b.onclick=()=>{dTab=k;render();};tabs.append(b);});
+  [["picks","⭐ Discover Picks"],["head","✍ Headline helper"],["audit","🔎 Site audit"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(dTab===k));b.onclick=()=>{dTab=k;render();};tabs.append(b);});
   root.append(tabs);
   if(dTab==="picks")renderPicks(root);else if(dTab==="head")renderChecker(root);else renderAudit(root);
   page.append(root);

@@ -51,13 +51,14 @@ function build(d){
     mk(box,"div","dk-note","Delayed Yahoo Finance prices; verify on BSE/NSE before publishing. Gold and silver are international dollar rates, not Indian city rates.");
   }
   if((d.weather||[]).length){
-    const box=mk(root,"section","dk-box");const h=mk(box,"h4",null,"🌤 હવામાન અને હવાની ગુણવત્તા · આજે");if(d.weather_stale)mk(h,"em",null,"જૂનો ડેટા");
+    const box=mk(root,"section","dk-box");const h=mk(box,"h4",null,"🌤 હવામાન અને હવાની ગુણવત્તા · આજે");mk(h,"em",null,(d.weather_stale?"જૂનો ડેટા · ":"")+"Data: gujarathavaman.in · Open-Meteo");
     const go=mk(h,"a","dk-go","ગુજરાત હવામાન ↗");go.href=GH;go.target="_blank";go.rel="noopener noreferrer";go.title="gujarathavaman.in પર જિલ્લાવાર આગાહી અને સત્તાવાર ચેતવણી";
     const g=mk(box,"div","dk-wx");
-    d.weather.forEach(w=>{const c=mk(g,"a","dk-w");c.href=GH;c.target="_blank";c.rel="noopener noreferrer";mk(c,"b",null,CITY_GU[w.city]||w.city);const t=mk(c,"div","t",w.temp==null?"n/a":Math.round(w.temp)+"°");
+    d.weather.forEach(w=>{const c=mk(g,"a","dk-w");c.href=w.url||GH;c.target="_blank";c.rel="noopener noreferrer";mk(c,"b",null,CITY_GU[w.city]||w.name_gu||w.city);const t=mk(c,"div","t",w.temp==null?"n/a":Math.round(w.temp)+"°");
       const a=aqiInfo(w.aqi);if(a){const s=mk(t,"span","dk-aqi","AQI "+Math.round(w.aqi));s.style.background=a[1];}
-      c.title="ગુજરાત હવામાન પર જુઓ · "+(WX[w.code]||"")+(w.max!=null?" · "+Math.round(w.min)+"–"+Math.round(w.max)+"°C":"")+(w.rain!=null?" · rain chance "+w.rain+"%":"")+(a?" · air: "+a[0]:"");
-      if(w.rain!=null&&w.rain>=40||[61,63,65,80,81,82,95,96,99].includes(w.code))mk(c,"div","s",(WX[w.code]||"Rain")+(w.rain!=null?" "+w.rain+"%":""));});
+      c.title="ગુજરાત હવામાન પર જુઓ · "+(w.sky_gu||WX[w.code]||"")+(w.max!=null?" · "+Math.round(w.min)+"–"+Math.round(w.max)+"°C":"")+(w.rain!=null?" · વરસાદની શક્યતા "+w.rain+"%":"")+(a?" · air: "+a[0]:"")+(w.alert_gu?" · ચેતવણી: "+w.alert_gu:"");
+      if(w.alert>=2)mk(c,"div","s","⚠ "+(w.alert_gu||"ચેતવણી")).style.color=w.alert>=3?"#dc2626":"#b45309";
+      else if(w.rain!=null&&w.rain>=40||[61,63,65,80,81,82,95,96,99].includes(w.code))mk(c,"div","s",(w.sky_gu||WX[w.code]||"Rain")+(w.rain!=null?" "+w.rain+"%":""));});
   }
   const lb=mk(root,"section","dk-box");mk(lb,"h4",null,"🔗 Quick links for reporters");
   const ln=mk(lb,"div","dk-ln");LINKS.forEach(([t,u])=>{const a=mk(ln,"a",null,t);a.href=u;a.target="_blank";a.rel="noopener noreferrer";});

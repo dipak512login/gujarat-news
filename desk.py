@@ -11,6 +11,10 @@ WATCH = [("Adani Enterprises", "ADANIENT.NS"), ("Adani Ports", "ADANIPORTS.NS"),
 CITIES = [("Ahmedabad", 23.0225, 72.5714), ("Gandhinagar", 23.2156, 72.6369), ("Surat", 21.1702, 72.8311), ("Vadodara", 22.3072, 73.1812),
           ("Rajkot", 22.3039, 70.8022), ("Bhavnagar", 21.7645, 72.1519), ("Jamnagar", 22.4707, 70.0577), ("Bhuj", 23.2420, 69.6669)]
 CACHE = "desk_cache.json"
+# gujarathavaman.in district slugs for the same cities (their free API: https://gujarathavaman.in/api/v1/districts.json)
+GH_API = "https://gujarathavaman.in/api/v1/districts.json"
+GH_SLUG = {"Ahmedabad": "ahmedabad", "Gandhinagar": "gandhinagar", "Surat": "surat", "Vadodara": "vadodara",
+           "Rajkot": "rajkot", "Bhavnagar": "bhavnagar", "Jamnagar": "jamnagar", "Bhuj": "kutch"}
 
 
 def get(url):
@@ -48,7 +52,36 @@ def markets():
         return [r for r in ex.map(one, items) if r]
 
 
+def weather_gh():
+    """Preferred source: gujarathavaman.in (Gujarat district forecast, Gujarati names, official-style alert level)."""
+    j = get(GH_API)
+    by = {d.get("slug"): d for d in j.get("districts", [])}
+    out = []
+    for name, _, _ in CITIES:
+        d = by.get(GH_SLUG[name])
+        if not d:
+            continue
+        now, today, air, alert = d.get("now") or {}, d.get("today") or {}, d.get("air") or {}, d.get("alert") or {}
+        if now.get("temp_c") is None:
+            continue
+        out.append({"city": name, "name_gu": d.get("name_gu") or d.get("gu"), "url": d.get("url") or ("https://gujarathavaman.in/" + GH_SLUG[name] + "/"),
+                    "temp": now.get("temp_c"), "code": now.get("weather_code"), "sky_gu": now.get("sky_gu"),
+                    "max": today.get("max_c"), "min": today.get("min_c"), "rain": today.get("rain_chance_pct"),
+                    "aqi": air.get("us_aqi"), "alert": alert.get("level"), "alert_gu": alert.get("level_gu")})
+    if len(out) < 4:
+        raise ValueError("too few districts")
+    return out
+
+
 def weather():
+    try:
+        return weather_gh()
+    except Exception as e:
+        print("Desk: gujarathavaman failed, using Open-Meteo:", str(e)[:80])
+    return weather_om()
+
+
+def weather_om():
     lat = ",".join(str(c[1]) for c in CITIES)
     lon = ",".join(str(c[2]) for c in CITIES)
     w = get("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon +

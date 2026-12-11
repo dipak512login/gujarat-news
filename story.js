@@ -1,4 +1,4 @@
-/* Story planner tab: paste a headline or story idea. Get the details to collect, the sources to line up, an editorial-standards checklist, and Discover-friendly subheads. Rule-based, not AI. */
+/* Story planner tab: paste a headline or story idea. Get the details to collect, the sources to line up, an editorial-standards checklist, and Discover-friendly subheads. AI plan plus fixed standards checklist. */
 (function(){
 const css=`
 .pl a{color:inherit}
@@ -132,7 +132,7 @@ function card(title,color,items,tickKey){
 function plan(out,t){
   out.innerHTML="";if(!t.trim())return;
   const types=detect(t),main=types.map(k=>T[k]);
-  const box=el("div","pl-box");box.append(el("b",null,"Looks like: "));
+  const box=el("div","pl-box");box.append(el("b",null,"Standard checklist for: "));
   const ty=el("div","pl-types");main.forEach(m=>ty.append(el("span","pl-chip",m.label)));box.append(ty);out.append(box);
   FLAGS.forEach(([rx,msg])=>{if(rx.test(t))out.append(el("div","pl-flag",msg));});
   const uniq=a=>[...new Set(a)];
@@ -163,8 +163,12 @@ function renderPlan(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="Paste a headline or story idea. See what to collect, who to ask, which standards apply, and which subheads suit Google Discover.";
   const root=el("div","pl");
-  root.append(el("h2",null,"Story planner"),el("p","pl-sub","For reporters and editors. Works in Gujarati and English. It spots the kind of story and gives a checklist to tick off."));
-  const b=el("div","pl-box"),ta=document.createElement("textarea");ta.className="pl-in";ta.placeholder="Paste the headline or the story idea here, for example: Surat diamond workers protest over unpaid wages";ta.value=pText;b.append(ta);root.append(b);
+  root.append(el("h2",null,"Story planner"),el("p","pl-sub","For reporters and editors. Works in Gujarati and English. Press the orange button for an AI plan made for this exact story. Under it you get the standard newsroom checklist, which is fixed (not AI) so the standards never change."));
+  const b=el("div","pl-box"),ta=document.createElement("textarea");ta.className="pl-in";ta.placeholder="Paste the headline or the story idea here, for example: Surat diamond workers protest over unpaid wages";ta.value=pText;b.append(ta);
+  const aiPrompt=()=>{const t=ta.value.trim();if(!t)return"";
+    return "You are a senior news editor at a Gujarati digital newsroom. A reporter has this headline or story idea. Build a practical reporting plan for exactly this story.\n\nSections to give, in this order:\n1. Angles: 3 different ways to tell it, one line each, and which one you would pick.\n2. Questions to ask: 8 specific questions for the people involved (not generic).\n3. Who to call: the specific kinds of people, offices or documents to check, and why.\n4. Verify first: facts that must be confirmed before publishing, and what is still unknown.\n5. Care points: fairness, right of reply, privacy, harm. Say what to check with the editor or legal desk. Do not give legal advice.\n6. Pictures and video: what to shoot or get.\n7. Subheads: 4 to 5 subheads in Gujarati and English.\n8. Headlines: 3 options, 35 to 85 characters.\n\nRules:\n- Write in Gujarati if the idea is in Gujarati, otherwise English (subheads in both).\n- Use only facts in the idea below. Do not invent names, numbers, quotes or events. If something is unknown, say it needs checking.\n- Be specific to this story, not a generic checklist.\n\nStory idea: "+t;};
+  b.append(window.AIBAR?AIBAR.make(aiPrompt,"AI reporting plan",{plan:true}):el("p",null,"The AI bar did not load. Refresh the page."));
+  root.append(b);
   const out=el("div");root.append(out);
   const n=el("div","pl-note");n.innerHTML="<b>How to read this.</b> The standards list is a plain summary of the principles in the BBC's published Editorial Guidelines (accuracy, impartiality, fairness and right of reply, harm and offence, privacy, reporting crime). It is not an official BBC tool and does not replace your editor, your own guidelines or the legal desk. Legal points such as naming victims or minors must be checked with your legal team.";root.append(n);
   page.append(root);
