@@ -214,7 +214,7 @@ footer li{display:block;padding:3px 0;border:0}
     <div class="row" id="sportsrow" role="group" aria-label="Sports searches"></div>
     <div class="row" id="prio" role="group" aria-label="Priority"></div>
     <div class="row" id="boostrow">
-      <input type="search" id="boost" placeholder="Boost a topic for yourself, for example: delimitation" aria-label="Boost a topic">
+      <input type="search" id="boost" placeholder="Boost a topic for yourself (switches off after 12 hours), for example: delimitation" aria-label="Boost a topic">
     </div>
   </div>
 
@@ -246,6 +246,8 @@ const ALLAGES=[["1","Last hour"],["2","Last 2 hours"],["3","Last 3 hours"]];
 const RSECS=[["gujarat","Gujarat"],["national","National"],["business","Business & Wealth"]];
 const SPORTSOPTS=[["","Hide sports searches"],["1","Show sports searches too"]];
 const PRIOS=[["","All angle stories"],["1","★ Priority topics only"]];
+const PRIO_HOURS=6;             // a priority or boosted story only jumps the queue if it has a report this fresh (or inside the window)
+const BOOST_HOURS=12;           // a boost word you typed switches itself off after this long
 const FILL_HOURS=12;            // "Next best" stories are never older than this
 const MIN_STORIES=10;
 const SECS={
@@ -398,7 +400,8 @@ function topRows(d,cfg){
       bw.forEach(k=>{if(text.includes(k)){if(!names.includes(k))names.push(k);weight=Math.max(weight,3);}});
     }
     const w=c.items.filter(i=>ts(i)>=from);
-    if(names.length){pr.push({c,items:w.length?w:c.items,fill:false,prio:names,weight});return;}
+    const newest=Math.max(...c.items.map(ts));
+    if(names.length&&(w.length||Date.now()-newest<=PRIO_HOURS*3600000)){pr.push({c,items:w.length?w:c.items,fill:false,prio:names,weight});return;}
     if(w.length&&w.length>=min)t1.push({c,items:w,fill:false});
     else if(w.length)t2.push({c,items:w,fill:true});
     else{const dd=c.items.filter(i=>ts(i)>=fillFrom);if(dd.length)t3.push({c,items:dd,fill:true});}
@@ -649,8 +652,8 @@ async function load(){
     m.textContent="The news file could not be loaded. If you opened this file directly from your computer, open the website link from GitHub instead.";
   }
 }
-try{state.boost=localStorage.getItem("boost")||"";$("boost").value=state.boost;}catch(e){}
-$("boost").addEventListener("input",e=>{state.boost=e.target.value;try{localStorage.setItem("boost",state.boost);}catch(err){}render();});
+try{const at=+localStorage.getItem("boost_at")||0;if(!at||Date.now()-at>BOOST_HOURS*3600000){localStorage.removeItem("boost");localStorage.removeItem("boost_at");}state.boost=localStorage.getItem("boost")||"";$("boost").value=state.boost;}catch(e){}
+$("boost").addEventListener("input",e=>{state.boost=e.target.value;try{localStorage.setItem("boost",state.boost);localStorage.setItem("boost_at",String(Date.now()));}catch(err){}render();});
 $("q").addEventListener("input",e=>{state.q=e.target.value;render();});
 $("src").addEventListener("change",e=>{state.src=e.target.value;render();});
 allChips();
