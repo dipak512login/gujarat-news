@@ -83,6 +83,12 @@ button.chip[aria-pressed=true]{background:var(--sec);color:var(--on);border-colo
 .by{font-size:14px;color:var(--muted)}
 .by a{color:var(--ink);text-decoration:none;font-weight:600;border-bottom:1px dotted var(--muted)}
 .by a:hover{color:var(--sec);border-bottom-color:var(--sec)}
+.aiwhy{margin:6px 0 0;font-size:14px;background:rgba(212,160,23,.14);border-left:3px solid var(--gold);padding:4px 8px;border-radius:4px}
+.leadai{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.leadai button{font:inherit;font-weight:600;font-size:14px;padding:7px 12px;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+.leadai button:disabled{opacity:.6;cursor:default}
+.leadai .lmsg{font-size:13.5px;color:var(--muted)}
+.leadai .lon{font-size:14px;font-weight:600}
 .when{font-size:13.5px;color:var(--muted);margin-top:4px}
 
 /* headlines from the outlets */
@@ -371,6 +377,7 @@ function story(r,cfg,extra){
   if(r.fill)kick.append(el("span","badge soft","Next best"));
   const h=el("a","hl",r.items[0].title);h.href=r.items[0].link;h.target="_blank";h.rel="noopener noreferrer";
   a.append(kick,h);
+  if(r.why)a.append(el("p","aiwhy","🧭 AI: "+r.why));
   if(r.c.summary)a.append(el("p","sum",r.c.summary));
   const cov=el("div","cov");for(let i=0;i<Math.min(r.items.length,10);i++)cov.append(el("i"));
   const by=el("div","by","Reported by ");
@@ -414,8 +421,60 @@ function topRows(d,cfg){
   return {rows,main,prio:prio.length};
 }
 
+
+/* ---- AI lead picker: reorders the Top News list on THIS screen only; nothing is saved or published ---- */
+const LEADORD={},LEADBUSY={},LEADMSG={};
+const sid=r=>r.c.title;
+function leadKey(cfg){return cfg.src+"|"+cfg.topic;}
+function leadPrompt(rows,cfg){
+  const now=Date.now(),mins=m=>m<90?m+" min":Math.round(m/6)/10+" h";
+  const list=rows.slice(0,25).map((r,i)=>{
+    const newest=Math.max(...r.items.map(x=>new Date(x.published).getTime()));
+    return "S"+(i+1)+" | "+r.items[0].title.slice(0,140)+" | "+r.items.length+" outlet"+(r.items.length>1?"s":"")+" | newest report "+mins(Math.max(0,Math.round((now-newest)/60000)))+" ago"+(r.prio&&r.prio.length?" | marked priority":"");
+  }).join("\n");
+  return "You are a senior news editor at a Gujarati digital newsroom. Below are the stories now on our Top News page ("+cfg.label+" section), ranked by a simple rule (outlet count, then newest). Decide which should lead and in what order, the way a BBC home page editor would.\n\nHow to judge (in this order of weight):\n1. Hard news first: court verdicts and major judicial decisions (for example the Bilkis Bano, Sohrabuddin, Adani or Ambani cases or any big politician case), big government or policy announcements and changes, disasters and accidents with deaths, major crime with public impact, elections and big political moves, economy and prices that touch many households.\n2. Freshness and new development: a story that has genuinely changed in the last hours beats a slow or ongoing one. A story whose newest report is many hours old should not lead unless it is a very large story with a fresh development. Do not keep repeating yesterday's story.\n3. Scale of impact and public interest: how many people in Gujarat or India are affected, and how seriously.\n4. Proximity: for Gujarat readers, Gujarat stories and stories involving Gujaratis rank higher than equally big stories far away.\n5. Confirmation: more outlets reporting is a signal of importance, but a single-outlet story can lead if it is clearly big and reliable. The count of outlets alone must not decide.\n6. Soft news, celebrity, lifestyle and human-interest stories rank below hard news, however many outlets carry them. Popularity does not decide the lead.\n\nChoose the best 10 (or fewer if fewer are listed) in order, strongest first. For each, text = the story code only (for example S4), why = one short line explaining the choice in simple Gujarati. Use each code once. Use only the codes listed. Do not rewrite or invent headlines or facts.\n\nCurrent time (IST): "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+"\n\nStories (code | headline | outlets | age of newest report):\n"+list;
+}
+function leadPanel(rows,cfg){
+  const key=leadKey(cfg),box=el("div","leadai"),ov=LEADORD[key];
+  const go=el("button",null,LEADBUSY[key]?"Thinking...":"🧭 AI: what should we lead with?");go.type="button";go.disabled=!!LEADBUSY[key];
+  box.append(go);
+  if(ov){
+    const on=el("span","lon","AI order from "+new Date(ov.at).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"})+" (only on your screen)");
+    const back=el("button",null,"Back to automatic order");back.type="button";back.onclick=()=>{delete LEADORD[key];render();};
+    box.append(on,back);
+  }
+  const m=el("span","lmsg",LEADMSG[key]||(ov?"AI can be wrong. Check the facts and use your own judgement.":"Asks the AI to rank these stories by news value. It only reorders what is here."));
+  box.append(m);
+  go.onclick=()=>{
+    if(!window.AIBAR||!AIBAR.ask){m.textContent="The AI helper is not loaded.";return;}
+    LEADBUSY[key]=true;LEADMSG[key]="";go.disabled=true;go.textContent="Thinking...";
+    const sent=rows.slice(0,25);
+    AIBAR.ask(leadPrompt(sent,cfg),res=>{
+      LEADBUSY[key]=false;
+      if(res.error){LEADMSG[key]=res.error;}
+      else{
+        const seen=new Set(),order=[],why={};
+        res.items.forEach(it=>{const mm=/S(\d+)/i.exec(String(it.text||""));if(!mm)return;const r=sent[+mm[1]-1];if(!r||seen.has(mm[1]))return;seen.add(mm[1]);order.push(sid(r));why[sid(r)]=String(it.why||"").slice(0,220);});
+        if(!order.length)LEADMSG[key]="The AI answer could not be matched to the stories. Nothing was changed. Try again.";
+        else{LEADORD[key]={ids:order,why,at:Date.now()};LEADMSG[key]="";}
+      }
+      if(state.view==="top"&&leadKey(SECS[state.sec])===key)render();
+    });
+  };
+  return box;
+}
+function applyLead(rows,cfg){
+  const ov=LEADORD[leadKey(cfg)];if(!ov)return rows;
+  const by=new Map(rows.map(r=>[sid(r),r])),out=[];
+  ov.ids.forEach(id=>{const r=by.get(id);if(r){r.why=ov.why[id]||"";out.push(r);by.delete(id);}});
+  if(!out.length)return rows;
+  rows.forEach(r=>{if(by.has(sid(r)))out.push(r);});
+  return out;
+}
+
 function renderTop(d,cfg){
-  const {rows,main,prio}=topRows(d,cfg);
+  const tr=topRows(d,cfg),main=tr.main,prio=tr.prio;
+  const rows=applyLead(tr.rows,cfg);
   $("hint").textContent=cfg.hint;
   $("count").textContent=rows.length+(rows.length===1?" story":" stories");
   const notes=[];
@@ -430,6 +489,7 @@ function renderTop(d,cfg){
   if(!rows.length){setMsg("Nothing matches yet. Try a longer time window, fewer required outlets, or a different language.");}
   else{
     setMsg("");
+    if(rows.length>=3)$("page").append(leadPanel(rows,cfg));
     const front=el("div","front"),grid=el("div","front-top");
     const lead=el("div","lead");lead.append(story(rows[0],cfg));
     const side=el("div","side");rows.slice(1,4).forEach(r=>side.append(story(r,cfg)));

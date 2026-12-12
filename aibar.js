@@ -42,7 +42,14 @@ function copy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){retu
    opts.key: a name that stays the same when the page redraws, so the last answer can be shown again. */
 const STORE={},PENDING={},LIVE={};
 function hm(t){try{return new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true});}catch(e){return"";}}
-window.AIBAR={make:function(getPrompt,label,opts){opts=opts||{};
+window.AIBAR={ask:function(p,cb){            /* one-off request: cb({items,cut}) or cb({error}) */
+  if(!CFG||!CFG.worker_url){cb({error:"The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes)."});return;}
+  fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:p})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
+    if(!ok||j.error){cb({error:j.busy?j.error:"AI helper problem: "+(j.error||"unknown")});return;}
+    const items=parseResult(j.result);if(!items.length){cb({error:"The AI sent nothing back. Try again."});return;}
+    cb({items,cut:!!j.cut});
+  }).catch(()=>cb({error:"Could not reach the AI helper. Check your internet and try again."}));
+},make:function(getPrompt,label,opts){opts=opts||{};
   const key=opts.key||((label||"")+"|"+(opts.btn||""));
   const box=el("div",opts.compact?"ai cp":"ai"),row=el("div","row"),msg=el("div","msg");
   if(!opts.compact)box.append(el("h5",null,label||"Get AI help"));box.append(row);
