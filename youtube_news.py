@@ -2,7 +2,7 @@
 plus explainer ideas built from what other channels, Google Trends and the news are doing.
 Used by fetch_news.py (through run.py). Settings live in youtube_channels.json."""
 import sys, json, re, os, hashlib, shutil, threading
-from datetime import timedelta, timezone
+from datetime import timedelta, timezone, datetime
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 from urllib.parse import quote
@@ -771,6 +771,15 @@ def youtube_block(clusters, prios, now):
     ideas = ai_polish(build_ideas(clusters, videos, now, prios, vb["items"]), now)
     insights = build_video_insights(videos, ideas, prios, now, metric, vb["items"])
     insights["viral_note"] = vb["note"]
+    try:
+        insights["questions"] = audience_questions(videos, vb["items"], key if mode == "api" else "", now)
+    except Exception as e:
+        print("YouTube comments: failed -", type(e).__name__, str(e)[:100])
+    try:
+        snap = make_snapshot(videos, status, now)
+        insights["trend"] = build_trend(update_history(snap, now), snap, now)
+    except Exception as e:
+        print("YouTube history: failed -", type(e).__name__, str(e)[:100])
     insights["viral_channels"] = vb.get("channels", [])
     news_ideas = [{"title": x["cluster"], "text": x["title"], "style": x.get("style", ""), "hook": x.get("hook", ""), "why": x["why"],
                    "labels": x["labels"], "format": x.get("format", "")} for x in ideas if x["kind"] == "news" and x["cluster"]]
@@ -778,6 +787,144 @@ def youtube_block(clusters, prios, now):
     print(f"YouTube: {len(top_videos)} videos, {len(top_shorts)} Shorts, {len(ideas)} video ideas, {len(vb["items"])} viral" + (" (AI)" if any(x.get("ai") for x in ideas) else ""))
     return {"ok": bool(videos), "mode": mode, "metric": metric, "note": note, "updated": now.isoformat(), "window_hours": YT_WINDOW_HOURS,
             "considered": len(gu), "channels": status, "videos": top_videos, "shorts": top_shorts, "insights": insights, "news_ideas": news_ideas[:8]}
+
+# ---------------- viewer questions from comments, and week-on-week history ----------------
+HIST_FILE = "cache/yt_history.json"                  # committed to the repository, so it is kept between runs
+COMMENTS_FILE = RUNCACHE + "/yt_comments.json"
+Q_WORDS = re.compile(r"(^|\s)(શું|કેમ|ક્યારે|કેવી રીતે|કેવી|કોણ|ક્યાં|કેટલા|કેટલી|કેટલું|કઈ|કયા|કયો|કોને|શા માટે)(\s|$)|\b(when|how|why|what|where|which|who|will|can)\b", re.I)
+Q_SKIP = re.compile(r"https?://|www\.|@|subscribe|સબસ્ક્રાઇબ|કેમ છો|follow|whatsapp", re.I)
+
+def fetch_questions(vid, key):
+    """Read the top comments of one video and keep only the ones that ask something. No names are kept."""
+    try:
+        data = yt_api("commentThreads", {"part": "snippet", "videoId": vid, "maxResults": 50, "order": "relevance", "textFormat": "plainText"}, key)
+    except RuntimeError as e:
+        if "commentsDisabled" in str(e) or "403" in str(e) or "404" in str(e):
+            return 0, []
+        raise
+    total, out = 0, []
+    for it in data.get("items", []):
+        sn = it.get("snippet", {}).get("topLevelComment", {}).get("snippet", {})
+        txt = re.sub(r"\s+", " ", sn.get("textDisplay", "") or "").strip()
+        total += 1
+        if not (12 <= len(txt) <= 220) or Q_SKIP.search(txt) or not (("?" in txt) or Q_WORDS.search(txt)):
+            continue
+        out.append({"q": txt, "likes": int(sn.get("likeCount") or 0)})
+    out.sort(key=lambda x: -x["likes"])
+    return total, out[:6]
+
+def audience_questions(videos, viral, key, now):
+    """What viewers ask under the day's best videos. Costs about 1 YouTube unit per video, refreshed every 6 hours."""
+    if not key:
+        return None
+    try:
+        cache = json.load(open(COMMENTS_FILE, encoding="utf-8"))
+    except Exception:
+        cache = {}
+    gu = [v for v in videos if v["group"] == "gujarat" and not v["short"]][:10]
+    cands, seen = [], set()
+    for v in gu + list(viral)[:6]:
+        if v["id"] not in seen:
+            seen.add(v["id"]); cands.append(v)
+    fresh, rows = 0, []
+    for v in cands:
+        c = cache.get(v["id"])
+        if not c or now - iso(c["at"]) > timedelta(hours=6):
+            if fresh >= 14:
+                if not c:
+                    continue
+            else:
+                try:
+                    total, qs = fetch_questions(v["id"], key)
+                    c = {"at": now.isoformat(), "total": total, "qs": qs}
+                    cache[v["id"]] = c
+                    fresh += 1
+                except Exception as e:
+                    print("YouTube comments: skipped one video -", str(e)[:80])
+                    if not c:
+                        continue
+        if c and c["qs"]:
+            rows.append({"id": v["id"], "title": v["title"][:110], "channel": v["channel"], "url": v["url"], "views": v.get("views"), "read": c["total"], "qs": c["qs"][:4]})
+    cache = {k: x for k, x in cache.items() if k in seen}
+    try:
+        os.makedirs(RUNCACHE, exist_ok=True)
+        json.dump(cache, open(COMMENTS_FILE, "w", encoding="utf-8"), ensure_ascii=False)
+    except Exception:
+        pass
+    flat = sorted([{"q": q["q"], "likes": q["likes"], "title": r["title"], "channel": r["channel"], "url": r["url"]} for r in rows for q in r["qs"]], key=lambda x: -x["likes"])
+    print("YouTube comments:", len(cands), "videos,", fresh, "fetched,", len(flat), "questions kept")
+    return {"updated": now.isoformat(), "videos": rows, "top": flat[:25]}
+
+def make_snapshot(videos, status, now):
+    gu = [v for v in videos if v["group"] == "gujarat" and now - parse_date(v["published"]) <= timedelta(hours=INSIGHT_HOURS)]
+    topics = {}
+    for v in gu:
+        for t in v["topics"]:
+            o = topics.setdefault(t, {"v": 0, "views": 0}); o["v"] += 1; o["views"] += v["views"] or 0
+    chans = {}
+    for s in status:
+        st = s.get("stats") or {}
+        if s.get("ok") and s.get("name") and st.get("per_day") is not None:
+            chans[s["name"]] = {k: st.get(k) for k in ("per_day", "short_share", "usual_long", "usual_short", "hit_rate", "subs")}
+    return {"at": now.isoformat(), "n": len(gu), "topics": topics, "channels": chans}
+
+def update_history(snap, now):
+    try:
+        hist = json.load(open(HIST_FILE, encoding="utf-8"))
+    except Exception:
+        hist = {}
+    today = now.astimezone(IST).date().isoformat()
+    cur = hist.get(today)
+    if snap["n"] >= 5 and (not cur or now - iso(cur["at"]) >= timedelta(hours=6)):   # one entry a day, refreshed every 6 hours at most, so the repository is not touched every run
+        hist[today] = snap
+    for d in sorted(hist)[:-120]:
+        hist.pop(d, None)
+    try:
+        os.makedirs(os.path.dirname(HIST_FILE), exist_ok=True)
+        json.dump(hist, open(HIST_FILE, "w", encoding="utf-8"), ensure_ascii=False, sort_keys=True)
+    except Exception as e:
+        print("YouTube history: could not save -", str(e)[:80])
+    return hist
+
+def build_trend(hist, snap, now):
+    """Compare today with about a week ago. Needs a few days of saved history first."""
+    today = now.astimezone(IST).date()
+    days = sorted(hist)
+    if len(days) < 4:
+        return {"ready": False, "days": len(days)}
+    older = [d for d in days if (today - datetime.fromisoformat(d).date()).days >= 5]
+    if not older:
+        return {"ready": False, "days": len(days)}
+    ref_day = min(older, key=lambda d: abs((today - datetime.fromisoformat(d).date()).days - 7))      # the saved day closest to a week ago
+    ref = hist[ref_day]
+    gap = (today - datetime.fromisoformat(ref_day).date()).days
+    up, down = [], []
+    for t in set(snap["topics"]) | set(ref["topics"]):
+        a, b = snap["topics"].get(t, {}).get("v", 0), ref["topics"].get(t, {}).get("v", 0)
+        # compare the share of all videos, because the number of videos found changes from day to day
+        sa, sb = 100 * a / max(1, snap["n"]), 100 * b / max(1, ref["n"])
+        if sa - sb >= 4:
+            up.append({"topic": t, "now": round(sa), "then": round(sb)})
+        elif sb - sa >= 4:
+            down.append({"topic": t, "now": round(sa), "then": round(sb)})
+    up.sort(key=lambda x: x["then"] - x["now"]); down.sort(key=lambda x: x["now"] - x["then"])
+    ch = []
+    for name, a in snap["channels"].items():
+        b = ref["channels"].get(name)
+        if not b:
+            continue
+        notes = []
+        if a.get("per_day") is not None and b.get("per_day") is not None and abs(a["per_day"] - b["per_day"]) >= 0.7:
+            notes.append(f"uploads per day {b['per_day']} -> {a['per_day']}")
+        if a.get("short_share") is not None and b.get("short_share") is not None and abs(a["short_share"] - b["short_share"]) >= 15:
+            notes.append(f"Shorts share {b['short_share']}% -> {a['short_share']}%")
+        if a.get("hit_rate") is not None and b.get("hit_rate") is not None and abs(a["hit_rate"] - b["hit_rate"]) >= 10:
+            notes.append(f"hit rate {b['hit_rate']}% -> {a['hit_rate']}%")
+        if a.get("subs") and b.get("subs") and abs(a["subs"] - b["subs"]) >= max(2000, 0.01 * b["subs"]):
+            notes.append(f"subscribers {nfmt(b['subs'])} -> {nfmt(a['subs'])}")
+        if notes:
+            ch.append({"name": name, "notes": notes})
+    return {"ready": True, "days": len(days), "since": ref_day, "gap": gap, "up": up[:5], "down": down[:4], "channels": ch[:8]}
 
 def safe_block(clusters, prios, now):
     try:

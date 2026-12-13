@@ -295,6 +295,21 @@ function renderYouTube(d){
       const cb=el("div","ynote");
       cb.append(el("b",null,"🎥 Commission today's videos"),el("p","small","AI acts as our YouTube commissioning producer: trends and gaps, 3 long videos and 2 Shorts, with the official source for each. It uses the channel data and headlines on this dashboard, not live web search, and does not see Google Trends."),AIBAR.make(commission,"AI video commissioning",{key:"yt:commission",plan:true,btn:"🎥 Plan today's videos",allLabel:"Copy the whole plan"}));
       root.append(cb);
+      {
+        const qs=ins.questions,box=el("div","ynote");
+        box.append(el("b",null,"❓ What viewers are asking"));
+        if(!qs||!(qs.top||[]).length){
+          box.append(el("p","small","No viewer questions found yet. They appear after the next update, when the YouTube API key is working and videos have comments."));
+        }else{
+          box.append(el("p","small","Questions from the top comments under today's best Gujarati videos (names are not kept). Comments are ideas only, not facts."));
+          const ul=document.createElement("ul");
+          qs.top.slice(0,12).forEach(x=>{const li=document.createElement("li");li.append(document.createTextNode("“"+x.q+"” "));const a=document.createElement("a");a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="· "+x.channel+(x.likes?" · "+x.likes+" likes":"");li.append(a);ul.append(li);});
+          box.append(ul);
+          const qp=()=>"You are a senior news editor at a Gujarati digital newsroom. Below are questions viewers asked in the comments under popular Gujarati news videos today (question | likes | video it was under | channel).\n\nFind the 5 questions or themes that come up most or matter most to Gujarat viewers and that a clear, well-sourced video could answer better than the channels they came from. For each, give one section: title = the viewer question in simple Gujarati; text = lines starting with '- ': 'શા માટે:' (why viewers want this answered, citing the questions below), 'વીડિયો ટાઇટલ:' (a Gujarati title, no clickbait), 'ફોર્મેટ:' (long video, Short or screen-recorded explainer, doable by a small digital desk), 'જવાબ ક્યાંથી ચકાસવો:' (the official body, portal or department to check, never rumours or social media), 'સાવધાની:' (what must be confirmed before publishing).\n\nRules: use only the questions below. Do not invent facts, figures, dates or rules, and do not answer the question yourself. Comments are not facts. Skip sports, abuse and personal attacks. Make it our own original idea, not a copy of the video the question was under.\n\nQuestions:\n"+qs.top.slice(0,20).map(x=>"- "+x.q.slice(0,200)+" | "+x.likes+" likes | "+x.title.slice(0,70)+" | "+x.channel).join("\n");
+          box.append(AIBAR.make(qp,"AI ideas from viewer questions",{key:"yt:questions",plan:true,btn:"💡 Ideas from viewer questions",allLabel:"Copy all ideas"}));
+        }
+        root.append(box);
+      }
     }
     if(window.AIBAR&&ideas.length)root.append(el("div","small","Press 🎬 Develop this idea on a card to get titles, a hook, a script outline, a shoot list and a thumbnail idea. AI drafts: check every fact before you shoot."));
     if(!ideas.length)root.append(el("div","ynote","No ideas yet. They appear when big stories or trends are found."));
@@ -333,6 +348,7 @@ function renderYouTube(d){
           if((ins.topics||[]).length)other.push("Topics by "+(api?"engagement":"views")+" in the last "+(ins.window_hours||48)+" hours: "+ins.topics.map(t=>t.topic+" ("+t.videos+" videos, "+nfmt(t.score)+")").join("; "));
           if((ins.hot||[]).length)other.push("Stories covered by 2 or more channels: "+ins.hot.map(h=>h.title.slice(0,80)+" ["+h.channels.join(", ")+"]").join("; "));
           const f=ins.format||{};if(f.n_short||f.n_long)other.push("Average "+(api?"engagement":"views")+": Shorts "+nfmt(f.avg_short)+" ("+f.n_short+" videos), long "+nfmt(f.avg_long)+" ("+f.n_long+" videos)");
+          {const tr=ins.trend;if(tr&&tr.ready){other.push("Change compared with "+tr.gap+" days ago (share of all news videos by topic, and channel habits): "+tr.up.map(t=>"UP "+t.topic+" "+t.then+"% to "+t.now+"%").concat(tr.down.map(t=>"DOWN "+t.topic+" "+t.then+"% to "+t.now+"%"),tr.channels.map(c=>c.name+": "+c.notes.join(", "))).join("; "));}}
           const explain=()=>"You are a senior news editor at a Gujarati digital newsroom. Explain these YouTube numbers to our video team in simple words, then say how WE can use them. Our team are journalists, not data people.\n\nGive these sections (title = section name, text = lines starting with '- '):\n1. What each number means: one plain line each for usual views, hit rate, uploads per day, Shorts share, best hours and subscribers.\n2. What stands out: 4 clear findings from the table, each with the numbers behind it.\n3. What this means for us: how a small Gujarati newsroom can use each finding.\n4. Do this week: 3 specific actions, and for each a small test we can run and what result would tell us we were wrong.\n5. Be careful: the limits of this data (sample size, views are not watch time, etc.).\n\nRules:\n- Use only the numbers below. Do not invent figures.\n- Say 'went with', never 'because'. Do not claim causes.\n- Data informs editors, it does not decide. Our editorial standards come first, so never suggest copying a viral crime or sensational video.\n- Each channel was checked on about "+days+" days of uploads; say if a sample looks small.\n\nChannel numbers:\n"+lines+(other.length?"\n\nOther numbers:\n"+other.join("\n"):"");
           const comp=()=>"You are a senior news editor at a Gujarati digital newsroom. Using ONLY the numbers below, explain how each competitor Gujarati news channel works on YouTube and where we can win.\n\nFor each of the first 8 channels, one section (title = channel name, text = lines starting with '- '): 'How they work:' (volume, format mix, timing), 'Strong at:' , 'Weak or missing:', 'Our opening:' (one specific thing we could do differently).\nThen a last section titled 'Gaps for us' with 3 to 5 lines: formats, topics or posting times that no or few channels use well.\n\nRules:\n- Use only the numbers below. Do not invent figures or facts about the channels.\n- Say 'went with', never 'because'. If a channel has few videos in a format, say the sample is small.\n- Competitor numbers do not always transfer to us (they have TV brands behind them), so suggest tests, not certainties.\n- Never suggest copying a video; suggest our own angle.\n\nChannels (sorted by usual views):\n"+lines;
           const ab=el("div","yai");
@@ -341,6 +357,23 @@ function renderYouTube(d){
           b2.append(el("b",null,"🕵 How are competitors working?"),el("p","small","AI writes a short profile of each channel above: how it works, where it is strong or weak, and our opening."),AIBAR.make(comp,"AI competitor profiles",{key:"yt:comp",plan:true,btn:"🕵 Competitor profiles",allLabel:"Copy all"}));
           ab.append(b1,b2);root.append(ab);}
       }else root.append(el("div","ynote","Channel numbers appear after the next update (they need the YouTube API key to be working)."));
+    }
+    {
+      const tr=ins.trend;
+      const sec=el("section","dc");sec.style.marginBottom="14px";
+      sec.append(el("h3",null,"📈 This week compared with a week ago"));
+      if(!tr||!tr.ready){
+        sec.append(el("p","small","The tool now saves a small daily snapshot. The comparison appears after about 5 days of saved history ("+((tr&&tr.days)||0)+" day"+(((tr&&tr.days)||0)===1?"":"s")+" saved so far)."));
+      }else{
+        sec.append(el("div","small","Compared with "+tr.gap+" days ago ("+tr.since+"). Topic numbers are the share of all news videos found."));
+        const ul=document.createElement("ul");
+        tr.up.forEach(t=>{const li=document.createElement("li");li.textContent="⬆ "+t.topic+": "+t.then+"% → "+t.now+"% of videos";ul.append(li);});
+        tr.down.forEach(t=>{const li=document.createElement("li");li.textContent="⬇ "+t.topic+": "+t.then+"% → "+t.now+"% of videos";ul.append(li);});
+        tr.channels.forEach(c=>{const li=document.createElement("li");li.textContent=c.name+": "+c.notes.join("; ");ul.append(li);});
+        if(!ul.children.length)ul.append(Object.assign(document.createElement("li"),{textContent:"No big change this week."}));
+        sec.append(ul);
+      }
+      root.append(sec);
     }
     const g=el("div","dgrid");
     const by={};(y.videos||[]).concat(y.shorts||[]).filter(v=>Date.now()-new Date(v.published).getTime()<=(ins.window_hours||48)*3600000).forEach(v=>{const b=by[v.channel]||(by[v.channel]={n:0,views:0});b.n++;b.views+=v.views||0;});
