@@ -138,7 +138,7 @@ body.yt-on h1,body.yt-on .eyebrow{color:var(--ink)}
 
 let ytTab="videos",ytWin=24,ytSort="score";
 const YT_WINS=[[6,"6 hours"],[24,"24 hours"],[48,"2 days"],[72,"3 days"]];
-const STYLE_COL={lallantop:"#e8590c",express:"#c4302b",bbc:"#2b2b2b",data:"#1c7ed6",feature:"#9c36b5"};
+const STYLE_COL={explainer:"#c4302b",bbc:"#2b2b2b",data:"#1c7ed6",feature:"#9c36b5"};
 const KIND={"Podcast":["🎙","#8b5cf6"],"Interview":["🎤","#ec4899"],"Human story":["💛","#f59e0b"],"Travel":["🧭","#06b6d4"],"Vlog":["📹","#f97316"],"Celebrity":["⭐","#e11d48"],"Creators":["😎","#6366f1"],"Farming":["🌾","#22c55e"],"Show":["📺","#3b82f6"],"TV show":["📡","#0ea5e9"],"Lifestyle":["✨","#14b8a6"],"Documentary":["🎞","#a16207"],"Fashion":["👗","#d946ef"],"Feature":["📰","#64748b"]};
 const kmeta=k=>KIND[k]||["▶","#7c3aed"];
 function nfmt(n){if(n==null)return"n/a";if(n>=1e7)return(n/1e7).toFixed(1)+" Cr";if(n>=1e5)return(n/1e5).toFixed(1)+" L";if(n>=1e3)return(n/1e3).toFixed(1)+"K";return String(Math.round(n));}
@@ -273,7 +273,7 @@ function renderYouTube(d){
         li.textContent=c.name+(c.subs!=null?" · "+nfmt(c.subs)+" subscribers":"")+(c.ok?" · "+c.count+" popular video(s)":" · "+(c.error||"not checked"));ul.append(li);});
       d.append(ul);root.append(d);}
   }else if(ytTab==="ideas"){
-    root.append(head("Video ideas for our team","Built from today's big stories, Google Trends and what works on other channels. Each one is written the way BBC, Indian Express or The Lallantop would tell it. Check the facts before you shoot."));
+    root.append(head("Video ideas for our team","Built from today's big stories, Google Trends and what works on other channels. Each one is written as a ground report, an explainer, a data piece or a feature. Check the facts before you shoot."));
     if(window.AIBAR){
       const IH=+new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hour12:false,timeZone:"Asia/Kolkata"}).format(new Date())%24;
       const slotTxt=IH<13?"07:30 AM IST run (morning commissioning): focus on overnight US and NRI policy announcements, market and bullion opening cues, IMD morning weather and agri advisories, and overnight competitor YouTube momentum, so the team can plan the day's flagship explainer and morning Shorts.":"03:00 PM IST run (evening and diaspora commissioning): focus on afternoon Google Trends surges, competitor breakout topics from the day, market closing impact, and Prime Diaspora Window videos (ready to publish between 04:30 PM and 07:30 PM IST for UK evening and US East Coast morning viewers).";

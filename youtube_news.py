@@ -46,8 +46,8 @@ VIDEO_TOPICS = [
 VIDEO_TOPIC_RX = [(n, re.compile(p, re.I)) for n, p in VIDEO_TOPICS]
 VIDEO_SYSTEM = ("You are a digital video editor for a Gujarat news desk. You get story ideas with the evidence found for each: how many outlets report it, "
                 "whether it trends on Google, whether Gujarati channels already have a video, and which explainer-style videos work on other channels. "
-                "Rewrite each idea as a practical video idea in the style named for it: The Lallantop (simple Q&A, 'what is the full matter'), Indian Express Explained (what happened, why it matters, what changes), "
-                "BBC (ground report, reality check, human story), a data explainer, or a feature on a viral theme. It must add something new and not copy an existing video. "
+                "Rewrite each idea as a practical video idea in the style named for it: an explainer (what happened, why it matters, what changes), "
+                "BBC-style ground report (reality check, human story), a data explainer, or a feature on a viral theme. It must add something new and not copy an existing video. "
                 "Use only the facts in the lines you are given. Return JSON only.")
 _lock = threading.Lock()
 
@@ -360,18 +360,13 @@ def load_trends():
             out.append({"geo": g["name"], "query": t["query"], "traffic": t.get("traffic", ""), "news": t.get("news", []), "tk": tokens(t["query"])})
     return out
 
-# ---------- idea styles: how BBC, Indian Express and The Lallantop would tell the story ----------
+# ---------- idea styles: ground report, explainer, data, feature ----------
 STYLES = {
-    "lallantop": {"style": "The Lallantop style", "tag": "Simple Q&A, full story",
-                  "title": "{h}: \u0a86\u0a96\u0acb \u0aae\u0abe\u0aae\u0ab2\u0acb \u0ab6\u0ac1\u0a82 \u0a9b\u0ac7?",
-                  "hook": "\u0ab6\u0ac1\u0a82 \u0a9b\u0ac7 \u0a86\u0a96\u0acb \u0aae\u0abe\u0aae\u0ab2\u0acb? 3 \u0aae\u0abf\u0aa8\u0abf\u0a9f\u0aae\u0abe\u0a82 \u0ab8\u0aae\u0a9c\u0acb. (Talk like a friend, not an anchor.)",
-                  "beats": ["Open with the one question everybody is asking", "Timeline: what happened, in order, with dates and names on screen",
-                            "Who said what, and what happens next"], "format": "long"},
-    "express": {"style": "Indian Express: Explained", "tag": "What it means, who is affected",
-                "title": "Explained: {h}",
-                "hook": "What happened, why it matters, and what changes for ordinary people.",
-                "beats": ["What exactly happened, in two lines", "Why it matters: who gains, who loses",
-                          "What the law, rule or numbers say, and what to watch next"], "format": "long"},
+    "explainer": {"style": "Explainer: what happened and what it means", "tag": "What happened, who is affected",
+                  "title": "Explained: {h}",
+                  "hook": "What happened, why it matters, and what changes for ordinary people.",
+                  "beats": ["What exactly happened, in two lines", "Why it matters: who gains, who loses",
+                            "What the law, rule or numbers say, and what to watch next"], "format": "long"},
     "bbc": {"style": "BBC style: ground report", "tag": "People, place and proof",
             "title": "Ground report: {h}",
             "hook": "Go to the place, let the people involved speak, then check the claims.",
@@ -386,14 +381,14 @@ STYLES = {
                 "hook": "This theme is already going viral in Gujarat. Give it a people-first Gujarat angle.",
                 "beats": ["Show the viral moment in the first 3 seconds", "Meet the person or place behind it", "End with a question for viewers to comment on"], "format": "short"},
 }
-TOPIC_STYLE = {"Crime and police": "lallantop", "Accidents and disasters": "bbc", "Politics": "express", "Delimitation and constituencies": "express",
-               "Weather and rain": "bbc", "Courts and legal": "express", "Farmers and agriculture": "bbc", "Education and jobs": "lallantop",
+TOPIC_STYLE = {"Crime and police": "explainer", "Accidents and disasters": "bbc", "Politics": "explainer", "Delimitation and constituencies": "explainer",
+               "Weather and rain": "bbc", "Courts and legal": "explainer", "Farmers and agriculture": "bbc", "Education and jobs": "explainer",
                "Health": "bbc", "Civic issues": "bbc", "Business and money": "data", "Religion and festivals": "bbc", "Wildlife and environment": "bbc"}
 
 def style_idea(headline, topics, section="", seed=0):
     key = next((TOPIC_STYLE[t] for t in topics if t in TOPIC_STYLE), None)
     if key is None:
-        key = "express" if section == "national" else ("lallantop", "bbc")[seed % 2]
+        key = "explainer" if section == "national" else ("explainer", "bbc")[seed % 2]
     st = STYLES[key]
     h = headline.strip()[:100]
     return {"style": st["style"], "style_key": key, "style_tag": st["tag"], "title": st["title"].format(h=h), "hook": st["hook"], "beats": list(st["beats"]), "format": st["format"]}
