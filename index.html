@@ -435,19 +435,19 @@ function leadPrompt(rows,cfg){
   return "You are a senior news editor at a Gujarati digital newsroom. Below are the stories now on our Top News page ("+cfg.label+" section), ranked by a simple rule (outlet count, then newest). Decide which should lead and in what order, the way a BBC home page editor would.\n\nHow to judge (in this order of weight):\n1. Hard news first: court verdicts and major judicial decisions (judge each by what was decided and how many people or how much power it affects, not by who is involved: a final verdict, a Supreme Court or High Court ruling, or a decision in a case of wide public interest counts; a routine hearing or adjournment does not), big government or policy announcements and changes, disasters and accidents with deaths, major crime with public impact, elections and big political moves, economy and prices that touch many households.\n2. Freshness and new development: a story that has genuinely changed in the last hours beats a slow or ongoing one. A story whose newest report is many hours old should not lead unless it is a very large story with a fresh development. Do not keep repeating yesterday's story.\n3. Scale of impact and public interest: how many people in Gujarat or India are affected, and how seriously.\n4. Proximity: for Gujarat readers, Gujarat stories and stories involving Gujaratis rank higher than equally big stories far away.\n5. Confirmation: more outlets reporting is a signal of importance, but a single-outlet story can lead if it is clearly big and reliable. The count of outlets alone must not decide.\n6. Tie-breaker only: between two equally strong stories, prefer the one that serves our readers directly (gold and silver rates, markets and tax, weather and farm prices, visa and immigration, exams and government jobs, health and prices).\n7. Soft news, celebrity, lifestyle and human-interest stories rank below hard news, however many outlets carry them. Popularity does not decide the lead.\n\nChoose the best 10 (or fewer if fewer are listed) in order, strongest first. For each, text = the story code only (for example S4), why = one short line explaining the choice in simple Gujarati. Use each code once. Use only the codes listed. Do not rewrite or invent headlines or facts.\n\nCurrent time (IST): "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+"\n\nStories (code | headline | outlets | age of newest report):\n"+list;
 }
 function leadPanel(rows,cfg){
-  const key=leadKey(cfg),box=el("div","leadai"),ov=LEADORD[key];
-  const go=el("button",null,LEADBUSY[key]?"Thinking...":"🧭 AI: what should we lead with?");go.type="button";go.disabled=!!LEADBUSY[key];
-  box.append(go);
+  const key=leadKey(cfg),box=window.AIBAR&&AIBAR.card?AIBAR.card("lead"):el("div","ai"),ov=LEADORD[key],inf=(window.AIBAR&&AIBAR.INFO&&AIBAR.INFO.lead)||{btn:"🧭 AI"};
+  const row=el("div","row"),go=el("button","go",LEADBUSY[key]?"AI વિચારી રહ્યું છે…":inf.btn);go.type="button";go.disabled=!!LEADBUSY[key];
+  row.append(go);
   if(ov){
-    const on=el("span","lon","AI order from "+new Date(ov.at).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"})+" (only on your screen)");
-    const back=el("button",null,"Back to automatic order");back.type="button";back.onclick=()=>{delete LEADORD[key];render();};
-    box.append(on,back);
+    const on=el("span","lon","AI નો ક્રમ, "+new Date(ov.at).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Kolkata"})+" (ફક્ત તમારી સ્ક્રીન પર)");
+    const back=el("button",null,"↩ ઑટોમેટિક ક્રમ પર પાછા જાઓ");back.type="button";back.style.background="var(--ink)";back.style.color="var(--panel)";back.onclick=()=>{delete LEADORD[key];render();};
+    row.append(on,back);
   }
-  const m=el("span","lmsg",LEADMSG[key]||(ov?"AI can be wrong. Check the facts and use your own judgement.":"Asks the AI to rank these stories by news value. It only reorders what is here."));
-  box.append(m);
+  const m=el("div","msg",LEADBUSY[key]?"લગભગ 20 સેકન્ડ લાગશે. પેજ બંધ ન કરશો.":(LEADMSG[key]||(ov?"AI ભૂલ કરી શકે છે. હકીકત તપાસો અને તમારો નિર્ણય વાપરો.":"AI ફક્ત અહીંની સ્ટોરીઓનો ક્રમ બદલે છે, નવું કંઈ ઉમેરતું નથી.")));
+  box.append(row,m);
   go.onclick=()=>{
-    if(!window.AIBAR||!AIBAR.ask){m.textContent="The AI helper is not loaded.";return;}
-    LEADBUSY[key]=true;LEADMSG[key]="";go.disabled=true;go.textContent="Thinking...";
+    if(!window.AIBAR||!AIBAR.ask){m.textContent="AI સહાયક લોડ થયું નથી. પેજ રિફ્રેશ કરો.";return;}
+    LEADBUSY[key]=true;LEADMSG[key]="";go.disabled=true;go.textContent="AI વિચારી રહ્યું છે…";m.textContent="લગભગ 20 સેકન્ડ લાગશે. પેજ બંધ ન કરશો.";
     const sent=rows.slice(0,25);
     AIBAR.ask(leadPrompt(sent,cfg),res=>{
       LEADBUSY[key]=false;
@@ -455,7 +455,7 @@ function leadPanel(rows,cfg){
       else{
         const seen=new Set(),order=[],why={};
         res.items.forEach(it=>{const mm=/S(\d+)/i.exec(String(it.text||""));if(!mm)return;const r=sent[+mm[1]-1];if(!r||seen.has(mm[1]))return;seen.add(mm[1]);order.push(sid(r));why[sid(r)]=String(it.why||"").slice(0,220);});
-        if(!order.length)LEADMSG[key]="The AI answer could not be matched to the stories. Nothing was changed. Try again.";
+        if(!order.length)LEADMSG[key]="AI નો જવાબ સ્ટોરીઓ સાથે મેળ ખાતો નથી. કંઈ બદલાયું નથી. ફરી પ્રયત્ન કરો.";
         else{LEADORD[key]={ids:order,why,at:Date.now()};LEADMSG[key]="";}
       }
       if(state.view==="top"&&leadKey(SECS[state.sec])===key)render();
@@ -719,7 +719,7 @@ $("src").addEventListener("change",e=>{state.src=e.target.value;render();});
 allChips();
 load();
 setInterval(load,REFRESH_MS);
-setInterval(()=>{updateStatus();if(!["discover","social","plan","today","youtube"].includes(state.view))render();},60000); /* AI tabs are not redrawn by the timer, so answers stay on screen */
+setInterval(()=>{updateStatus();if(!["discover","social","plan","today","youtube","guide"].includes(state.view))render();},60000); /* AI tabs are not redrawn by the timer, so answers stay on screen */
 </script>
   <script src="youtube.js"></script>
 </body>

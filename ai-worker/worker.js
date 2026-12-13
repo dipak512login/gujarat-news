@@ -38,7 +38,7 @@ async function askGemini(env, full, plan) {
       return { error: "Gemini: " + msg };                          // wrong key, bad request: no point retrying
     }
   }
-  return busy ? { error: "Google's free AI is busy right now. Wait about a minute and press the button again.", busy: true } : { error: "Gemini: " + lastErr };
+  return busy ? { error: "Google ની મફત AI અત્યારે વ્યસ્ત છે. લગભગ એક મિનિટ રાહ જોઈને બટન ફરી દબાવો.", busy: true } : { error: "Gemini: " + lastErr };
 }
 
 export default {

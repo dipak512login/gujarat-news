@@ -1,24 +1,36 @@
 /* AI bar: sends the prompt to our free AI helper (Cloudflare Worker) and shows copyable answers. */
 (function(){
 const css=`
-.ai{margin-top:14px;border:1.5px dashed var(--line);border-radius:14px;padding:11px 13px;background:color-mix(in srgb,var(--ink) 3%,transparent)}
-.ai.cp{margin-top:10px;padding:8px 10px}
+.ai{margin-top:14px;border:1px solid var(--line);border-left:6px solid #e8590c;border-radius:14px;padding:14px 16px;background:linear-gradient(0deg,rgba(232,89,12,.06),rgba(232,89,12,.06)),var(--panel)}
+.ai.cp{margin-top:10px;padding:8px 10px;border-left-width:3px}
 .ai.cp .msg{min-height:0;margin-top:0}
 .ai h5{margin:0 0 7px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ai .ah{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ai .lon{font-weight:600;font-size:14px}
+.ai .tag{font-size:12px;font-weight:800;color:#fff;background:#c2255c;border-radius:999px;padding:2px 11px}
+.ai .nm{font-size:20px;font-weight:800;line-height:1.3}
+.ai .what{font-size:15.5px;margin:6px 0 8px;line-height:1.55}
+.ai .chips{display:grid;gap:3px;margin:0 0 12px;font-size:14px;color:var(--muted);line-height:1.5}
+.ai .chips b{color:var(--ink)}
 .ai .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ai button{font:inherit;font-weight:700;font-size:14.5px;border:0;border-radius:999px;padding:7px 16px;color:#fff;cursor:pointer;transition:transform .12s}
 .ai button:hover{transform:translateY(-2px)}
-.ai .go{background:linear-gradient(100deg,#e8590c,#c2255c);padding:8px 20px}
-.ai .go[disabled]{opacity:.6;cursor:wait}
+.ai .go{background:linear-gradient(100deg,#e8590c,#c2255c);padding:11px 26px;font-size:17px;box-shadow:0 3px 10px rgba(194,37,92,.25)}
+.ai.cp .go{padding:8px 20px;font-size:14.5px;box-shadow:none}
+.ai .go[disabled]{opacity:.7;cursor:wait}
+.ai-fold{margin-top:14px}.ai-fold>summary{cursor:pointer;list-style:none;border:1px solid var(--line);border-left:6px solid #e8590c;border-radius:14px;padding:11px 16px;background:var(--panel);font-size:15.5px}
+.ai-fold>summary::-webkit-details-marker{display:none}.ai-fold>summary b{font-size:17px}.ai-fold[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.ai-fold>.ai{margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
+@media(max-width:640px){.ai .go{width:100%}}
 .ai .res{display:grid;gap:8px;margin-top:10px}
 .ai .v{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
 .ai .v .t{font-size:17px;line-height:1.5;white-space:pre-wrap}
-.ai .all{background:var(--ink);color:var(--panel);justify-self:start}
+.ai .all{background:var(--ink);color:var(--panel);justify-self:start;padding:9px 20px;font-size:15px}
 .ai .v .h{font-weight:800;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
 .ai .v .w{font-size:12.5px;color:var(--muted);margin-top:3px}
-.ai .v button{background:var(--ink);color:var(--panel);padding:3px 12px;font-size:12.5px;margin-top:6px}
+.ai .v button{background:var(--ink);color:var(--panel);padding:6px 18px;font-size:14px;margin-top:8px}
 .ai .cop{background:linear-gradient(100deg,#0f6cbd,#7a3fd1);padding:8px 20px}
-.ai .msg{font-size:13.5px;color:var(--muted);margin-top:7px;min-height:1.2em}
+.ai .msg{font-size:13.5px;color:var(--muted);margin-top:8px;min-height:1.2em;padding:0;max-width:none}
 .ai .warn{font-size:12.5px;color:var(--muted);margin-top:4px}
 .ai details{margin-top:7px}.ai summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .ai pre{white-space:pre-wrap;font:inherit;font-size:13.5px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;max-height:200px;overflow:auto;margin:6px 0 0}
@@ -43,44 +55,68 @@ function copy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText){retu
    opts.key: a name that stays the same when the page redraws, so the last answer can be shown again. */
 const STORE={},PENDING={},LIVE={};
 function hm(t){try{return new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true});}catch(e){return"";}}
-window.AIBAR={ask:function(p,cb){            /* one-off request: cb({items,cut}) or cb({error}) */
+
+const INFO={
+ lead:{where:"Top News",name:"મુખ્ય સ્ટોરી સૂચવો",what:"AI આ યાદીની સ્ટોરીઓને સમાચાર-મહત્ત્વ મુજબ ગોઠવીને કઈ સ્ટોરી પહેલી મૂકવી તે સૂચવે છે.",when:"લીડ નક્કી કરતા પહેલાં, શિફ્ટની શરૂઆતે",get:"ટોચની 10 સ્ટોરીનો ક્રમ અને દરેકનું કારણ (ફક્ત તમારી સ્ક્રીન પર, બીજા કોઈને દેખાશે નહીં)",btn:"🧭 મુખ્ય સ્ટોરી સૂચવો"},
+ head:{where:"Discover → Headline helper",name:"હેડલાઇન સુધારો",what:"તમારી હેડલાઇન માટે 5 અલગ એંગલથી 10 વિકલ્પો આપે છે (55–85 અક્ષર).",when:"હેડલાઇન લખ્યા પછી, પ્રકાશિત કરતા પહેલાં",get:"10 હેડલાઇન, અક્ષરોની ગણતરી સાથે",btn:"✍ હેડલાઇન સુધારો"},
+ post:{where:"Social → Post helper",name:"સોશિયલ પોસ્ટ બનાવો",what:"ઉપર પસંદ કરેલા પ્લૅટફૉર્મ (ફેસબુક, ઇન્સ્ટાગ્રામ કે રીલ) માટે કૉપી-તૈયાર લખાણ બનાવે છે.",when:"સ્ટોરી પ્રકાશિત થયા પછી પ્રમોશન માટે",get:"ટીઝર, કૅપ્શન, હૂક અને હૅશટૅગ",btn:"📣 પોસ્ટ બનાવો"},
+ today:{where:"Today's stories",name:"આજની 5 સ્ટોરી સૂચવો",what:"ડેસ્ક પરની તાજી હેડલાઇન અને અત્યારના IST સમય મુજબ 5 સ્ટોરી-બ્રીફ બનાવે છે.",when:"દરેક શિફ્ટની શરૂઆતે અથવા દર 3 કલાકે",get:"હેડલાઇન, રિપોર્ટિંગ પોઇન્ટર, સત્તાવાર સ્ત્રોત અને કોને ફોન કરવો",btn:"📰 5 સ્ટોરી સૂચવો"},
+ plan:{where:"Story planner",name:"સ્ટોરીનું આયોજન",what:"તમારા વિષય પરથી BBC ધોરણો મુજબ એંગલ, જરૂરી માહિતી, પ્રશ્નો અને ચકાસણીની યાદી બનાવે છે.",when:"રિપોર્ટર ફિલ્ડમાં જાય તે પહેલાં",get:"10 વિભાગનો પ્લાન, કૉપી કરી શકાય તેવો",btn:"🗂 આયોજન બનાવો"},
+ picks:{where:"Discover → Picks",name:"Discover માટે શ્રેષ્ઠ સ્ટોરી",what:"AI ટોચની સ્ટોરીઓમાંથી Discover માટે 8 શ્રેષ્ઠ પસંદ કરે છે, હેડલાઇન અને ફોટો-આઇડિયા સાથે.",when:"Discover માટે શું આગળ ધપાવવું તે નક્કી કરતી વખતે",get:"8 પસંદગી અને કારણ (સંપાદકનો અભિપ્રાય, Google નો ડેટા નથી)",btn:"⭐ મારા માટે પસંદ કરો",fold:true},
+ audit:{where:"Discover → Site audit",name:"અમારી હેડલાઇનની સમીક્ષા",what:"AI અમારા તાજા લેખોની હેડલાઇન અને મુખ્ય ફોટા પર સંપાદકની નજરે સુધારા સૂચવે છે.",when:"અઠવાડિયામાં એક-બે વાર",get:"દરેક લેખ માટે સૂચન",btn:"🔎 તપાસો અને સૂચવો",fold:true},
+ "yt:ideas":{where:"YouTube → Stories & shows",name:"અમારા માટે વીડિયો આઇડિયા",what:"નીચેના ટોપ વીડિયો જોઈને AI અમારી ટીમ માટે 6 મૌલિક આઇડિયા આપે છે.",when:"દિવસનું પ્લાનિંગ કરતી વખતે",get:"6 આઇડિયા, કૉપી કરી શકાય તેવા",btn:"💡 આઇડિયા આપો"},
+ "yt:week":{where:"YouTube → Stories & shows",name:"સાપ્તાહિક પૅટર્ન નોંધ",what:"કયા વિષય અને ફોર્મેટ ચૅનલની સરેરાશ કરતાં વધુ ચાલે છે તેની ટૂંકી નોંધ.",when:"અઠવાડિયામાં એક વાર",get:"ટૂંકી નોંધ",btn:"📊 નોંધ બનાવો",fold:true},
+ "yt:commission":{where:"YouTube → Video ideas",name:"આજના વીડિયોનો પ્લાન",what:"ટ્રેન્ડ, 3 લાંબા વીડિયો અને 2 શૉર્ટ્સનો પ્લાન, દરેક સાથે સત્તાવાર સ્ત્રોત. (લાઇવ વેબ સર્ચ કે Google Trends નથી જોતું.)",when:"સવારે 7:30 અને બપોરે 3:00 ની પ્લાનિંગ મીટિંગ વખતે",get:"6 વિભાગનો પ્લાન",btn:"🎥 આજનો પ્લાન બનાવો"},
+ "yt:questions":{where:"YouTube → Video ideas",name:"દર્શકોના સવાલ પરથી આઇડિયા",what:"કૉમેન્ટમાં દર્શકોએ પૂછેલા સવાલો પરથી 5 વીડિયો-આઇડિયા. કૉમેન્ટ આઇડિયા માટે છે, હકીકત નથી.",when:"એવો વિષય શોધવા જ્યારે લોકોને જવાબ જોઈએ છે",get:"5 આઇડિયા અને ક્યાંથી ચકાસવું",btn:"💡 સવાલ પરથી આઇડિયા"},
+ "yt:explain":{where:"YouTube → Data",name:"આંકડા સમજાવો",what:"આ પેજના આંકડા સરળ ગુજરાતીમાં સમજાવે છે અને અમે તેનો ઉપયોગ કેવી રીતે કરી શકીએ તે કહે છે.",when:"નવા આંકડા આવ્યા પછી, સાપ્તાહિક મીટિંગ પહેલાં",get:"સમજૂતી અને કરવાનાં પગલાં",btn:"🧭 આંકડા સમજાવો"},
+ "yt:comp":{where:"YouTube → Data",name:"સ્પર્ધક ચૅનલ પ્રોફાઇલ",what:"દરેક સ્પર્ધક ચૅનલ કેવી રીતે કામ કરે છે અને અમારે ક્યાં તક છે તે જણાવે છે.",when:"મહિનામાં એક-બે વાર",get:"ચૅનલ દીઠ ટૂંકી પ્રોફાઇલ",btn:"🕵 પ્રોફાઇલ બનાવો",fold:true}
+};
+function infoFor(key){key=key||"";return INFO[key.indexOf("post:")===0?"post":key];}
+function headBlock(inf){const f=document.createDocumentFragment();
+  const h=el("div","ah");h.append(el("span","tag","🤖 AI સહાયક"),el("span","nm",inf.name));
+  const w=el("div","what",inf.what),c=el("div","chips"),a=el("div"),b=el("div");
+  a.append(el("b",null,"ક્યારે વાપરવું: "),document.createTextNode(inf.when));b.append(el("b",null,"શું મળશે: "),document.createTextNode(inf.get));c.append(a,b);
+  f.append(h,w,c);return f;}
+window.AIBAR={INFO:INFO,card:function(key){const i=INFO[key];const d=el("div","ai");if(i)d.append(headBlock(i));return d;},ask:function(p,cb){            /* one-off request: cb({items,cut}) or cb({error}) */
   if(!CFG||!CFG.worker_url){cb({error:"The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes)."});return;}
   fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:p})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
-    if(!ok||j.error){cb({error:j.busy?j.error:"AI helper problem: "+(j.error||"unknown")});return;}
-    const items=parseResult(j.result);if(!items.length){cb({error:"The AI sent nothing back. Try again."});return;}
+    if(!ok||j.error){cb({error:j.busy?j.error:"AI સહાયકમાં સમસ્યા: "+(j.error||"unknown")});return;}
+    const items=parseResult(j.result);if(!items.length){cb({error:"AI એ કંઈ જવાબ આપ્યો નહીં. ફરી પ્રયત્ન કરો."});return;}
     cb({items,cut:!!j.cut});
-  }).catch(()=>cb({error:"Could not reach the AI helper. Check your internet and try again."}));
+  }).catch(()=>cb({error:"AI સહાયક સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસી ફરી પ્રયત્ન કરો."}));
 },make:function(getPrompt,label,opts){opts=opts||{};
   const key=opts.key||((label||"")+"|"+(opts.btn||""));
   const box=el("div",opts.compact?"ai cp":"ai"),row=el("div","row"),msg=el("div","msg");
-  if(!opts.compact)box.append(el("h5",null,label||"Get AI help"));box.append(row);
-  const BT=opts.btn||"✨ Write it for me",res=el("div","res"),go=el("button","go",BT);go.type="button";
-  go.title="Sends this text to our free AI helper and shows the answer here";
-  function busy(b){go.disabled=b;go.textContent=b?"Writing...":BT;}
+  const inf=infoFor(opts.key);
+  if(!opts.compact){if(inf)box.append(headBlock(inf));else box.append(el("h5",null,label||"Get AI help"));}box.append(row);
+  const BT=(inf&&inf.btn)||opts.btn||"✨ Write it for me",res=el("div","res"),go=el("button","go",BT);go.type="button";
+  go.title="આ લખાણ અમારા મફત AI ને મોકલે છે અને જવાબ અહીં બતાવે છે";
+  function busy(b){go.disabled=b;go.textContent=b?"AI લખી રહ્યું છે…":BT;msg.textContent=b?"લગભગ 20 સેકન્ડ લાગશે. પેજ બંધ ન કરશો.":(msg.dataset.keep||"");}
   function show(r){            /* r = {items, cut, at} or {error} ; draws into THIS box */
     res.innerHTML="";busy(false);
     if(r.error){msg.textContent=r.error;return;}
     const items=r.items;
-    if(opts.plan){const all=el("button","all",opts.allLabel||"Copy whole plan");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="Copied";setTimeout(()=>all.textContent=opts.allLabel||"Copy whole plan",1500);});};res.append(all);}
+    if(opts.plan){const all=el("button","all",opts.allLabel||"📋 આખો પ્લાન કૉપી કરો");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="✓ કૉપી થયું";setTimeout(()=>all.textContent=opts.allLabel||"📋 આખો પ્લાન કૉપી કરો",1500);});};res.append(all);}
     items.slice(0,opts.plan?14:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));
-      const c=el("button",null,"Copy");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="Copied";setTimeout(()=>c.textContent="Copy",1500);});};v.append(c);res.append(v);});
-    msg.textContent=(r.cut?"The answer was long and got cut short, so the last part is missing. Press the button again, or shorten your text. ":"AI drafts. ")+"Check every fact before you use it."+(r.fromStore?" (Your last answer, "+hm(r.at)+".)":"");
+      const c=el("button",null,"📋 કૉપી");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="✓ કૉપી થયું";setTimeout(()=>c.textContent="📋 કૉપી",1500);});};v.append(c);res.append(v);});
+    msg.textContent=(r.cut?"જવાબ લાંબો હોવાથી છેલ્લો ભાગ કપાઈ ગયો છે. બટન ફરી દબાવો, અથવા લખાણ ટૂંકું કરો. ":"આ AI નો ડ્રાફ્ટ છે. ")+"વાપરતા પહેલાં દરેક હકીકત ચકાસો."+(r.fromStore?" (તમારો છેલ્લો જવાબ, "+hm(r.at)+".)":"");msg.dataset.keep=msg.textContent;
   }
   LIVE[key]=show;                                  /* the newest box with this key is the one that gets updates */
   if(STORE[key])show(Object.assign({fromStore:true},STORE[key]));
   if(PENDING[key])busy(true);
-  go.onclick=()=>{const p=getPrompt();if(!p){msg.textContent="Type or paste your text above first.";return;}
-    if(!CFG||!CFG.worker_url){msg.textContent="The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes).";return;}
-    PENDING[key]=true;busy(true);msg.textContent="";res.innerHTML="";
+  go.onclick=()=>{const p=getPrompt();if(!p){msg.textContent="પહેલાં ઉપર લખાણ લખો અથવા પેસ્ટ કરો.";return;}
+    if(!CFG||!CFG.worker_url){msg.textContent="મફત AI સહાયક હજી જોડાયેલ નથી. AI_SETUP.md મુજબ એક વાર સેટઅપ કરો (લગભગ 10 મિનિટ).";return;}
+    PENDING[key]=true;busy(true);res.innerHTML="";
     const done=r=>{PENDING[key]=false;if(r.items)STORE[key]={items:r.items,cut:r.cut,at:Date.now()};(LIVE[key]||show)(r);};
     fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(opts.plan?{prompt:p,mode:"plan"}:{prompt:p})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
-      if(!ok||j.error){done({error:j.busy?j.error:"AI helper problem: "+(j.error||"unknown")});return;}
-      const items=parseResult(j.result);if(!items.length){done({error:"The AI sent nothing back. Try again."});return;}
+      if(!ok||j.error){done({error:j.busy?j.error:"AI સહાયકમાં સમસ્યા: "+(j.error||"unknown")});return;}
+      const items=parseResult(j.result);if(!items.length){done({error:"AI એ કંઈ જવાબ આપ્યો નહીં. ફરી પ્રયત્ન કરો."});return;}
       if(opts.count)items.forEach(it=>{it.text=addCounts(it.text);});
       if(opts.countRe)items.forEach(it=>{it.text=addCountsRe(it.text,opts.countRe);});
       done({items,cut:!!j.cut});
-    }).catch(()=>{done({error:"Could not reach the AI helper. Check your internet and try again."});});};
+    }).catch(()=>{done({error:"AI સહાયક સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસી ફરી પ્રયત્ન કરો."});});};
   row.append(go);
-  box.append(msg,res,opts.compact?el("span"):el("div","warn","Follow newsroom policy on unpublished stories, source names and details of victims or minors. Always check AI text for facts before using it."));
+  box.append(msg,res,opts.compact?el("span"):el("div","warn","અપ્રકાશિત સ્ટોરી, સ્ત્રોતનાં નામ અને પીડિત કે સગીરની વિગતો માટે ન્યૂઝરૂમ નીતિ પાળો. AI ના લખાણની હકીકત હંમેશાં ચકાસો."));
+  if(inf&&inf.fold&&!opts.compact){const d=document.createElement("details");d.className="ai-fold";if(STORE[key]||PENDING[key])d.open=true;const sm=document.createElement("summary");sm.append(el("b",null,"🤖 "+inf.name),document.createTextNode(" — "+inf.what.split("।")[0].slice(0,90)+"…  (ખોલવા દબાવો)"));d.append(sm,box);return d;}
   return box;}};
 })();
