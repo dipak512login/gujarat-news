@@ -29,6 +29,7 @@ let CFG=null;
 fetch("ai_config.json?"+Date.now()).then(r=>r.ok?r.json():null).then(c=>{CFG=c||{};}).catch(()=>{CFG={};});
 function gl(s){try{return [...new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)].length;}catch(e){return [...s.replace(/\p{M}/gu,"")].length;}}
 function addCounts(t){return t.split("\n").map(l=>/^\s*-\s/.test(l)?l.replace(/\s*\[\d+\s*chars?\]\s*$/i,"")+"  ["+gl(l.replace(/^\s*-\s*/,"").replace(/\s*\[\d+\s*chars?\]\s*$/i,""))+" chars]":l).join("\n");}
+function addCountsRe(t,re){return t.split("\n").map(l=>re.test(l)?l.replace(/\s*\[\d+\s*chars?\]\s*$/i,"")+"  ["+gl(l.replace(/^[^:]*:\s*/,"").replace(/\s*\[\d+\s*chars?\]\s*$/i,""))+" chars]":l).join("\n");}
 function parseResult(t){t=String(t||"").trim().replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();
   const norm=x=>typeof x==="string"?{text:x,why:""}:{text:Array.isArray(x.text)?x.text.map(y=>"- "+y).join("\n"):String(x.text||x.headline||x.version||""),why:String(x.why||x.reason||""),title:String(x.title||x.section||"")};
   try{const a=JSON.parse(t);const arr=Array.isArray(a)?a:(a.versions||a.items||[a]);return arr.map(x=>typeof x==="string"?{text:x,why:""}:{text:Array.isArray(x.text)?x.text.map(y=>"- "+y).join("\n"):String(x.text||x.headline||x.version||""),why:String(x.why||x.reason||""),title:String(x.title||x.section||"")}).filter(x=>x.text);}catch(e){}
@@ -76,6 +77,7 @@ window.AIBAR={ask:function(p,cb){            /* one-off request: cb({items,cut})
       if(!ok||j.error){done({error:j.busy?j.error:"AI helper problem: "+(j.error||"unknown")});return;}
       const items=parseResult(j.result);if(!items.length){done({error:"The AI sent nothing back. Try again."});return;}
       if(opts.count)items.forEach(it=>{it.text=addCounts(it.text);});
+      if(opts.countRe)items.forEach(it=>{it.text=addCountsRe(it.text,opts.countRe);});
       done({items,cut:!!j.cut});
     }).catch(()=>{done({error:"Could not reach the AI helper. Check your internet and try again."});});};
   row.append(go);
