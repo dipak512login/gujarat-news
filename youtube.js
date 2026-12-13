@@ -252,12 +252,6 @@ function renderYouTube(d){
   }else if(ytTab==="viral"){
     root.append(head("Gujarati stories & shows","Hand-picked Gujarati podcasts, interviews, travel, vlogs, celebrities, farming and creators (50,000+ subscribers each). Last 7 days, only videos with real viewership (small channels only if a video beats their usual by 3×), fastest growing first. Includes feature shows from the Gujarati news channels. See what young Gujarat likes, then make our own version."));
     if(ins.viral_note)root.append(el("div","ynote",ins.viral_note));
-    const fm=[...new Set(viral.map(v=>v.format).filter(Boolean))];
-    if(window.ytFmt&&!fm.includes(window.ytFmt))window.ytFmt="";
-    if(fm.length>1){const row=el("div","ytf");
-      const cnt=k=>viral.filter(v=>!k||v.format===k).length;
-      [["","All"]].concat(fm.sort((x,y)=>cnt(y)-cnt(x)).map(f=>[f,f])).forEach(([k,l])=>{const m=kmeta(k);const b=el("button",null,(k?m[0]+" ":"🔥 ")+l+" "+cnt(k));b.type="button";if(k)b.style.setProperty("--kc",m[1]);b.setAttribute("aria-pressed",String((window.ytFmt||"")===k));b.onclick=()=>{window.ytFmt=k;render()};row.append(b);});
-      root.append(row);}
     if(window.AIBAR&&viral.length){
       const top=viral.slice().sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,20);
       const lines=top.map((v,i)=>(i+1)+". "+String(v.title).slice(0,100)+" | "+v.channel+" | "+(v.format||"Video")+" | "+nfmt(v.views)+" views"+(v.vs_avg&&v.vs_avg>=1.5?" | "+v.vs_avg+"x channel usual":"")).join("\n");
@@ -270,7 +264,7 @@ function renderYouTube(d){
       b1.append(el("b",null,"💡 What should we make?"),el("p","small","AI reads the top "+top.length+" videos below and suggests 6 original ideas for our team."),AIBAR.make(ideas,"AI video ideas",{key:"yt:ideas",plan:true,btn:"💡 Ideas for us",allLabel:"Copy all ideas"}));
       b2.append(el("b",null,"📊 This week's pattern note"),el("p","small","A short summary of which topics and formats are beating their channel average."),AIBAR.make(week,"AI weekly note",{key:"yt:week",plan:true,btn:"📊 Weekly pattern note",allLabel:"Copy the note"}));
       ab.append(b1,b2);root.append(ab);}
-    const list=viral.filter(v=>!window.ytFmt||v.format===window.ytFmt);
+    const list=viral.slice(0,30);
     const g=el("div","ygrid");list.forEach((v,n)=>g.append(videoCard(v,n,{cat:true,hot:n<3})));root.append(g);
     const chs=ins.viral_channels||[];
     if(chs.length){const d=document.createElement("details");d.className="ynote";const sm=document.createElement("summary");
