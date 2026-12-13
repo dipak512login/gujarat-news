@@ -2,6 +2,7 @@
 (function(){
 const css=`
 .desk{margin-top:18px;display:grid;gap:10px}
+@media (max-width:820px),(display-mode:standalone) and (pointer:coarse){.desk{display:none!important}}
 .desk h4{margin:0 0 8px;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .desk h4 em{font-style:normal;text-transform:none;letter-spacing:0;font-weight:500;font-size:12.5px}
 .dk-box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:var(--shadow,none)}
