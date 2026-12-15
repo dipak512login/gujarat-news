@@ -41,6 +41,32 @@ async function askGemini(env, full, plan) {
   return busy ? { error: "Google ની મફત AI અત્યારે વ્યસ્ત છે. લગભગ એક મિનિટ રાહ જોઈને બટન ફરી દબાવો.", busy: true } : { error: "Gemini: " + lastErr };
 }
 
+
+const SHOWN = ["Rajkot", "Surat", "Ahmedabad", "Delhi"];
+function cityOf(cf) {
+  const c = String((cf && cf.city) || "").trim();
+  if (/^(new )?delhi$/i.test(c)) return "Delhi";
+  return SHOWN.includes(c) ? c : "Other";
+}
+// Counts people with the dashboard open (anonymous random id, nothing personal) and, per day, how many from each city.
+export class Stats {
+  constructor(state) { this.state = state; this.live = new Map(); }
+  async fetch(req) {
+    const { id, city } = await req.json();
+    const now = Date.now();
+    for (const [k, t] of this.live) if (now - t > 150000) this.live.delete(k);
+    this.live.set(id, now);
+    const day = new Date(now + 19800000).toISOString().slice(0, 10);       // IST day
+    const key = "d:" + day;
+    const d = (await this.state.storage.get(key)) || { ids: {}, cities: {} };
+    if (!d.ids[id]) { d.ids[id] = 1; d.cities[city] = (d.cities[city] || 0) + 1; await this.state.storage.put(key, d); }
+    const old = await this.state.storage.list({ prefix: "d:", end: "d:" + new Date(now + 19800000 - 14 * 86400000).toISOString().slice(0, 10) });
+    for (const k of old.keys()) await this.state.storage.delete(k);
+    const total = Object.values(d.cities).reduce((a, b) => a + b, 0);
+    return new Response(JSON.stringify({ online: this.live.size, today: total, cities: d.cities }), { headers: { "Content-Type": "application/json" } });
+  }
+}
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
@@ -50,6 +76,15 @@ export default {
     if (req.method !== "POST" || !ALLOWED_ORIGINS.includes(origin)) return reply({ error: "not allowed" }, 403);
     let body;
     try { body = await req.json(); } catch (e) { return reply({ error: "bad request" }, 400); }
+    if (body.ping) {                                           // anonymous presence ping from the dashboard
+      const id = String(body.id || "").slice(0, 40);
+      if (!env.STATS || id.length < 8) return reply({ error: "off" }, 404);
+      try {
+        const stub = env.STATS.get(env.STATS.idFromName("main"));
+        const r = await stub.fetch("https://stats/", { method: "POST", body: JSON.stringify({ id, city: cityOf(req.cf) }) });
+        return reply(await r.json());
+      } catch (e) { return reply({ error: "off" }, 500); }
+    }
     const prompt = String(body.prompt || "");
     if (prompt.length < 20) return reply({ error: "bad request: nothing to send" }, 400);
     if (prompt.length > 12000) return reply({ error: "bad request: the text is too long (" + prompt.length + " characters, limit 12000)" }, 400);

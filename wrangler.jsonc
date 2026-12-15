@@ -4,5 +4,7 @@
   "compatibility_date": "2025-06-01",
   "workers_dev": true,
   "keep_vars": true,
-  "ai": { "binding": "AI" }
+  "ai": { "binding": "AI" },
+  "durable_objects": { "bindings": [{ "name": "STATS", "class_name": "Stats" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Stats"] }]
 }
