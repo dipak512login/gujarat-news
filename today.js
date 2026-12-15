@@ -13,18 +13,22 @@ const css=`
 .md-h h3{margin:0;font-family:var(--serif);font-size:22px}
 .md-meta{font-size:14px;color:var(--muted);margin:0 0 10px}
 .md-warn{background:#fff4e5;border:1px solid #f0c27b;border-left:5px solid #e8590c;border-radius:10px;padding:9px 13px;margin:0 0 10px;font-size:14.5px}
-.md-c{background:var(--panel);border:1px solid var(--line);border-left:6px solid #1c7ed6;border-radius:14px;padding:12px 16px;margin-bottom:10px}
+.md-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;align-items:start}
+.md-c{background:var(--panel);border:1px solid var(--line);border-left:5px solid #1c7ed6;border-radius:12px;padding:9px 12px;margin:0;min-width:0}
+.md-det{margin-top:4px}.md-det>summary{cursor:pointer;font-size:13px;font-weight:700;color:#1c7ed6}
+.md-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap}
 .md-c.idea{border-left-color:#9c36b5}
 .md-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
-.md-n{background:#1c7ed6;color:#fff;font-weight:800;border-radius:999px;min-width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.md-n{background:#1c7ed6;color:#fff;font-weight:800;border-radius:999px;min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
 .md-c.idea .md-n{background:#9c36b5}
 .md-tag{font-size:13px;font-weight:700;color:var(--muted)}
-.md-hl{font-size:19px;font-weight:800;line-height:1.5;margin:2px 0 6px}
+.md-hl{font-size:16px;font-weight:800;line-height:1.5;margin:2px 0 6px}
 .md-hl small{font-size:12px;font-weight:600;color:var(--muted);margin-left:6px}
-.md-l{font-size:15px;line-height:1.6;margin:2px 0}.md-l b{color:var(--ink)}
-.md-src{font-size:13.5px;color:var(--muted);margin-top:6px}.md-src a{margin-right:10px}
+.md-l{font-size:14px;line-height:1.55;margin:3px 0}.md-l b{color:var(--ink)}
+.md-src{font-size:12.5px;color:var(--muted)}.md-src a{margin-right:10px}
 .md-idea{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:#9c36b5;border-radius:999px;padding:1px 10px}
-.md-copy{background:var(--ink);color:var(--panel);border:0;border-radius:999px;padding:6px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;margin-top:8px}
+.md-copy{background:var(--ink);color:var(--panel);border:0;border-radius:999px;padding:4px 12px;font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+.md-all{margin:0 0 10px}
 .td-more{margin:6px 0 14px}.td-more>summary{cursor:pointer;font-weight:700;font-size:15.5px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
@@ -105,21 +109,24 @@ function renderMeeting(box){
     box.append(el("p","md-meta","તૈયાર: "+at.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST · "+m.items.length+" સ્ટોરી · AI ડ્રાફ્ટ છે, દરેક હકીકત અને સ્ત્રોત ચકાસો. આપોઆપ બને છે, બટન દબાવવાની જરૂર નથી."));
     if(!mine)box.append(el("div","md-warn","⚠ આ "+m.date+" ની જૂની યાદી છે. આજની યાદી સવારે 6:30 પછી આપોઆપ બનશે (થોડું મોડું પણ થઈ શકે)."));
     if(m.cut)box.append(el("div","md-warn","AI નો જવાબ લાંબો હોવાથી થોડી સ્ટોરી ઓછી છે."));
-    const all=el("button","md-copy","📋 આખી યાદી કૉપી કરો");all.type="button";all.onclick=()=>copyText(m.items.map(cardText).join("\n\n"),all);box.append(all);
+    const all=el("button","md-copy md-all","📋 આખી યાદી કૉપી કરો");all.type="button";all.onclick=()=>copyText(m.items.map(cardText).join("\n\n"),all);box.append(all);
+    const grid=el("div","md-grid");box.append(grid);
     m.items.forEach((it,i)=>{
       const c=el("div","md-c"+(it.ai_idea?" idea":"")),top=el("div","md-top");
       top.append(el("span","md-n",String(i+1)),el("span","md-tag",it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,"")));if(it.ai_idea)top.append(el("span","md-idea","AI આઇડિયા"));c.append(top);
+      const det=document.createElement("details");det.className="md-det";det.append(el("summary",null,"એંગલ, ચકાસણી, ફોર્મેટ"));let nd=0;
       it.lines.forEach(l=>{
-        if(l.k.indexOf("હેડલાઇન")===0){const p=el("div","md-hl",l.v);p.append(el("small",null,"["+glen(l.v)+" અક્ષર]"));c.append(p);}
+        if(l.k.indexOf("હેડલાઇન")===0){const p=el("div","md-hl",l.v);p.append(el("small",null,"["+glen(l.v)+"]"));c.append(p);}
         else if(l.k.indexOf("આધાર")===0){return;}
-        else{const p=el("div","md-l");p.append(el("b",null,l.k+": "),document.createTextNode(l.v));c.append(p);}
+        else{const p=el("div","md-l");p.append(el("b",null,l.k+": "),document.createTextNode(l.v));if(l.k.indexOf("કેમ")===0)c.append(p);else{det.append(p);nd++;}}
       });
-      const sr=el("div","md-src");
-      if(it.sources.length){sr.append(document.createTextNode("આધાર: "));it.sources.forEach(s=>{const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=s.source+" · "+s.age;a.title=s.title;sr.append(a);});}
-      else sr.append(document.createTextNode("આ આઇડિયા આજની કોઈ ખબર પર આધારિત નથી."));
-      c.append(sr);
-      const b=el("button","md-copy","📋 કૉપી");b.type="button";b.onclick=()=>copyText(cardText(it,i),b);c.append(b);
-      box.append(c);
+      if(nd)c.append(det);
+      const row=el("div","md-row"),sr=el("div","md-src");
+      if(it.sources.length){it.sources.slice(0,2).forEach(s=>{const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=s.source+" · "+s.age;a.title=s.title;a.style.marginRight="8px";sr.append(a);});}
+      else sr.append(document.createTextNode("સ્ત્રોત નથી, ચકાસો"));
+      const b=el("button","md-copy","📋 કૉપી");b.type="button";b.onclick=()=>copyText(cardText(it,i),b);
+      row.append(sr,b);c.append(row);
+      grid.append(c);
     });
   }).catch(()=>{box.innerHTML="";const h=el("div","md-h");h.append(el("h3",null,"🗓 આજની મીટિંગ યાદી"));box.append(h,el("div","md-warn","આજની યાદી હજી તૈયાર નથી. તે રોજ સવારે 6:30 પછી આપોઆપ બને છે. થોડી વાર પછી પેજ રિફ્રેશ કરો."));});
 }
