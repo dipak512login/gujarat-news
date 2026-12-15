@@ -7,6 +7,25 @@ const css=`
 .td-slot{font-size:15px;margin:0 0 10px}
 .td-note{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:8px;padding:10px 14px;font-size:14.5px;color:var(--muted)}
 .td-note b{color:var(--ink)}
+
+.td-list{margin:0 0 16px}
+.md-h{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;margin:0 0 6px}
+.md-h h3{margin:0;font-family:var(--serif);font-size:22px}
+.md-meta{font-size:14px;color:var(--muted);margin:0 0 10px}
+.md-warn{background:#fff4e5;border:1px solid #f0c27b;border-left:5px solid #e8590c;border-radius:10px;padding:9px 13px;margin:0 0 10px;font-size:14.5px}
+.md-c{background:var(--panel);border:1px solid var(--line);border-left:6px solid #1c7ed6;border-radius:14px;padding:12px 16px;margin-bottom:10px}
+.md-c.idea{border-left-color:#9c36b5}
+.md-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.md-n{background:#1c7ed6;color:#fff;font-weight:800;border-radius:999px;min-width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.md-c.idea .md-n{background:#9c36b5}
+.md-tag{font-size:13px;font-weight:700;color:var(--muted)}
+.md-hl{font-size:19px;font-weight:800;line-height:1.5;margin:2px 0 6px}
+.md-hl small{font-size:12px;font-weight:600;color:var(--muted);margin-left:6px}
+.md-l{font-size:15px;line-height:1.6;margin:2px 0}.md-l b{color:var(--ink)}
+.md-src{font-size:13.5px;color:var(--muted);margin-top:6px}.md-src a{margin-right:10px}
+.md-idea{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:#9c36b5;border-radius:999px;padding:1px 10px}
+.md-copy{background:var(--ink);color:var(--panel);border:0;border-radius:999px;padding:6px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;margin-top:8px}
+.td-more{margin:6px 0 14px}.td-more>summary{cursor:pointer;font-weight:700;font-size:15.5px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 function istHour(){return +new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hour12:false,timeZone:"Asia/Kolkata"}).format(new Date())%24;}
@@ -70,21 +89,58 @@ function meetingPrompt(){
   while(p.length>11500&&(nn.length>8||vv.length>3)){if(nn.length>8)nn=nn.slice(0,nn.length-1);else vv=vv.slice(0,vv.length-1);ss=ss.slice(0,Math.min(ss.length,2));qq=qq.slice(0,4);p=build(nn,vv,ss,qq);}
   return p;
 }
+
+/* ---- the curated list built every morning by the background job (meeting.json) ---- */
+function glen(s){try{return Array.from(new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)).length;}catch(e){return s.length;}}
+function istDay(d){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(d);}
+function copyText(t,btn,done){const ok=()=>{const o=btn.textContent;btn.textContent="✓ કૉપી થયું";setTimeout(()=>btn.textContent=o,1500);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,()=>{});}else{const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();try{document.execCommand("copy");ok();}catch(e){}a.remove();}}
+function cardText(it,i){return "સ્ટોરી "+(i+1)+" — "+it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,"")+"\n"+it.lines.map(l=>l.k+": "+l.v).join("\n")+(it.sources.length?"\nસ્ત્રોત: "+it.sources.map(s=>s.source+" "+s.url).join(" | "):"");}
+function renderMeeting(box){
+  box.innerHTML="";box.append(el("p","md-meta","યાદી લોડ થઈ રહી છે…"));
+  fetch("meeting.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("none");return r.json();}).then(m=>{
+    box.innerHTML="";
+    const h=el("div","md-h");h.append(el("h3",null,"🗓 આજની મીટિંગ યાદી"));box.append(h);
+    const at=new Date(m.at),today=istDay(new Date()),mine=m.date===today;
+    box.append(el("p","md-meta","તૈયાર: "+at.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST · "+m.items.length+" સ્ટોરી · AI ડ્રાફ્ટ છે, દરેક હકીકત અને સ્ત્રોત ચકાસો. આપોઆપ બને છે, બટન દબાવવાની જરૂર નથી."));
+    if(!mine)box.append(el("div","md-warn","⚠ આ "+m.date+" ની જૂની યાદી છે. આજની યાદી સવારે 6:30 પછી આપોઆપ બનશે (થોડું મોડું પણ થઈ શકે)."));
+    if(m.cut)box.append(el("div","md-warn","AI નો જવાબ લાંબો હોવાથી થોડી સ્ટોરી ઓછી છે."));
+    const all=el("button","md-copy","📋 આખી યાદી કૉપી કરો");all.type="button";all.onclick=()=>copyText(m.items.map(cardText).join("\n\n"),all);box.append(all);
+    m.items.forEach((it,i)=>{
+      const c=el("div","md-c"+(it.ai_idea?" idea":"")),top=el("div","md-top");
+      top.append(el("span","md-n",String(i+1)),el("span","md-tag",it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,"")));if(it.ai_idea)top.append(el("span","md-idea","AI આઇડિયા"));c.append(top);
+      it.lines.forEach(l=>{
+        if(l.k.indexOf("હેડલાઇન")===0){const p=el("div","md-hl",l.v);p.append(el("small",null,"["+glen(l.v)+" અક્ષર]"));c.append(p);}
+        else if(l.k.indexOf("આધાર")===0){return;}
+        else{const p=el("div","md-l");p.append(el("b",null,l.k+": "),document.createTextNode(l.v));c.append(p);}
+      });
+      const sr=el("div","md-src");
+      if(it.sources.length){sr.append(document.createTextNode("આધાર: "));it.sources.forEach(s=>{const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=s.source+" · "+s.age;a.title=s.title;sr.append(a);});}
+      else sr.append(document.createTextNode("આ આઇડિયા આજની કોઈ ખબર પર આધારિત નથી."));
+      c.append(sr);
+      const b=el("button","md-copy","📋 કૉપી");b.type="button";b.onclick=()=>copyText(cardText(it,i),b);c.append(b);
+      box.append(c);
+    });
+  }).catch(()=>{box.innerHTML="";const h=el("div","md-h");h.append(el("h3",null,"🗓 આજની મીટિંગ યાદી"));box.append(h,el("div","md-warn","આજની યાદી હજી તૈયાર નથી. તે રોજ સવારે 6:30 પછી આપોઆપ બને છે. થોડી વાર પછી પેજ રિફ્રેશ કરો."));});
+}
 function render1(){
   const page=$("page");page.innerHTML="";
-  $("hint").textContent="AI acts as commissioning editor and pitches 5 story briefs for this time of day, using the headlines on the dashboard.";
+  $("hint").textContent="સવારની મીટિંગ માટે આજની ચૂંટેલી સ્ટોરી. દરરોજ સવારે 6:30 પછી AI આપોઆપ બનાવે છે.";
   const root=el("div","td"),s=slot();
-  root.append(el("h2",null,"Today's stories"),el("p","td-sub","Five story pitches for Gujarat readers and the diaspora, written in Gujarati. Press the button at the start of each shift, or every 3 hours."));
+  root.append(el("h2",null,"Today's stories"));
+  const list=el("div","td-list");root.append(list);renderMeeting(list);
+  const more=document.createElement("details");more.className="td-more";more.append(el("summary",null,"➕ વધારાનાં AI સૂચનો (બટન દબાવીને): 5 સ્ટોરી પિચ અને લાઇવ મીટિંગ પૅક"));
   const b=el("div","td-box");
   b.append(el("p","td-slot","Time slot now: "+s.n));
   b.append(window.AIBAR?AIBAR.make(prompt,"AI story pitches",{key:"today",plan:true,btn:"📰 Pitch 5 stories for now",allLabel:"Copy all 5 briefs",countRe:/^\s*-\s*હેડલાઇન:/}):el("p",null,"The AI bar did not load. Refresh the page."));
-  root.append(b);
+  more.append(b);
   if(window.AIBAR){
     if(window.loadDisc)loadDisc(m=>{DM=m||{};});
     const mb=el("div","td-box");
     mb.append(AIBAR.make(meetingPrompt,"AI meeting pack",{key:"today:meeting",plan:true,allLabel:"📋 આખું મીટિંગ પૅક કૉપી કરો",countRe:/^\s*-\s*હેડલાઇન:/}));
-    root.append(mb);
+    more.append(mb);
   }
+  root.append(more);
   const n=el("div","td-note");n.innerHTML="<b>How to use this.</b> The AI sees the headlines from the last 12 hours on this dashboard and your time slot. It cannot see Google Trends or earlier pitches, so check Trends yourself and skip a pitch your team already ran. Every fact, figure and source must be checked by the reporter. Do not publish AI text as it is. Follow newsroom policy on unpublished material.";
   root.append(n);page.append(root);
 }

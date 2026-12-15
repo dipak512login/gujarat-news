@@ -1,0 +1,16 @@
+{
+ "_help": "Extra sources used ONLY for the daily morning meeting list (health, features, diaspora, weather, mandi, viral and sports). They never appear in Top News. kind is health, feature, diaspora, civic, viral or sports. Only outlets named in meeting_sources.json are kept. To add a source copy one line and change it.",
+ "feeds": [
+  {"name": "Gujarat health", "kind": "health", "section": "gujarat", "lang": "en", "search": "Gujarat (health OR hospital OR doctors OR disease OR vaccine OR nutrition) when:2d"},
+  {"name": "ગુજરાત આરોગ્ય", "kind": "health", "section": "gujarat", "lang": "gu", "search": "ગુજરાત (આરોગ્ય OR હોસ્પિટલ OR ડોક્ટર OR રોગ) when:2d"},
+  {"name": "India health explainers", "kind": "health", "section": "national", "lang": "en", "search": "(diabetes OR \"heart attack\" OR \"blood pressure\" OR flu OR cancer OR nutrition) (site:thehindu.com OR site:indianexpress.com OR site:ndtv.com OR site:hindustantimes.com) when:2d"},
+  {"name": "Gujarat features and people", "kind": "feature", "section": "gujarat", "lang": "en", "search": "Gujarat (farmer OR village OR women OR artisan OR heritage OR \"success story\" OR students) (site:thehindu.com OR site:indianexpress.com OR site:timesofindia.indiatimes.com OR site:theprint.in) when:4d"},
+  {"name": "ગુજરાત પ્રેરણા અને લોકો", "kind": "feature", "section": "gujarat", "lang": "gu", "search": "ગુજરાત (પ્રેરણા OR સંઘર્ષ OR સફળતા OR પરંપરા OR ગામ) site:divyabhaskar.co.in when:4d"},
+  {"name": "Gujarati diaspora and visas", "kind": "diaspora", "section": "national", "lang": "en", "search": "(Gujarati OR Indian) (visa OR H-1B OR \"student visa\" OR immigration OR NRI) (US OR UK OR Canada OR Australia) when:2d"},
+  {"name": "Gujarat weather", "kind": "civic", "section": "gujarat", "lang": "en", "search": "Gujarat (IMD OR \"cold wave\" OR rain OR mavthu OR cyclone OR heatwave) when:1d"},
+  {"name": "Gujarat mandi prices", "kind": "civic", "section": "gujarat", "lang": "en", "search": "Gujarat (APMC OR mandi OR cotton OR groundnut OR cumin OR farmers) price OR scheme when:2d"},
+  {"name": "Gujarat viral", "kind": "viral", "section": "gujarat", "lang": "en", "search": "Gujarat (viral OR trending OR \"social media\" OR \"video goes\") when:1d"},
+  {"name": "Cricket India", "kind": "sports", "section": "national", "lang": "en", "search": "(cricket OR IPL OR \"Team India\" OR \"Gujarat Titans\") when:1d"},
+  {"name": "ગુજરાત ક્રિકેટ અને રમત", "kind": "sports", "section": "gujarat", "lang": "gu", "search": "ગુજરાત (ક્રિકેટ OR IPL OR ખેલાડી OR રમત) when:1d"}
+ ]
+}
