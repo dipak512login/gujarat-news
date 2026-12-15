@@ -83,18 +83,18 @@ def extra_candidates(ok, now, fetch=None):
             source = F.domain_name(it.get("source_url", "")) or F.canon(source or feed["name"])
             if F.norm_name(source) not in ok or F.blocked_source(source, link, it.get("source_url", "")):
                 continue
-            if kind != "sports" and kind != "viral" and F.is_sports(title, link):
-                continue                                    # sports are allowed only in the viral and sports slot
+            if kind not in ("sports", "viral") and F.is_sports(title, link):
+                continue                                    # sports are allowed only in the sports and viral slots
             if F.detect_lang(title) == "hi":
                 continue
             age = now - d
-            if age > timedelta(hours=(96 if kind == "feature" else 48)) or title in seen:
+            if age > timedelta(hours=(168 if kind == "history" else 96 if kind in ("feature", "inspire") else 48)) or title in seen:
                 continue
             seen.add(title)
             out.append({"kind": kind, "title": title, "n": 1, "newest": d, "link": link, "source": source, "priority": False})
     out.sort(key=lambda x: x["newest"], reverse=True)
     pick = []
-    for kind, n in (("health", 5), ("feature", 4), ("diaspora", 3), ("civic", 4), ("viral", 4), ("sports", 4)):
+    for kind, n in (("health", 6), ("feature", 4), ("history", 4), ("inspire", 4), ("youth", 3), ("diaspora", 2), ("civic", 3), ("viral", 3), ("sports", 5)):
         pick += [x for x in out if x["kind"] == kind][:n]
     return pick
 
@@ -112,18 +112,20 @@ def trend_lines(now):
     return out[:10]
 
 # ---------------- prompt ----------------
-SLOTS = """Choose 12 stories (11 if there is no good viral story), strongest first within each slot, using this mix:
-- 3 Gujarat hard news or civic stories (municipal works, traffic, water, weather and monsoon, mandi prices, local incidents, anything that changes daily life)
-- 1 Gujarat crime or law-and-order story of real public interest
-- 1 Gujarat politics or governance story (a decision, a debate, accountability)
-- 2 business and pocket stories (gold and silver, markets, tax, prices, MSME and trade, farm rates)
-- 1 health story (doctor-backed, seasonal or everyday)
-- 1 Gujarat feature or human story (people, places, culture, women, youth, farmers)
-- 1 diaspora or NRI story (visa, safety, overseas Gujaratis)
-- 1 or 2 viral or most-discussed stories. Sports are allowed ONLY in this slot, at most two. Use the viral, sports and trending lists.
-Any story can also be framed as an explainer or fact-check. If a slot has nothing good in the lists, skip it and say so in one line at the end of the last section's first line; do not fill it with something weak or invented."""
+SLOTS = """Choose 12 stories (11 if a slot has nothing good), strongest first within each slot, using this mix:
+- 2 Gujarat hard news or civic stories (daily-life impact: civic works, weather, prices, local incidents)
+- 1 Gujarat crime, law or politics story of real public interest (only one of the two, whichever is stronger)
+- 1 business or pocket story (gold and silver, markets, tax, prices, jobs, farm rates)
+- 2 health stories (doctor-backed, everyday, useful for families, with at least one aimed at women or young people)
+- 2 big features: a Gujarat human or culture feature, or a historical story or anniversary with a fresh hook (a date this week, a new find, a debate)
+- 1 'inspire me' story: a Gujarati (especially a woman or a young person) who achieved something, or a person from a small town or village
+- 1 sports story: a result, a record, a Gujarati athlete or a debate; sports works well for us, so pick one every day if the lists have anything
+- 1 young-audience or women-focused story (education, careers, exams, safety, rights, money, relationships, trends, anything this group is discussing)
+- 1 diaspora, viral or fact-check story (use the viral and trending lists; a viral claim only as a fact-check)
+Any story can also be framed as an explainer. A feature, historical or inspire-me story may be an 'AI આઇડિયા' not based on the lists, but give at most three of those. If a slot has nothing good, skip it; do not fill it with something weak or invented."""
 
 RULES = """OUR REQUIREMENTS AND BBC GUJARATI-STYLE STANDARDS:
+- Our team is small and our reporters are on the ground. Prefer stories where a reporter can add something nobody else has (a visit, a voice, a document, a short video) and mention that in the angle. Prefer big, shareable stories over rewriting routine news that every outlet already has. We are actively growing young (under 35) and women audiences on the website and social pages, so choose angles, voices and formats (Short, card, reel, explainer) that work for them. Our website's strongest content is feature, health, historical, sports and 'inspire me' stories.
 - Readers: Gujarat first (Ahmedabad, Surat, Rajkot, Vadodara, Saurashtra, Kutch, North and South Gujarat), city traders and MSMEs, farmers, families, students and job seekers, and the Gujarati diaspora. What they come back for every day: hyperlocal and civic news, weather and monsoon alerts, business and gold or silver rates, mandi prices and farm schemes. Next: state politics, schemes and jobs, crime and breaking incidents. Then: culture, cinema, spirituality, sports and NRI news explained in simple Gujarati.
 - Accuracy and verification first: use only the lists below. Do not invent facts, figures, quotes, names or events. Say what must be confirmed and with which official body or person.
 - Impartiality and fairness: give the other side or the official response. No sensational language. For crime use 'alleged' or 'accused' where the law needs it, no graphic detail, protect victims and minors, no speculation about motives.
@@ -134,7 +136,7 @@ RULES = """OUR REQUIREMENTS AND BBC GUJARATI-STYLE STANDARDS:
 - The same event can appear in Gujarati and in English: treat it as one story.
 - Headlines: Gujarati, 65 to 75 characters, the main place, person or topic in the first 3 words, no clickbait, no '!!' or '?!'."""
 
-OUT = """Give exactly one section per story. title = 'સ્ટોરી N: ' plus a short Gujarati slot tag (for example ગુજરાત/નાગરિક, ક્રાઇમ, રાજકારણ, બિઝનેસ, આરોગ્ય, ફીચર, ડાયસ્પોરા, વાઇરલ). text = lines starting with '- ', in this order:
+OUT = """Give exactly one section per story. title = 'સ્ટોરી N: ' plus a short Gujarati slot tag (for example ગુજરાત/નાગરિક, ક્રાઇમ, રાજકારણ, બિઝનેસ, આરોગ્ય, ફીચર, ઇતિહાસ, પ્રેરણા, સ્પોર્ટ્સ, યુવા/મહિલા, ડાયસ્પોરા, વાઇરલ). text = lines starting with '- ', in this order:
 - 'હેડલાઇન:' one Gujarati headline
 - 'કેમ આજે:' one sentence on what is new and why readers care
 - 'એંગલ:' our own angle, how we add value beyond the outlets
