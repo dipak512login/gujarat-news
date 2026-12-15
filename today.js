@@ -35,6 +35,41 @@ function prompt(){
 "Give exactly 5 sections. For each section: title = 'સ્ટોરી N: ' plus a Gujarati category tag (for example બિઝનેસ/MSME, નાગરિક ઉપયોગિતા, રાજ્ય રાજકારણ, ડાયસ્પોરા, Discover એક્સપ્લેનર). text = lines each starting with '- ', in this order:\n- 'હેડલાઇન:' one Gujarati headline (65 to 75 characters; do not count them yourself)\n- 'શા માટે અત્યારે:' 1 to 2 sentences on why it matters in this time slot and which reader group it serves\n- 'પોઇન્ટર 1:' core confirmed facts (who, what, where, when)\n- 'પોઇન્ટર 2:' direct pocketbook or ground impact on Gujarat, Tier-2 and Tier-3 cities, or the diaspora\n- 'પોઇન્ટર 3:' required counter-perspective, official response, or policy or historical context\n- 'પોઇન્ટર 4:' key figures, rates, deadlines or rules for a highlight box\n- 'પ્રાથમિક સ્ત્રોત:' the exact official agency, ministry or portal\n- 'ફોન કરવા માટે:' the specific official designation, trade body or domain expert to call\n- 'વિઝ્યુઅલ:' a clean 16:9 (1280x720 px) photo direction with no text overlay, plus one second format such as a 60-second vertical reel, data table or WhatsApp card\n\n"+
 "Headlines now on our dashboard (last 12 hours, [section] headline (outlets, age)):\n"+(f||"(none loaded)");
 }
+
+/* ---- Morning meeting pack: which stories to do today, plus video ideas, built from the same filtered news the dashboard shows ---- */
+let DM={};
+function nfmt(n){if(n==null)return "n/a";if(n>=1e7)return (n/1e7).toFixed(1)+" Cr";if(n>=1e5)return (n/1e5).toFixed(1)+" L";if(n>=1e3)return (n/1e3).toFixed(1)+"K";return String(Math.round(n));}
+function meetingFeed(){
+  const d=state.data;if(!d||!d.clusters)return {news:[],vids:[],shorts:[],qs:[]};
+  const now=Date.now(),from=now-18*3600000,ts=i=>new Date(i.published).getTime();
+  const rows=d.clusters.map(c=>({c,t:Math.max(...c.items.map(ts))})).filter(x=>x.t>=from&&["gujarat","national","business"].includes(x.c.section));
+  const pick=(sec,n)=>rows.filter(x=>x.c.section===sec).sort((a,b)=>((b.c.priority||[]).length?1:0)-((a.c.priority||[]).length?1:0)||b.c.items.length-a.c.items.length||b.t-a.t).slice(0,n);
+  const news=[].concat(pick("gujarat",14),pick("national",6),pick("business",4));
+  const y=d.youtube||{},w48=now-48*3600000;
+  const top=a=>(a||[]).filter(v=>new Date(v.published).getTime()>=w48).sort((p,q)=>(q.per_hour||0)-(p.per_hour||0));
+  const qs=((y.insights||{}).questions||{}).top||[];
+  return {news,vids:top(y.videos).slice(0,8),shorts:top(y.shorts).slice(0,3),qs:qs.slice(0,6)};
+}
+function meetingPrompt(){
+  const f=meetingFeed(),now=Date.now();
+  const sec={gujarat:"Gujarat",national:"National",business:"Business"};
+  const nl=x=>{const c=x.c,dm=DM[c.title];return "- N"+(f.news.indexOf(x)+1)+" | ["+sec[c.section]+(c.topics&&c.topics.length?"/"+c.topics.slice(0,2).join(","):"")+"] "+c.items[0].title.slice(0,115)+" | "+c.items.length+" outlets | "+Math.max(0,Math.round((now-x.t)/60000))+" min ago"+((c.priority||[]).length?" | marked priority":"")+(dm?" | Discover "+dm.score+"/100":"");};
+  const vl=v=>"- "+String(v.title).slice(0,85)+" | "+v.channel+" | "+nfmt(v.views)+" views | "+nfmt(v.per_hour)+"/hr";
+  const build=(nn,vv,ss,qq)=>{
+    const head="You are a senior news editor at a Gujarati digital newsroom. Prepare the pack for our morning editorial meeting: which stories we should do today, and a few video ideas. Our readers: Gujarat first (city traders and investors, farmers, families, students and job seekers) and the Gujarati diaspora.\n\n"+
+"LANGUAGE RULE: write everything in simple natural Gujarati (headlines in Gujarati too). Keep only proper nouns, acronyms and codes (N1, V2) in English.\n\n"+
+"OUR REQUIREMENTS: the lists below come only from our trusted outlets, with sports and social media already removed, from the last 18 hours. Fewer but relevant stories. Use only these lists; do not invent facts, figures, quotes or events. The same event can appear once in Gujarati and once in English: treat it as one story. Skip anything old with no new development, and skip sports and entertainment.\n\n"+
+"HOW TO CHOOSE (in order of weight): 1. Hard news and real new developments (court rulings, government decisions, accidents with deaths, major crime with public impact, elections and big political moves). 2. Freshness: what changed overnight and this morning. 3. Impact on Gujarat readers' pockets and daily life (prices, tax, weather and farm rates, exams, transport, civic rules). 4. Proximity to Gujarat. 5. Confirmation by several outlets, but outlet count alone must not decide. 6. Among stories of similar weight, prefer those that also suit Google Discover (a human angle, an explainer, everyday interest; lines with a Discover score come from our own rules, a rough guide). Importance first, never promote a minor story only for Discover.\n\n"+
+"Give exactly 9 sections:\n- Sections 1 to 6: the 6 stories we should do today, strongest first. title = 'સ્ટોરી N: ' plus a short Gujarati topic. text = lines starting with '- ': 'હેડલાઇન:' (one Gujarati headline, 65 to 75 characters, entity in the first 3 words, no clickbait), 'કેમ આજે:' (one sentence), 'એંગલ:' (our own angle, how we add value), 'ચકાસવું અને ફોન:' (what to confirm and which official body or person to call; never rumours), 'ફોર્મેટ:' (text, long video, Short or card), 'આધાર:' (the source codes used, for example N3, N7).\n- Sections 7 to 9: 3 video ideas that a lean desk can make (anchor with board or map graphics, screen recording of an official portal, data card or phone voiceover). title = 'વીડિયો N: ' plus a Gujarati topic. text = lines starting with '- ': 'ટાઇટલ:' (Gujarati, no clickbait), 'ફોર્મેટ:' (long video 5 to 8 minutes or Short 45 to 60 seconds), 'શેના પર આધારિત:' (news codes, or video or question codes), 'શું બતાવવું:' (the visuals), 'સ્ત્રોત:' (the official portal or department to verify from).\nIdeas may build on what is working on YouTube (list V) or on viewer questions (list Q), but must be our own original take, not a copy.\n\nCurrent time (IST): "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"\n\n";
+    const nlist="News (code | [section/topic] headline | outlets | age):\n"+(nn.map(nl).join("\n")||"(none loaded)");
+    const vlist="\n\nTop news-channel videos in the last 48 hours (V):\n"+(vv.map((v,i)=>"- V"+(i+1)+" "+vl(v).slice(2)).join("\n")||"(none)")+"\n\nTop Shorts:\n"+(ss.map((v,i)=>"- V"+(vv.length+i+1)+" "+vl(v).slice(2)).join("\n")||"(none)");
+    const qlist="\n\nViewer questions from comments (Q):\n"+(qq.map((q,i)=>"- Q"+(i+1)+" "+String(q.q).slice(0,140)).join("\n")||"(none)");
+    return head+nlist+vlist+qlist;
+  };
+  let nn=f.news,vv=f.vids,ss=f.shorts,qq=f.qs,p=build(nn,vv,ss,qq);
+  while(p.length>11500&&(nn.length>8||vv.length>3)){if(nn.length>8)nn=nn.slice(0,nn.length-1);else vv=vv.slice(0,vv.length-1);ss=ss.slice(0,Math.min(ss.length,2));qq=qq.slice(0,4);p=build(nn,vv,ss,qq);}
+  return p;
+}
 function render1(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="AI acts as commissioning editor and pitches 5 story briefs for this time of day, using the headlines on the dashboard.";
@@ -44,6 +79,12 @@ function render1(){
   b.append(el("p","td-slot","Time slot now: "+s.n));
   b.append(window.AIBAR?AIBAR.make(prompt,"AI story pitches",{key:"today",plan:true,btn:"📰 Pitch 5 stories for now",allLabel:"Copy all 5 briefs",countRe:/^\s*-\s*હેડલાઇન:/}):el("p",null,"The AI bar did not load. Refresh the page."));
   root.append(b);
+  if(window.AIBAR){
+    if(window.loadDisc)loadDisc(m=>{DM=m||{};});
+    const mb=el("div","td-box");
+    mb.append(AIBAR.make(meetingPrompt,"AI meeting pack",{key:"today:meeting",plan:true,allLabel:"📋 આખું મીટિંગ પૅક કૉપી કરો",countRe:/^\s*-\s*હેડલાઇન:/}));
+    root.append(mb);
+  }
   const n=el("div","td-note");n.innerHTML="<b>How to use this.</b> The AI sees the headlines from the last 12 hours on this dashboard and your time slot. It cannot see Google Trends or earlier pitches, so check Trends yourself and skip a pitch your team already ran. Every fact, figure and source must be checked by the reporter. Do not publish AI text as it is. Follow newsroom policy on unpublished material.";
   root.append(n);page.append(root);
 }
