@@ -81,7 +81,7 @@ window.AIBAR={INFO:INFO,card:function(key){const i=INFO[key];const d=el("div","a
   if(!CFG||!CFG.worker_url){cb({error:"The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes)."});return;}
   fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:p})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
     if(!ok||j.error){cb({error:j.busy?j.error:"AI સહાયકમાં સમસ્યા: "+(j.error||"unknown")});return;}
-    const items=parseResult(j.result);if(!items.length){cb({error:"AI એ કંઈ જવાબ આપ્યો નહીં. ફરી પ્રયત્ન કરો."});return;}
+    const items=parseResult(j.result);if(!items.length){cb({error:j.cut?"AI નો જવાબ અધૂરો રહી ગયો. બટન ફરી દબાવો.":"AI એ કંઈ જવાબ આપ્યો નહીં. ફરી પ્રયત્ન કરો."});return;}
     cb({items,cut:!!j.cut});
   }).catch(()=>cb({error:"AI સહાયક સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસી ફરી પ્રયત્ન કરો."}));
 },make:function(getPrompt,label,opts){opts=opts||{};

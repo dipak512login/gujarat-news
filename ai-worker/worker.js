@@ -16,7 +16,7 @@ async function askGemini(env, full, plan) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.6, maxOutputTokens: plan ? 8192 : 3000, responseMimeType: "application/json" } })
+        body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.6, maxOutputTokens: plan ? 8192 : 6000, responseMimeType: "application/json" } })
       });
       let j = {};
       try { j = await r.json(); } catch (e) { /* not JSON */ }
