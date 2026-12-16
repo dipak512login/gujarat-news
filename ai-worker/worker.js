@@ -6,17 +6,18 @@ const PROMPT_STARTS = ["You are a senior sub-editor at a Gujarati", "You are a s
 const FORMAT = "\n\nOUTPUT FORMAT (overrides any format above): reply with ONLY a JSON array, no markdown, no extra words. Each item is an object {\"text\": \"the rewritten version\", \"why\": \"one short line on what you changed\"}.";
 const FORMAT_PLAN = "\n\nOUTPUT FORMAT (overrides any format above): reply with ONLY a JSON array, no markdown, no extra words. Each item is one section of the plan: {\"title\": \"section name\", \"text\": \"the content; put each point on its own line starting with '- '\"}.";
 const LANG = "\n\nLANGUAGE RULE (overrides any language instruction above): our team works in Gujarati. Write every explanation, reason, section title, label, finding, advice and note in simple, natural Gujarati (ગુજરાતી) as used in a Gujarati newsroom. Only the publishable copy you create (headlines, titles, post text, hooks, captions, scripts, subheads) stays in the language of the original text: Gujarati stays Gujarati, and if the original is English then that copy is English but your explanation is still Gujarati. Keep numbers, channel names and common terms such as YouTube, Shorts, AQI, CTR in English letters. Keep the JSON keys (text, why, title) in English. Never write explanations in English.";
-const FALLBACK_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
+// Stronger model first (better Gujarati and framing); the lighter ones are only a fallback when it is busy.
+const FALLBACK_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-async function askGemini(env, full, plan) {
+async function askGemini(env, full, plan, temp) {
   const models = [...new Set([env.GEMINI_MODEL, ...FALLBACK_MODELS].filter(Boolean))].slice(0, 4);
   let busy = false, lastErr = "";
   for (const model of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: 0.6, maxOutputTokens: plan ? 8192 : 6000, responseMimeType: "application/json" } })
+        body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: temp, maxOutputTokens: plan ? 12000 : 6000, responseMimeType: "application/json" } })
       });
       let j = {};
       try { j = await r.json(); } catch (e) { /* not JSON */ }
@@ -24,7 +25,7 @@ async function askGemini(env, full, plan) {
         const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
         const text = parts.map(p => p.text || "").join("");
         const cut = ((j.candidates || [])[0] || {}).finishReason === "MAX_TOKENS";
-        if (text) return { text, cut };
+        if (text) return { text, cut, model };
         lastErr = "empty answer"; break;                          // try the next model
       }
       const msg = (j.error && j.error.message) || String(r.status);
@@ -142,11 +143,12 @@ export default {
     const plan = body.mode === "plan";
     const full = prompt + LANG + (plan ? FORMAT_PLAN : FORMAT);
     try {
-      let text = "", cut = false;
+      let text = "", cut = false, usedModel = "";
       if (env.GEMINI_API_KEY) {                                   // Option A: Google Gemini (free key from AI Studio)
-        const g = await askGemini(env, full, plan);
+        const temp = (typeof body.temp === "number" && body.temp >= 0 && body.temp <= 1) ? body.temp : 0.6;
+        const g = await askGemini(env, full, plan, temp);
         if (g.error) return reply({ error: g.error, busy: !!g.busy }, g.busy ? 503 : 502);
-        text = g.text; cut = !!g.cut;
+        text = g.text; cut = !!g.cut; usedModel = g.model || "";
       } else if (env.AI) {                                         // Option B: Cloudflare Workers AI (no key needed)
         const model = env.CF_MODEL || "@cf/google/gemma-3-12b-it";
         const r = await env.AI.run(model, { messages: [{ role: "user", content: full }], max_tokens: plan ? 2500 : 1200 });
@@ -154,7 +156,7 @@ export default {
       } else {
         return reply({ error: "No AI is connected to this Worker yet" }, 500);
       }
-      return reply({ result: text, cut });
+      return reply({ result: text, cut, model: usedModel });
     } catch (e) {
       return reply({ error: String(e).slice(0, 160) }, 502);
     }
