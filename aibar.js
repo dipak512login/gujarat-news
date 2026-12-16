@@ -20,6 +20,7 @@ const css=`
 .ai .go[disabled]{opacity:.7;cursor:wait}
 .ai-fold{margin-top:14px}.ai-fold>summary{cursor:pointer;list-style:none;border:1px solid var(--line);border-left:6px solid #e8590c;border-radius:14px;padding:11px 16px;background:var(--panel);font-size:15.5px}
 .ai-fold>summary::-webkit-details-marker{display:none}.ai-fold>summary b{font-size:17px}.ai-fold[open]>summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.lk{margin:0 0 8px}.lkrow{display:flex;gap:8px;flex-wrap:wrap}.lkin{flex:1 1 260px;min-width:0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14px;background:var(--panel);color:var(--ink)}.lkgo{background:#1c7ed6;color:#fff;border:0;border-radius:999px;padding:8px 18px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}.lkgo:disabled{opacity:.6}.lkmsg{font-size:13.5px;color:var(--muted);margin-top:5px}
 .ai-fold>.ai{margin-top:0;border-top-left-radius:0;border-top-right-radius:0}
 @media(max-width:640px){.ai .go{width:100%}}
 .ai .res{display:grid;gap:8px;margin-top:10px}
@@ -79,7 +80,29 @@ function headBlock(inf){const f=document.createDocumentFragment();
   const w=el("div","what",inf.what),c=el("div","chips"),a=el("div"),b=el("div");
   a.append(el("b",null,"ક્યારે વાપરવું: "),document.createTextNode(inf.when));b.append(el("b",null,"શું મળશે: "),document.createTextNode(inf.get));c.append(a,b);
   f.append(h,w,c);return f;}
-window.AIBAR={INFO:INFO,card:function(key){const i=INFO[key];const d=el("div","ai");if(i)d.append(headBlock(i));return d;},ask:function(p,cb){            /* one-off request: cb({items,cut}) or cb({error}) */
+
+/* ---- paste a story link: the Worker reads the page and the text is put in the box above the AI button ---- */
+function linkRow(ta,sites){
+  const row=el("div","lk"),inp=document.createElement("input"),go=el("button","lkgo","🔗 લિંક વાંચો"),msg=el("div","lkmsg");
+  inp.type="url";inp.className="lkin";inp.placeholder="અથવા BBC સ્ટોરીની લિંક અહીં પેસ્ટ કરો (https://www.bbc.com/gujarati/…)";inp.setAttribute("aria-label","Story link");go.type="button";
+  const line=el("div","lkrow");line.append(inp,go);row.append(line,msg);
+  function run(){const u=inp.value.trim();
+    if(!/^https:\/\/\S+$/i.test(u)){msg.textContent="સંપૂર્ણ લિંક (https થી શરૂ) પેસ્ટ કરો.";return;}
+    if(!CFG||!CFG.worker_url){msg.textContent="AI સહાયક હજી જોડાયેલ નથી.";return;}
+    go.disabled=true;go.textContent="વાંચી રહ્યા છે…";msg.textContent="";
+    fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({read:u})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
+      go.disabled=false;go.textContent="🔗 લિંક વાંચો";
+      if(!ok||j.error){msg.textContent=j.error==="site not allowed"?"હાલ ફક્ત BBC (bbc.com, bbc.co.uk) ની લિંક ચાલે છે. બીજી સાઇટ માટે લખાણ પેસ્ટ કરો.":(j.error==="no text"?"આ પેજમાંથી લખાણ મળ્યું નહીં. લખાણ સીધું પેસ્ટ કરો.":"લિંક વાંચી શકાઈ નહીં ("+(j.error||"?")+"). લખાણ સીધું પેસ્ટ કરો.");return;}
+      const body=(j.text||"").indexOf((j.description||"~~~").slice(0,40))>=0?j.text:((j.description?j.description+"\n":"")+(j.text||""));
+      ta.value=(j.title?j.title+"\n\n":"")+body+"\n\n(સ્ત્રોત: "+u+")";
+      ta.dispatchEvent(new Event("input",{bubbles:true}));
+      msg.textContent="✓ વાંચી લીધું: "+(j.title||"સ્ટોરી")+(j.cut?" (લાંબી સ્ટોરીનો શરૂઆતનો ભાગ લીધો છે)":"")+". લખાણ નીચેના બૉક્સમાં છે, ચકાસો અને AI બટન દબાવો.";
+    }).catch(()=>{go.disabled=false;go.textContent="🔗 લિંક વાંચો";msg.textContent="સાઇટ સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસો.";});}
+  go.onclick=run;inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();run();}});
+  inp.addEventListener("paste",()=>setTimeout(()=>{if(/^https:\/\/\S+$/i.test(inp.value.trim()))run();},0));
+  ta.addEventListener("paste",e=>{const t=((e.clipboardData&&e.clipboardData.getData("text"))||"").trim();if(/^https:\/\/\S+$/i.test(t)){e.preventDefault();inp.value=t;run();}});
+  return row;}
+window.AIBAR={linkRow:linkRow,INFO:INFO,card:function(key){const i=INFO[key];const d=el("div","ai");if(i)d.append(headBlock(i));return d;},ask:function(p,cb){            /* one-off request: cb({items,cut}) or cb({error}) */
   if(!CFG||!CFG.worker_url){cb({error:"The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes)."});return;}
   fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:p})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
     if(!ok||j.error){cb({error:j.busy?j.error:"AI સહાયકમાં સમસ્યા: "+(j.error||"unknown")});return;}

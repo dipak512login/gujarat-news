@@ -42,6 +42,52 @@ async function askGemini(env, full, plan) {
 }
 
 
+// ---- Read a published story from a link (only from allowed news sites) ----
+const READ_HOSTS = ["bbc.com", "bbc.co.uk"];
+const hostOk = (h) => READ_HOSTS.some((d) => h === d || h.endsWith("." + d));
+const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const unent = (s) => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => {
+  if (e[0] === "#") { const n = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); try { return String.fromCodePoint(n); } catch (x) { return " "; } }
+  return ENT[e.toLowerCase()] !== undefined ? ENT[e.toLowerCase()] : m;
+});
+const tidy = (s) => unent(s.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+function meta(html, key) {
+  const a = new RegExp('<meta[^>]+(?:property|name)=["\']' + key + '["\'][^>]*content=["\']([^"\']*)["\']', "i").exec(html);
+  const b = new RegExp('<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']' + key + '["\']', "i").exec(html);
+  return unent((a && a[1]) || (b && b[1]) || "").trim();
+}
+export function extractArticle(html) {
+  html = html.slice(0, 1500000).replace(/<(script|style|noscript|svg|nav|header|footer|aside|figure)[\s\S]*?<\/\1>/gi, " ");
+  const title = meta(html, "og:title") || tidy((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1] || "");
+  const description = meta(html, "og:description") || meta(html, "description");
+  const published = meta(html, "article:published_time");
+  const m = html.search(/<main[\s>]/i);
+  const body = m >= 0 ? html.slice(m) : html;
+  const seen = new Set(), paras = [];
+  for (const x of body.matchAll(/<(p|h2|h3|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const t = tidy(x[2]);
+    if (t.length < (x[1].toLowerCase() === "p" ? 30 : 12) || seen.has(t)) continue;
+    seen.add(t); paras.push(t);
+  }
+  let text = paras.join("\n"), cut = false;
+  if (text.length > 4200) { text = text.slice(0, 4200); cut = true; }
+  return { title, description, published, text, cut };
+}
+async function readArticle(raw) {
+  let url;
+  try { url = new URL(String(raw).trim()); } catch (e) { return { error: "bad link" }; }
+  for (let i = 0; i < 4; i++) {
+    if (url.protocol !== "https:" || !hostOk(url.hostname)) return { error: "site not allowed" };
+    const r = await fetch(url.toString(), { redirect: "manual", headers: { "User-Agent": "Mozilla/5.0 (compatible; NewsroomDashboard/1.0)", "Accept-Language": "gu,en;q=0.8", "Accept": "text/html" } });
+    if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { try { url = new URL(r.headers.get("location"), url); } catch (e) { return { error: "bad link" }; } continue; }
+    if (!r.ok) return { error: "page " + r.status };
+    const a = extractArticle(await r.text());
+    if (!a.title && a.text.length < 80) return { error: "no text" };
+    return a;
+  }
+  return { error: "too many redirects" };
+}
+
 const SHOWN = ["Rajkot", "Surat", "Ahmedabad", "Delhi"];
 function cityOf(cf) {
   const c = String((cf && cf.city) || "").trim();
@@ -76,6 +122,10 @@ export default {
     if (req.method !== "POST" || !ALLOWED_ORIGINS.includes(origin)) return reply({ error: "not allowed" }, 403);
     let body;
     try { body = await req.json(); } catch (e) { return reply({ error: "bad request" }, 400); }
+    if (body.read) {                                           // fetch and clean a published story from an allowed site
+      try { const a = await readArticle(body.read); return a.error ? reply(a, a.error === "site not allowed" ? 400 : 502) : reply(a); }
+      catch (e) { return reply({ error: "fetch failed" }, 502); }
+    }
     if (body.ping) {                                           // anonymous presence ping from the dashboard
       const id = String(body.id || "").slice(0, 40);
       if (!env.STATS || id.length < 8) return reply({ error: "off" }, 404);

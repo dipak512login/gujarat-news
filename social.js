@@ -42,13 +42,14 @@ function render_(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="Paste a Facebook post, Instagram caption or Reel caption. AI writes better versions you can copy.";
   const root=el("div","sp"),P=PLAT[sPlat];root.style.setProperty("--pc",P.col);
-  root.append(el("h2",null,"Post helper"),el("p","sp-sub","Works in Gujarati and English. Press Make my post better and AI writes copy made for the platform you picked: Facebook teasers, Instagram cover headlines, caption and hashtags, or Reel hooks. Check the facts before you post."));
+  root.append(el("h2",null,"Post helper"),el("p","sp-sub","Paste a BBC story link, or the text. Works in Gujarati and English. Press Make my post better and AI writes copy made for the platform you picked: Facebook teasers, Instagram cover headlines, caption and hashtags, or Reel hooks. Check the facts before you post."));
   const tabs=el("div","sp-tabs");
   Object.keys(PLAT).forEach(k=>{const b=el("button",null,PLAT[k].name);b.type="button";b.style.setProperty("--pc",PLAT[k].col);b.setAttribute("aria-pressed",String(k===sPlat));b.onclick=()=>{sPlat=k;render();};tabs.append(b);});
   root.append(tabs);
   const wrap=el("div","sp-wrap"),left=el("div","sp-box"),right=el("div"),out=el("div");
-  left.append(el("label","sp-lab",P.name+" text"));
-  const ta=document.createElement("textarea");ta.className="sp-in";ta.placeholder=P.ph;ta.value=sText;left.append(ta);
+  const ta=document.createElement("textarea");ta.className="sp-in";ta.placeholder=P.ph;ta.value=sText;
+  if(window.AIBAR&&AIBAR.linkRow)left.append(AIBAR.linkRow(ta));
+  left.append(el("label","sp-lab",P.name+" text"),ta);
   let sc=null;
   if(sPlat==="reel"){left.append(el("label","sp-lab","Spoken script (optional)"));left.firstChild;sc=document.createElement("textarea");sc.className="sp-in s";sc.placeholder="Paste what will be said in the video. We estimate how long it runs and check the first seconds.";sc.value=sScript;left.append(sc);}
   const aiPrompt=()=>{const t=ta.value.trim().slice(0,3800),sp=sc?sc.value.trim().slice(0,1200):"";if(!t&&!sp)return"";
