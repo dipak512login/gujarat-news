@@ -8,7 +8,7 @@ document.head.appendChild(st);
 var pill=document.createElement("div");pill.className="live-pill";pill.hidden=true;document.body.appendChild(pill);
 var NAME={Rajkot:"રાજકોટ",Surat:"સુરત",Ahmedabad:"અમદાવાદ",Delhi:"દિલ્હી",Other:"અન્ય"};
 function show(j){if(!j||typeof j.online!=="number")return;var c=j.cities||{};
- pill.innerHTML="<i>●</i> "+j.online+" ઓનલાઇન · આજે "+j.today+" · "+["Ahmedabad","Surat","Rajkot","Delhi","Other"].map(function(k){return NAME[k]+" "+(c[k]||0);}).join(" · ");pill.hidden=false;}
+ pill.innerHTML="<i>●</i> "+j.online+" ઓનલાઇન · આજે "+j.today+" · "+["Ahmedabad","Delhi","Other"].map(function(k){return NAME[k]+" "+(c[k]||0);}).join(" · ");pill.hidden=false;}
 function ping(){if(document.hidden||!CFG||!CFG.worker_url)return;
  fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ping:1,id:id})}).then(function(r){return r.ok?r.json():null;}).then(show).catch(function(){});}
 fetch("ai_config.json?t="+Date.now()).then(function(r){return r.json();}).then(function(c){CFG=c;ping();setInterval(ping,60000);document.addEventListener("visibilitychange",ping);}).catch(function(){});

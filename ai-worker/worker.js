@@ -89,7 +89,7 @@ async function readArticle(raw) {
   return { error: "too many redirects" };
 }
 
-const SHOWN = ["Rajkot", "Surat", "Ahmedabad", "Delhi"];
+const SHOWN = ["Ahmedabad", "Delhi"];
 function cityOf(cf) {
   const c = String((cf && cf.city) || "").trim();
   if (/^(new )?delhi$/i.test(c)) return "Delhi";
