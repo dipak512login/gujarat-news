@@ -80,10 +80,40 @@ BIZ_POLICY = re.compile(r"\b(rbi|reserve bank|repo rate|monetary policy|budget|g
                         r"credit (card|score)|cibil|upi|salary|wages?|jobs?|unemployment|msme|export|import|labou?r code|gratuity|savings (scheme|account)|"
                         r"real estate|rera|stamp duty|property (rules?|tax)|banks?|rupee|forex|current account|deficit|growth)\b", re.I)
 
+# Market-data and stock-tip pages (share prices, Buy/Hold/Sell calls, daily rate boards) and section/index pages are not stories.
+STOCK_TIP_RX = re.compile(
+    r"\b(target price|price target|stocks? to (buy|watch|sell|bet on)|buy or sell|buy,? sell or hold|hold rating|"
+    r"(buy|sell|hold|accumulate|reduce|outperform|overweight) (rating|call|recommendation|tag)|rated (buy|hold|sell)|"
+    r"brokerages?|share price|stock price|multibagger|penny stocks?|stocks? in focus|stocks? to track|stock market today|"
+    r"(sensex|nifty|bank nifty) (today|live|opening|closing)|today'?s? (gold|silver|petrol|diesel|share|stock|market)|"
+    r"(gold|silver|petrol|diesel)( and (silver|gold))? (rate|price)s? (today|now|live|in \w+)|gold-silver (rate|price)s?|"
+    r"ipo gmp|gmp today|dividend (stock|record date)|shares? (jump|surge|rally|fall|slip|tank|crash|zoom|soar|gain|rise|drop|slide)s?)\b"
+    r"|શેર(નો|ના)? ભાવ|ટાર્ગેટ પ્રા[ઇઈ]સ|હોલ્ડ રેટિંગ|બાય રેટિંગ|શેર ખરીદવો|"
+    r"આજનો (સોના|ચાંદી|ડીઝલ|પેટ્રોલ)\S* ભાવ|આજના (સોના|ચાંદી|ડીઝલ|પેટ્રોલ)\S* ભાવ|(સોના|ચાંદી)\S* ભાવ આજે", re.I)
+INDEX_WORDS = {"city", "cities", "news", "live", "today", "update", "updates", "latest", "headlines", "samachar", "photos", "videos"}
+GU_INDEX = {"શહેર", "સમાચાર", "ન્યૂઝ", "લાઈવ", "લાઇવ", "અપડેટ"}
+INDEX_LINK_RX = re.compile(r"/(tag|tags|topic|topics|category|categories|author|authors|city|cities)/[^/?#]+/?(?:[?#].*)?$", re.I)
+def is_index_page(title, link=""):
+    t = (title or "").strip()
+    w = t.split()
+    if link and INDEX_LINK_RX.search(link):
+        return True
+    if not w or any(ch.isdigit() for ch in t):
+        return False
+    if len(w) <= 3 and re.fullmatch(r"[A-Za-z .&'-]+", t) and w[-1].lower() in INDEX_WORDS:
+        return True
+    if len(w) <= 2 and re.fullmatch(r"[A-Za-z .&'-]+", t) and not re.search(r"\b(?:" + "|".join(INDEX_WORDS) + ")\b", t, re.I):
+        return len(w) == 1 and t.lower() in {"gujarat", "ahmedabad", "surat", "vadodara", "baroda", "rajkot", "gandhinagar", "bhavnagar", "jamnagar", "kutch", "india", "world", "business", "politics"}
+    if len(w) <= 2 and w[-1] in GU_INDEX:
+        return True
+    return False
+def is_junk_item(title, link=""):
+    return bool(STOCK_TIP_RX.search(title or "")) or is_index_page(title, link)
+
 _orig_is_sports = F.is_sports
 def is_sports(title, link=""):
-    """Sports plus everyday non-news (games, horoscopes, deals, entertainment) are all left out."""
-    return _orig_is_sports(title, link) or bool(SOFT_RX.search(title))
+    """Sports plus everyday non-news (games, horoscopes, deals, entertainment, share-price pages, index pages) are all left out."""
+    return _orig_is_sports(title, link) or bool(SOFT_RX.search(title)) or is_junk_item(title, link)
 F.is_sports = is_sports
 
 def hard_only(clusters, items):
