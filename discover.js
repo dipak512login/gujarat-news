@@ -143,7 +143,7 @@ function renderChecker(root){
   const cnt=el("div","small"),out=el("div","hv-out"),msg=el("div","small");
   const go=el("button","hv-go","✍ હેડલાઇન બનાવો (DNA → હેડલાઇન)");go.type="button";
   if(window.AIBAR&&AIBAR.linkRow)box.append(AIBAR.linkRow(ta));
-  box.append(ta,cnt,go,msg,out,el("div","small","આ AI નો ડ્રાફ્ટ છે. દરેક નામ, આંકડો અને તારીખ ચકાસીને જ પ્રકાશિત કરો; અંતિમ મંજૂરી પત્રકારની. અપ્રકાશિત સ્ટોરી, સ્ત્રોતનાં નામ અને પીડિત કે સગીરની વિગતો માટે ન્યૂઝરૂમ નીતિ પાળો."));root.append(box);
+  box.append(ta,cnt,go,(window.AIBAR&&AIBAR.sensRow?AIBAR.sensRow():el("span")),msg,out,el("div","small","આ AI નો ડ્રાફ્ટ છે. દરેક નામ, આંકડો અને તારીખ ચકાસીને જ પ્રકાશિત કરો; અંતિમ મંજૂરી પત્રકારની. અપ્રકાશિત સ્ટોરી, સ્ત્રોતનાં નામ અને પીડિત કે સગીરની વિગતો માટે ન્યૂઝરૂમ નીતિ પાળો."));root.append(box);
   const draw=()=>{dText=ta.value;const n=vlen(ta.value.trim());cnt.textContent=n?n+" characters":"";};
   ta.addEventListener("input",draw);draw();
   let dna={},busy=false;

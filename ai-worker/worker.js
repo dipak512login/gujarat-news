@@ -51,6 +51,37 @@ async function askGemini(env, full, plan, temp) {
   return busy ? { error: "Google ની મફત AI અત્યારે વ્યસ્ત છે. લગભગ એક મિનિટ રાહ જોઈને બટન ફરી દબાવો.", busy: true } : { error: "Gemini: " + lastErr };
 }
 
+// ---- Backup AI on Cloudflare itself (no key; nothing is kept; Cloudflare says it does not train on it) ----
+const BACKUP_MS = 45000;
+const BUSY_MSG = "બંને AI (Google અને Cloudflare બેકઅપ) અત્યારે વ્યસ્ત છે. એક-બે મિનિટ પછી ફરી પ્રયત્ન કરો.";
+const QUOTA_MSG = "આજની મફત AI મર્યાદા પૂરી થઈ ગઈ છે. થોડા કલાક પછી અથવા આવતી કાલે સવારે ફરી પ્રયત્ન કરો. ત્યાં સુધી હેડલાઇન જાતે લખી શકાય.";
+async function askBackup(env, full, plan, temp) {
+  if (!env.AI) return { error: "બેકઅપ AI જોડાયેલ નથી.", noBackup: true };
+  const model = env.CF_MODEL || "@cf/google/gemma-3-12b-it";
+  try {
+    const run = env.AI.run(model, { messages: [{ role: "user", content: full }], max_tokens: plan ? 4000 : 2500, temperature: temp });
+    const r = await Promise.race([run, sleep(BACKUP_MS).then(() => { throw new Error("timeout"); })]);
+    let text = (r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || "";
+    if (typeof text !== "string") text = JSON.stringify(text);
+    text = text.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
+    if (!text) return { error: BUSY_MSG, busy: true };
+    return { text, cut: false, model: "બેકઅપ: " + model.replace(/^@cf\//, "") };
+  } catch (e) {
+    const m = String(e && e.message || e);
+    if (/neuron|daily free|4006|quota|limit/i.test(m)) return { error: QUOTA_MSG, quota: true, busy: true };
+    return { error: BUSY_MSG, busy: true };
+  }
+}
+const hex = async (s) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, "0")).join("");
+async function aiState(env, msg) {                              // cache + daily counters live in one small Durable Object instance
+  if (!env.STATS) return null;
+  try {
+    const stub = env.STATS.get(env.STATS.idFromName("ai"));
+    const r = await stub.fetch("https://stats/ai", { method: "POST", body: JSON.stringify(msg) });
+    return await r.json();
+  } catch (e) { return null; }
+}
+
 
 // ---- Read a published story from a link (only from allowed news sites) ----
 const READ_HOSTS = ["bbc.com", "bbc.co.uk"];
@@ -107,7 +138,33 @@ function cityOf(cf) {
 // Counts people with the dashboard open (anonymous random id, nothing personal) and, per day, how many from each city.
 export class Stats {
   constructor(state) { this.state = state; this.live = new Map(); }
+  // Answer cache (only for steady, low-temperature jobs) and daily request counters for the AI helper.
+  async ai(m) {
+    const now = Date.now(), day = new Date(now + 19800000).toISOString().slice(0, 10);
+    const out = (o) => new Response(JSON.stringify(o), { headers: { "Content-Type": "application/json" } });
+    if (m.op === "get") {
+      const v = await this.state.storage.get("c:" + m.key);
+      return out(v && now - v.t < 86400000 ? { hit: v } : { hit: null });
+    }
+    if (m.op === "put") {
+      await this.state.storage.put("c:" + m.key, { t: now, text: m.text, cut: !!m.cut, model: m.model });
+      const all = await this.state.storage.list({ prefix: "c:" });
+      for (const [k, v] of all) if (now - v.t > 86400000) await this.state.storage.delete(k);
+      return out({ ok: true });
+    }
+    if (m.op === "count") {                                       // {kind, cap, take}: take=1 uses one, take=0 only reads
+      const key = "n:" + day + ":" + m.kind;
+      const used = (await this.state.storage.get(key)) || 0;
+      if (m.take && used >= m.cap) return out({ ok: false, used, cap: m.cap });
+      if (m.take) await this.state.storage.put(key, used + 1);
+      const old = await this.state.storage.list({ prefix: "n:", end: "n:" + new Date(now + 19800000 - 3 * 86400000).toISOString().slice(0, 10) });
+      for (const k of old.keys()) await this.state.storage.delete(k);
+      return out({ ok: true, used: used + (m.take ? 1 : 0), cap: m.cap });
+    }
+    return out({ error: "bad op" });
+  }
   async fetch(req) {
+    if (new URL(req.url).pathname === "/ai") return this.ai(await req.json());
     const { id, city } = await req.json();
     const now = Date.now();
     for (const [k, t] of this.live) if (now - t > 150000) this.live.delete(k);
@@ -151,21 +208,30 @@ export default {
     if (!PROMPT_STARTS.some(s => prompt.startsWith(s))) return reply({ error: "bad request: unknown kind of request" }, 400);
     const plan = body.mode === "plan";
     const full = prompt + LANG + (plan ? FORMAT_PLAN : FORMAT);
+    const temp = (typeof body.temp === "number" && body.temp >= 0 && body.temp <= 1) ? body.temp : 0.6;
+    const sensitive = body.sensitive === true;                    // unpublished / sensitive: never send to Google's free tier
+    const cap = parseInt(env.DAILY_CAP || "300", 10);
     try {
-      let text = "", cut = false, usedModel = "";
-      if (env.GEMINI_API_KEY) {                                   // Option A: Google Gemini (free key from AI Studio)
-        const temp = (typeof body.temp === "number" && body.temp >= 0 && body.temp <= 1) ? body.temp : 0.6;
-        const g = await askGemini(env, full, plan, temp);
-        if (g.error) return reply({ error: g.error, busy: !!g.busy }, g.busy ? 503 : 502);
-        text = g.text; cut = !!g.cut; usedModel = g.model || "";
-      } else if (env.AI) {                                         // Option B: Cloudflare Workers AI (no key needed)
-        const model = env.CF_MODEL || "@cf/google/gemma-3-12b-it";
-        const r = await env.AI.run(model, { messages: [{ role: "user", content: full }], max_tokens: plan ? 2500 : 1200 });
-        text = (r && (r.response || (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || "";
-      } else {
-        return reply({ error: "No AI is connected to this Worker yet" }, 500);
+      const steady = temp <= 0.3;                                 // same question, same answer: safe to remember for 24 h (creative jobs are never cached)
+      const key = steady ? await hex(full + "|" + plan + "|" + temp + "|" + sensitive) : "";
+      if (key) { const c = await aiState(env, { op: "get", key }); if (c && c.hit) return reply({ result: c.hit.text, cut: c.hit.cut, model: c.hit.model, cached: true }); }
+      let g = null, left = null;
+      if (!sensitive && env.GEMINI_API_KEY) {
+        const q = await aiState(env, { op: "count", kind: "gemini", cap, take: 1 });
+        if (q && q.ok === false) { left = 0; g = { error: QUOTA_MSG, quota: true }; }
+        else { if (q) left = Math.max(0, cap - q.used); g = await askGemini(env, full, plan, temp); }
       }
-      return reply({ result: text, cut, model: usedModel });
+      if (!g || g.error) {                                        // Google refused, was slow or was skipped: use the Cloudflare backup
+        const b = await askBackup(env, full, plan, temp);
+        if (!b.error) { g = b; }
+        else if (sensitive) return reply({ error: b.noBackup ? "અપ્રકાશિત સ્ટોરી માટે બેકઅપ AI જોડાયેલ નથી, તેથી Google ને મોકલ્યું નથી." : b.error, busy: !!b.busy, quota: !!b.quota }, b.busy ? 503 : 502);
+        else if (!g) return reply({ error: "No AI is connected to this Worker yet" }, 500);
+        else if (g.quota && b.quota) return reply({ error: QUOTA_MSG, busy: true, quota: true }, 503);
+        else if (!g.busy && !b.busy) return reply({ error: g.error, busy: false }, 502);
+        else return reply({ error: b.noBackup ? g.error : BUSY_MSG, busy: true }, 503);
+      }
+      if (key) await aiState(env, { op: "put", key, text: g.text, cut: g.cut, model: g.model });
+      return reply({ result: g.text, cut: !!g.cut, model: g.model || "", left, cap, sensitive });
     } catch (e) {
       return reply({ error: String(e).slice(0, 160) }, 502);
     }

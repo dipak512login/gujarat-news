@@ -119,13 +119,18 @@ function linkRow(ta,sites){
   inp.addEventListener("paste",()=>setTimeout(()=>{if(/^https:\/\/\S+$/i.test(inp.value.trim()))run();},0));
   ta.addEventListener("paste",e=>{const t=((e.clipboardData&&e.clipboardData.getData("text"))||"").trim();if(/^https:\/\/\S+$/i.test(t)){e.preventDefault();inp.value=t;run();}});
   return row;}
-window.AIBAR={check:checkText,copyText:copy,linkRow:linkRow,INFO:INFO,card:function(key){const i=INFO[key];const d=el("div","ai");if(i)d.append(headBlock(i));return d;},ask:function(p,cb,o){o=o||{};            /* one-off request: cb({items,cut}) or cb({error}) */
+/* 🔒 "unpublished / sensitive" switch: when ON the Worker never sends the text to Google's free tier (backup AI on Cloudflare only). Shared by every AI box. */
+let SENS=false;try{SENS=localStorage.getItem("aiSens")==="1";}catch(e){}
+function setSens(v){SENS=!!v;try{localStorage.setItem("aiSens",v?"1":"0");}catch(e){}document.querySelectorAll(".sensck").forEach(c=>{c.checked=SENS;});}
+function sensRow(){const l=el("label","sens"),c=document.createElement("input");c.type="checkbox";c.className="sensck";c.checked=SENS;c.onchange=()=>setSens(c.checked);l.append(c,document.createTextNode(" 🔒 અપ્રકાશિત / સંવેદનશીલ સ્ટોરી: Google ને ન મોકલો (ફક્ત Cloudflare બેકઅપ AI વપરાશે, ગુજરાતી થોડું નબળું હોઈ શકે)"));l.title="ચાલુ હોય ત્યારે લખાણ Google ની મફત સેવામાં જતું નથી";l.style.cssText="display:block;font-size:12px;margin:6px 0;opacity:.85";return l;}
+function reqBody(p,o){return JSON.stringify(Object.assign({prompt:p},o.plan?{mode:"plan"}:{},typeof o.temp==="number"?{temp:o.temp}:{},SENS?{sensitive:true}:{}));}
+window.AIBAR={sensRow:sensRow,check:checkText,copyText:copy,linkRow:linkRow,INFO:INFO,card:function(key){const i=INFO[key];const d=el("div","ai");if(i)d.append(headBlock(i));return d;},ask:function(p,cb,o){o=o||{};            /* one-off request: cb({items,cut}) or cb({error}) */
   if(!CFG||!CFG.worker_url){cb({error:"The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes)."});return;}
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),(o.timeout||100)*1000);
-  fetch(CFG.worker_url,{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({prompt:p},o.plan?{mode:"plan"}:{},typeof o.temp==="number"?{temp:o.temp}:{}))}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{clearTimeout(tm);
+  fetch(CFG.worker_url,{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json"},body:reqBody(p,o)}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{clearTimeout(tm);
     if(!ok||j.error){cb({error:j.busy?j.error:"AI સહાયકમાં સમસ્યા: "+(j.error||"unknown")});return;}
     const items=parseResult(j.result);if(!items.length){cb({error:j.cut?"AI નો જવાબ અધૂરો રહી ગયો. બટન ફરી દબાવો.":"AI એ કંઈ જવાબ આપ્યો નહીં. ફરી પ્રયત્ન કરો."});return;}
-    cb({items,cut:!!j.cut,model:j.model||""});
+    cb({items,cut:!!j.cut,model:j.model||"",left:j.left});
   }).catch(e=>{clearTimeout(tm);cb({error:(e&&e.name==="AbortError")?"AI એ "+(o.timeout||100)+" સેકન્ડમાં જવાબ ન આપ્યો. બટન ફરી દબાવો. (સ્ટોરી ટૂંકી કરવાથી પણ મદદ મળશે.)":"AI સહાયક સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસી ફરી પ્રયત્ન કરો."});});
 },make:function(getPrompt,label,opts){opts=opts||{};
   const key=opts.key||((label||"")+"|"+(opts.btn||""));
@@ -142,7 +147,7 @@ window.AIBAR={check:checkText,copyText:copy,linkRow:linkRow,INFO:INFO,card:funct
     if(opts.plan){const all=el("button","all",opts.allLabel||"📋 આખો પ્લાન કૉપી કરો");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="✓ કૉપી થયું";setTimeout(()=>all.textContent=opts.allLabel||"📋 આખો પ્લાન કૉપી કરો",1500);});};res.append(all);}
     items.slice(0,opts.plan?14:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));if(it.flags&&it.flags.length)v.append(el("div","aiflag","⚠ ચકાસો: "+it.flags.join(" · ")));
       const c=el("button",null,"📋 કૉપી");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="✓ કૉપી થયું";setTimeout(()=>c.textContent="📋 કૉપી",1500);});};v.append(c);res.append(v);});
-    msg.textContent=(r.cut?"જવાબ લાંબો હોવાથી છેલ્લો ભાગ કપાઈ ગયો છે. બટન ફરી દબાવો, અથવા લખાણ ટૂંકું કરો. ":"આ AI નો ડ્રાફ્ટ છે. ")+"વાપરતા પહેલાં દરેક હકીકત ચકાસો."+(r.fromStore?" (તમારો છેલ્લો જવાબ, "+hm(r.at)+".)":"")+(r.model?" [AI: "+r.model+"]":"");msg.dataset.keep=msg.textContent;
+    msg.textContent=(r.cut?"જવાબ લાંબો હોવાથી છેલ્લો ભાગ કપાઈ ગયો છે. બટન ફરી દબાવો, અથવા લખાણ ટૂંકું કરો. ":"આ AI નો ડ્રાફ્ટ છે. ")+"વાપરતા પહેલાં દરેક હકીકત ચકાસો."+(r.fromStore?" (તમારો છેલ્લો જવાબ, "+hm(r.at)+".)":"")+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:"");msg.dataset.keep=msg.textContent;
   }
   LIVE[key]=show;                                  /* the newest box with this key is the one that gets updates */
   if(STORE[key])show(Object.assign({fromStore:true},STORE[key]));
@@ -151,15 +156,15 @@ window.AIBAR={check:checkText,copyText:copy,linkRow:linkRow,INFO:INFO,card:funct
     if(!CFG||!CFG.worker_url){msg.textContent="મફત AI સહાયક હજી જોડાયેલ નથી. AI_SETUP.md મુજબ એક વાર સેટઅપ કરો (લગભગ 10 મિનિટ).";return;}
     PENDING[key]=true;busy(true);res.innerHTML="";
     const done=r=>{PENDING[key]=false;if(r.items)STORE[key]={items:r.items,cut:r.cut,at:Date.now()};(LIVE[key]||show)(r);};
-    fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({prompt:p},opts.plan?{mode:"plan"}:{},typeof opts.temp==="number"?{temp:opts.temp}:{}))}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
+    fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:reqBody(p,opts)}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
       if(!ok||j.error){done({error:j.busy?j.error:"AI સહાયકમાં સમસ્યા: "+(j.error||"unknown")});return;}
       const items=parseResult(j.result);if(!items.length){done({error:"AI એ કંઈ જવાબ આપ્યો નહીં. ફરી પ્રયત્ન કરો."});return;}
       if(opts.count)items.forEach(it=>{it.text=addCounts(it.text);});
       if(opts.countRe)items.forEach(it=>{it.text=addCountsRe(it.text,opts.countRe);});
       if(opts.check){let src="";try{src=opts.check()||"";}catch(e){}items.forEach(it=>{it.flags=checkText(it.text,src);});}
-      done({items,cut:!!j.cut,model:j.model||""});
+      done({items,cut:!!j.cut,model:j.model||"",left:j.left});
     }).catch(()=>{done({error:"AI સહાયક સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસી ફરી પ્રયત્ન કરો."});});};
-  row.append(go);
+  row.append(go);if(!opts.compact)box.append(sensRow());
   box.append(msg,res,opts.compact?el("span"):el("div","warn","અપ્રકાશિત સ્ટોરી, સ્ત્રોતનાં નામ અને પીડિત કે સગીરની વિગતો માટે ન્યૂઝરૂમ નીતિ પાળો. AI ના લખાણની હકીકત હંમેશાં ચકાસો."));
   if(inf&&inf.fold&&!opts.compact){const d=document.createElement("details");d.className="ai-fold";if(STORE[key]||PENDING[key])d.open=true;const sm=document.createElement("summary");sm.append(el("b",null,"🤖 "+inf.name),document.createTextNode(" — "+inf.what.split("।")[0].slice(0,90)+"…  (ખોલવા દબાવો)"));d.append(sm,box);return d;}
   return box;}};
