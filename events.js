@@ -10,7 +10,8 @@ const css=`
 .ev{display:grid;grid-template-columns:70px minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--evc,#2b4a8c);border-radius:6px;padding:11px 14px;margin-bottom:10px}
 .ev .dt{text-align:center;line-height:1.05}
 .ev .dt b{display:block;font-family:var(--serif);font-size:30px;font-weight:800;color:var(--evc,#2b4a8c)}
-.ev .dt span{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.ev .dt span{display:block;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.ev .dt span.to{text-transform:none;margin-top:3px;font-size:12.5px}
 .ev h3{margin:0 0 2px;font-family:var(--serif);font-size:19px;line-height:1.3}
 .ev h3 a{text-decoration:none}.ev h3 a:hover{text-decoration:underline}
 .ev .gu{color:var(--muted);font-size:15px;margin-bottom:4px}
@@ -55,7 +56,7 @@ const BUCKETS=["On now","This week (next 7 days)","Next week (8 to 14 days)","La
 function card(e){
   const a=el("article","ev");a.style.setProperty("--evc",COL[e.cat]||"#2b4a8c");
   const p=parts(e.start),dt=el("div","dt");if(e.tbc){dt.append(el("b",null,"?"),el("span",null,"TBC"));}else{dt.append(el("b",null,String(p.d)),el("span",null,p.m));}
-  if(!e.tbc&&e.end&&e.end!==e.start){const q=parts(e.end);dt.append(el("span",null,"to "+q.d+" "+q.m));}
+  if(!e.tbc&&e.end&&e.end!==e.start){const q=parts(e.end);dt.append(el("span","to","to "+q.d+" "+q.m+(q.y!==p.y?" "+q.y:"")));}
   const body=el("div");
   const h=el("h3");
   if(e.url){const l=el("a",null,e.title);l.href=e.url;l.target="_blank";l.rel="noopener noreferrer";h.append(l);}else h.append(e.title);

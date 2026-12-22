@@ -48,6 +48,10 @@ input[type=search],select{border-radius:999px;border-color:transparent;box-shado
 .cov i{width:11px;height:11px}
 .kick{font-size:12px}
 
+/* headings on the tool tabs always use the page text colour, in light and dark mode */
+.dsc h2,.dsc h3,.dsc-card h3,.sp h2,.sp h3,.td h2,.td h3,.ytx h2,.ytx h3,.ev-grp,.ev h3{color:var(--ink)}
+.dsc-sub,.sp-sub{color:var(--muted)}
+
 /* other blocks */
 .ob-wrap{border:0;background:var(--panel);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow)}
 .ob-wrap h2,.cap-head h2,.cap-sec h3,.num,.expl>summary,.trend .rk{font-family:var(--sans)}

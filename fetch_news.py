@@ -225,8 +225,18 @@ def text_of(el, *names):
     c = child(el, *names)
     return (c.text or "").strip() if c is not None and c.text else ""
 
+def unescape_all(s):
+    """Some feeds escape their text twice (&amp;#x27; or &amp;nbsp;), so one pass leaves &#x27; or &nbsp; showing. Repeat until nothing changes."""
+    s = s or ""
+    for _ in range(4):
+        t = html.unescape(s)
+        if t == s:
+            break
+        s = t
+    return s.replace("\xa0", " ")
+
 def clean(s, limit=None):
-    s = re.sub(r"<[^>]+>", " ", html.unescape(s or ""))
+    s = re.sub(r"<[^>]+>", " ", unescape_all(s))
     s = re.sub(r"\s+", " ", s).strip()
     if limit and len(s) > limit:
         cut = s[:limit].rsplit(" ", 1)[0]
