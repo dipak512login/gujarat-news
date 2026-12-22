@@ -10,17 +10,26 @@ const LANG = "\n\nLANGUAGE RULE (overrides any language instruction above): our 
 const FALLBACK_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+const PER_TRY_MS = 40000, DEADLINE_MS = 85000;     // one slow model must not hold the editor for minutes: give up on it and try the next
 async function askGemini(env, full, plan, temp) {
   const models = [...new Set([env.GEMINI_MODEL, ...FALLBACK_MODELS].filter(Boolean))].slice(0, 4);
   let busy = false, lastErr = "";
+  const t0 = Date.now();
   for (const model of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
-      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-        body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: temp, maxOutputTokens: plan ? 12000 : 6000, responseMimeType: "application/json" } })
-      });
-      let j = {};
-      try { j = await r.json(); } catch (e) { /* not JSON */ }
+      const left = DEADLINE_MS - (Date.now() - t0);
+      if (left < 5000) return { error: "Google ની મફત AI અત્યારે ધીમી છે. એક મિનિટ પછી બટન ફરી દબાવો.", busy: true };
+      let r, j = {};
+      try {
+        r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+          method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+          signal: AbortSignal.timeout(Math.min(PER_TRY_MS, left)),
+          body: JSON.stringify({ contents: [{ parts: [{ text: full }] }], generationConfig: { temperature: temp, maxOutputTokens: plan ? 12000 : 6000, responseMimeType: "application/json" } })
+        });
+        try { j = await r.json(); } catch (e) { /* not JSON */ }
+      } catch (e) {                                                // this model took too long or the connection dropped: next model
+        busy = true; lastErr = "timeout"; break;
+      }
       if (r.ok) {
         const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
         const text = parts.map(p => p.text || "").join("");

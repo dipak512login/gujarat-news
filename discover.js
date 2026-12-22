@@ -88,34 +88,39 @@ function headStem(w){return w.length<=3?w:w.slice(0,Math.max(3,w.length-2));}
 function inText(name,text){const t=ndigits(text||"");return String(name||"").split(/\s+/).filter(w=>w.length>=2).some(w=>t.indexOf(headStem(ndigits(w)))>=0);}
 function ndigits(s){return String(s||"").replace(/[૦-૯]/g,c=>String("૦૧૨૩૪૫૬૭૮૯".indexOf(c)));}
 function wordCount(s){return (String(s||"").trim().match(/\S+/g)||[]).length;}
-function dnaPrompt(src){
-  return "You are a senior news editor at a Gujarati digital newsroom. Read the story below and write its 'story DNA' BEFORE any headline is written. Use ONLY what the text says. Do not invent names, numbers, quotes or facts. Write the values in Gujarati (names exactly as in the story; keep English names in English if the story is in English).\n\n"+
-  "Return one item per field. title = the field name exactly as written below; text = the value.\n"+
-  "1. Entities: 2 to 4 named people, parties, organisations or places that readers recognise or search for, comma separated.\n"+
+const DNA_DEFS="1. Entities: 2 to 4 named people, parties, organisations or places that readers recognise or search for, comma separated.\n"+
   "2. News: what happened or will happen, with the date and place, in one sentence.\n"+
   "3. Tension: the conflict, surprise, contradiction or open question inside the story that would make a reader stop, in one sentence. If the story has no real tension, write exactly: નથી\n"+
   "4. Consequence: why a Gujarati reader should care, one sentence.\n"+
   "5. Search words: 4 to 6 words or short phrases people would actually type in Gujarati (add the common English spelling for names), comma separated.\n"+
   "6. Only we have: the one quote, document or ground detail that makes this story different from other outlets' versions, or: નથી\n"+
-  "7. Must not claim: 1 to 3 things the story does NOT prove, which a careless headline might claim (for example: names missing from an invitation card do not prove those leaders are absent from the event).\n\nSTORY:\n"+src;
-}
-function headPrompt(src,dna){
-  const d=DNA_FIELDS.map(([k])=>k+": "+(dna[k]||"")).join("\n"),noT=noTension(dna.Tension);
-  return "You are a senior sub-editor at a Gujarati digital newsroom. You write the headlines for BBC News Gujarati that win on Google Discover and WhatsApp: accurate, clear and never clickbait, yet headlines a reader actually stops for. The human editors on this desk are very good, so a safe one-line summary of the topic is not enough. Write headlines the desk would be proud to publish.\n\n"+
-  "STORY DNA (checked by the editor):\n"+d+"\n\nSTORY TEXT:\n"+src+"\n\n"+
-  "HOW TO WRITE:\n"+
-  "1. Privately draft 15 headlines with different techniques, then keep only the strongest. Never output a plain summary of the topic.\n"+
-  (noT?"2. This story has no clear tension. Say so in the first TOP item's why line, and write straight, specific, useful headlines. Do NOT invent conflict or drama.\n":"2. Keep the tension. At least the first two TOP headlines must carry the Tension above using the story's own facts: name both sides of a conflict, or the surprising contradiction, or the open question that the story answers.\n")+
+  "7. Must not claim: 1 to 3 things the story does NOT prove, which a careless headline might claim (for example: names missing from an invitation card do not prove those leaders are absent from the event).";
+const HOW_TO="1. Privately draft 15 headlines with different techniques, then keep only the strongest. Never output a plain summary of the topic.\n"+
   "3. Name first. The main person or place must appear early, so the reader knows who and what from the headline alone. Never start with 'આ', 'એ', 'તે' or an unnamed 'નેતા' or 'મંત્રી'.\n"+
   "4. Close the 'who' and 'what'. Open only a 'why', 'how' or 'what next', and only if the story text really answers it. Never hold back the key fact. A question headline must be answerable from the text.\n"+
   "5. Use the technique that fits the DNA: contrast (A says, but the facts or B say otherwise); the telling detail (one specific number, date, name or quote from the text); stakes for the reader (who is affected, what changes, from when); the honest open question; or a plain strong fact with an active verb.\n"+
   "6. Everyday spoken Gujarati, not translated English or heavy formal words. One idea. A strong active verb. No ALL CAPS, no '!!', no ending '…', no 'જાણો', 'ચોંકાવનારું', 'You won't believe'.\n"+
   "7. Names, numbers and dates only from the text. Never a stronger verb than the facts allow. Allegations need attribution (… નો આરોપ, પોલીસ મુજબ). Mention caste, community or religion only if editorially relevant. Never break the DNA 'Must not claim' list.\n"+
-  "8. Aim for about 45 to 80 characters. Clear beats short.\n\n"+SPOKEN_EXAMPLES+"\n\n"+
-  "OUTPUT: 3 TOP headlines (ranked, best first), then up to 8 alternatives, 11 items at most. For each item: title = the headline only (no number, no label); text = exactly three lines, each starting with '- ':\n"+
+  "8. Aim for about 45 to 80 characters. Clear beats short.";
+const HEAD_OUT="3 TOP headlines (ranked, best first), then up to 8 alternatives, 11 items at most. For each: title = the headline only (no number, no label); text = exactly three lines, each starting with '- ':\n"+
   "- જોબ: one of TOP, Discover, Search, Homepage, Social\n- કેમ સારી: one short Gujarati line on why it works and which fact or tension it keeps\n- ટેક્નિક: contrast, detail, stakes, question or fact\n"+
-  "Order: 3 TOP, then 2 Discover (a stranger scrolling past, name plus event plus tension or consequence), 2 Search (the words people type come first, clear), 2 Homepage (shortest, plain and authoritative, a question only if truly open), 2 Social (spoken Gujarati, one human detail, still accurate).";
+  "Order: 3 TOP, then 2 Discover (a stranger scrolling past: name plus event plus tension or consequence), 2 Search (the words people type come first, clear), 2 Homepage (shortest, plain and authoritative, a question only if truly open), 2 Social (spoken Gujarati, one human detail, still accurate).";
+const DESK_ROLE="You are a senior sub-editor at a Gujarati digital newsroom. You write the headlines for BBC News Gujarati that win on Google Discover and WhatsApp: accurate, clear and never clickbait, yet headlines a reader actually stops for. The human editors on this desk are very good, so a safe one-line summary of the topic is not enough. Write headlines the desk would be proud to publish.\n\n";
+/* one request does both jobs: first the story DNA, then the headlines (faster and one point of failure instead of two) */
+function comboPrompt(src){
+  return DESK_ROLE+"STORY TEXT:\n"+src+"\n\nDo two parts inside ONE answer, as one JSON list.\n\nPART 1, STORY DNA (the first 7 items). Use ONLY what the text says; invent nothing. Write the values in Gujarati (names as in the story). title = the field name exactly as written, text = the value:\n"+DNA_DEFS+
+  "\n\nPART 2, HEADLINES (the items after the 7 DNA items). Use your DNA. Rules:\n2. If your Tension is નથી, say so in the first TOP item's why line and write straight, specific headlines; never invent conflict or drama. Otherwise keep the tension: at least the first two TOP headlines must carry it, using the story's own facts: name both sides of a conflict, or the surprising contradiction, or the open question that the story answers.\n"+HOW_TO+"\n\n"+SPOKEN_EXAMPLES+"\n\nPART 2 OUTPUT: "+HEAD_OUT;
 }
+function dnaPrompt(src){
+  return "You are a senior news editor at a Gujarati digital newsroom. Read the story below and write its 'story DNA' BEFORE any headline is written. Use ONLY what the text says. Do not invent names, numbers, quotes or facts. Write the values in Gujarati (names exactly as in the story; keep English names in English if the story is in English).\n\nReturn one item per field. title = the field name exactly as written below; text = the value.\n"+DNA_DEFS+"\n\nSTORY:\n"+src;
+}
+function headPrompt(src,dna){
+  const d=DNA_FIELDS.map(([k])=>k+": "+(dna[k]||"")).join("\n"),noT=noTension(dna.Tension);
+  return DESK_ROLE+"STORY DNA (checked by the editor):\n"+d+"\n\nSTORY TEXT:\n"+src+"\n\nHOW TO WRITE:\n"+
+  (noT?"2. This story has no clear tension. Say so in the first TOP item's why line, and write straight, specific, useful headlines. Do NOT invent conflict or drama.\n":"2. Keep the tension. At least the first two TOP headlines must carry the Tension above using the story's own facts: name both sides of a conflict, or the surprising contradiction, or the open question that the story answers.\n")+
+  HOW_TO+"\n\n"+SPOKEN_EXAMPLES+"\n\nOUTPUT: "+HEAD_OUT;
+}
+function readDna(items){const d={};items.forEach(it=>{const t=String(it.title||"").trim().toLowerCase();const f=DNA_FIELDS.find(x=>t.indexOf(x[0].toLowerCase())===0);if(f)d[f[0]]=String(it.text||"").replace(/^\s*-\s*/,"").trim();});return d;}
 function parseHeads(items){
   return items.map(it=>{const line=k=>{const m=new RegExp("-\\s*"+k+"\\s*:\\s*(.+)").exec(it.text||"");return m?m[1].trim():"";};
     let job=line("જોબ").replace(/[^A-Za-z]/g,""),why=line("કેમ સારી")||it.why||"",tech=line("ટેક્નિક");
@@ -180,18 +185,29 @@ function renderChecker(root){
     const re=el("button","hv-go2","🔁 સુધારેલા DNA થી ફરી હેડલાઇન");re.type="button";re.onclick=()=>writeHeads();d.append(re);
     out.prepend(d);
   }
-  function writeHeads(){
-    const src=ta.value.trim().slice(0,5000);if(busy)return;busy=true;go.disabled=true;say("હેડલાઇન લખી રહ્યું છે… લગભગ 20 સેકન્ડ. પેજ બંધ ન કરશો.");
-    ask(headPrompt(src,dna),{plan:true,temp:0.85},r=>{busy=false;go.disabled=false;if(r.error){say(r.error);return;}say("");showHeads(r.items,src,r.model);});
+  let tick=null;
+  function clock(text){const t0=Date.now();clearInterval(tick);const f=()=>say(text+" ("+Math.round((Date.now()-t0)/1000)+" સેકન્ડ). સામાન્ય રીતે 20 થી 60 સેકન્ડ લાગે છે, પેજ બંધ ન કરશો.");f();tick=setInterval(f,1000);}
+  function stop(){clearInterval(tick);tick=null;busy=false;go.disabled=false;}
+  function writeHeads(){      /* headlines only, from the DNA as the editor corrected it */
+    const src=ta.value.trim().slice(0,5000);if(busy)return;busy=true;go.disabled=true;clock("હેડલાઇન લખી રહ્યું છે");
+    ask(headPrompt(src,dna),{plan:true,temp:0.85,timeout:100},r=>{stop();if(r.error){say(r.error);return;}say("");showHeads(r.items,src,r.model);});
+  }
+  function twoStep(src){      /* fallback if the one-request answer was not usable */
+    busy=true;go.disabled=true;clock("① સ્ટોરીનું DNA કાઢી રહ્યું છે");
+    ask(dnaPrompt(src),{plan:true,temp:0.2,timeout:100},r=>{
+      if(r.error){stop();say(r.error);return;}
+      dna=readDna(r.items);
+      if(!Object.keys(dna).length){stop();say("DNA સમજાયું નહીં. ફરી પ્રયત્ન કરો.");return;}
+      stop();showDna();writeHeads();});
   }
   go.onclick=()=>{
     const src=ta.value.trim().slice(0,5000);if(!src){say("પહેલાં સ્ટોરીની લિંક અથવા લખાણ પેસ્ટ કરો.");return;}
-    if(busy)return;busy=true;go.disabled=true;out.innerHTML="";say("① સ્ટોરીનું DNA કાઢી રહ્યું છે…");
-    ask(dnaPrompt(src),{plan:true,temp:0.2},r=>{
-      if(r.error){busy=false;go.disabled=false;say(r.error);return;}
-      dna={};r.items.forEach(it=>{const t=String(it.title||"").trim().toLowerCase();const f=DNA_FIELDS.find(x=>t.indexOf(x[0].toLowerCase())===0);if(f)dna[f[0]]=String(it.text||"").replace(/^\s*-\s*/,"").trim();});
-      if(!Object.keys(dna).length){busy=false;go.disabled=false;say("DNA સમજાયું નહીં. ફરી પ્રયત્ન કરો.");return;}
-      busy=false;showDna();writeHeads();});
+    if(busy)return;busy=true;go.disabled=true;out.innerHTML="";clock("DNA અને હેડલાઇન લખી રહ્યું છે");
+    ask(comboPrompt(src),{plan:true,temp:0.8,timeout:100},r=>{
+      if(r.error){stop();say(r.error);return;}
+      const d=readDna(r.items),rest=r.items.filter(it=>{const t=String(it.title||"").trim().toLowerCase();return !DNA_FIELDS.some(x=>t.indexOf(x[0].toLowerCase())===0);});
+      if(Object.keys(d).length>=4&&parseHeads(rest).length>=3){dna=d;stop();say("");showDna();showHeads(rest,src,r.model);}
+      else twoStep(src);});
   };
   const d=el("details","dsc-box dsc-rules");d.append(el("summary",null,"Discover rules in one minute"));
   const ul=el("ul");["Large photo at least 1200 px wide, and the tag max-image-preview:large on every article page.",

@@ -121,11 +121,12 @@ function linkRow(ta,sites){
   return row;}
 window.AIBAR={check:checkText,copyText:copy,linkRow:linkRow,INFO:INFO,card:function(key){const i=INFO[key];const d=el("div","ai");if(i)d.append(headBlock(i));return d;},ask:function(p,cb,o){o=o||{};            /* one-off request: cb({items,cut}) or cb({error}) */
   if(!CFG||!CFG.worker_url){cb({error:"The free AI helper is not connected yet. Follow AI_SETUP.md once (about 10 minutes)."});return;}
-  fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({prompt:p},o.plan?{mode:"plan"}:{},typeof o.temp==="number"?{temp:o.temp}:{}))}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),(o.timeout||100)*1000);
+  fetch(CFG.worker_url,{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({prompt:p},o.plan?{mode:"plan"}:{},typeof o.temp==="number"?{temp:o.temp}:{}))}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{clearTimeout(tm);
     if(!ok||j.error){cb({error:j.busy?j.error:"AI સહાયકમાં સમસ્યા: "+(j.error||"unknown")});return;}
     const items=parseResult(j.result);if(!items.length){cb({error:j.cut?"AI નો જવાબ અધૂરો રહી ગયો. બટન ફરી દબાવો.":"AI એ કંઈ જવાબ આપ્યો નહીં. ફરી પ્રયત્ન કરો."});return;}
     cb({items,cut:!!j.cut,model:j.model||""});
-  }).catch(()=>cb({error:"AI સહાયક સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસી ફરી પ્રયત્ન કરો."}));
+  }).catch(e=>{clearTimeout(tm);cb({error:(e&&e.name==="AbortError")?"AI એ "+(o.timeout||100)+" સેકન્ડમાં જવાબ ન આપ્યો. બટન ફરી દબાવો. (સ્ટોરી ટૂંકી કરવાથી પણ મદદ મળશે.)":"AI સહાયક સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસી ફરી પ્રયત્ન કરો."});});
 },make:function(getPrompt,label,opts){opts=opts||{};
   const key=opts.key||((label||"")+"|"+(opts.btn||""));
   const box=el("div",opts.compact?"ai cp":"ai"),row=el("div","row"),msg=el("div","msg");
