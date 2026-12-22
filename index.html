@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
 <title>Gujarat News Live</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -267,7 +268,9 @@ const SECLABEL={gujarat:"Gujarat",national:"National",business:"Business & Wealt
 const SEC_COLOR={priority:"--c-cap",gujarat:"--c-guj",national:"--c-nat",crime:"--c-crime",politics:"--c-pol",business:"--c-biz"};
 const state={data:null,caps:{morning:null,evening:null},view:"top",sec:"gujarat",win:"2h",min:"2",age:"14",allage:"3",rsec:"gujarat",geo:"",sports:"",prio:"",boost:"",type:"",theme:"",region:"",city:"",lang:"",src:"",q:""};
 const $=id=>document.getElementById(id);
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+const ENT=/&(?:#\d+|#x[0-9a-f]+|nbsp|amp|quot|apos|lt|gt);/i,ENTBOX=document.createElement("textarea");
+function decodeEnt(s){if(typeof s!=="string"||!ENT.test(s))return s;for(let i=0;i<3&&ENT.test(s);i++){ENTBOX.innerHTML=s;s=ENTBOX.value;}return s.replace(/\u00a0/g," ");}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=decodeEnt(text);return e;}
 
 function chips(id,opts,key){
   const row=$(id);row.innerHTML="";
@@ -311,9 +314,12 @@ function show(id,on){$(id).hidden=!on;}
 function setMsg(text){const m=$("msg");m.hidden=!text;m.className="msg";m.textContent=text||"";}
 function setNote(text){const n=$("note");n.hidden=!text;n.textContent=text||"";}
 
+const QBYVIEW={};   /* each tab keeps its own search text, so a search in one tab never filters another */
 function render(){
   const d=state.data;if(!d)return;
   const v=state.view,cfg=SECS[state.sec],cap=v==="morning"||v==="evening";
+  if(state.lastView!==undefined&&state.lastView!==v){QBYVIEW[state.lastView]=state.q;state.q=QBYVIEW[v]||"";$("q").value=state.q;}
+  state.lastView=v;
   Object.keys(viewBtns).forEach(k=>viewBtns[k].setAttribute("aria-selected",String(k===v)));
   Object.keys(secBtns).forEach(k=>secBtns[k].setAttribute("aria-pressed",String(k===state.sec)));
   const color=v==="top"?cfg.color:v==="angles"?"--c-ang":cap?"--c-cap":"--c-nat";
@@ -589,7 +595,8 @@ function renderAngles(d){
   rows=rows.map(i=>{seen[i.source]=(seen[i.source]||0)+1;return {i,rank:seen[i.source]};})
     .sort((a,b)=>((b.i.priority||[]).length>0)-((a.i.priority||[]).length>0)||a.rank-b.rank||new Date(b.i.published)-new Date(a.i.published)).map(x=>x.i);
   $("hint").textContent="Features, ground reports, human stories and explainers about Gujarat from other outlets — not daily news. Use them as ideas for our own stories.";
-  $("count").textContent=rows.length+(rows.length===1?" story":" stories");
+  const oldest=rows.length?Math.max(...rows.map(i=>Math.floor((Date.now()-new Date(i.published))/86400000))):0;
+  $("count").textContent=rows.length+(rows.length===1?" story":" stories")+" from the last 30 days"+(rows.length?" (oldest "+oldest+" d ago, each card shows its own age)":"");
   if(!rows.length){setMsg("No stories match. Try All stories or clear the search box.");return;}
   setMsg("");
   const cards=el("div","cards");
@@ -693,10 +700,19 @@ function renderDrops(d){
     box.append(el("p",null,"Not on your trusted list (add a name to trusted_sources.json if you decide to trust it): "+x.untrusted.map(u=>u.name+" ("+u.count+")").join(", ")+"."));
   }
 }
+/* The GitHub scheduler is asked to run every 10 minutes, but in practice (last 100 runs, 19 to 22 Dec 2026) the gap was a median of 44 minutes,
+   90% were under 61 minutes and the longest was 86. So: normal up to 75 minutes, "later than usual" to 120, "may be stale" after that. */
+const STALE_SOON=75,STALE_OLD=120;
+function istClock(iso){return new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",hour12:false}).format(new Date(iso));}
 function updateStatus(){
   const d=state.data;if(!d)return;
-  const late=(Date.now()-new Date(d.updated))/60000>40;
-  $("status").textContent="Updated "+ago(d.updated)+(late?" · ⚠ updates are running late, the next one is on its way":" · refreshes about every 15 minutes");
+  const mins=Math.max(0,Math.round((Date.now()-new Date(d.updated))/60000));
+  const lvl=mins>STALE_OLD?2:mins>STALE_SOON?1:0;
+  $("status").textContent="Last updated "+istClock(d.updated)+" IST ("+ago(d.updated)+") · "+(lvl===0?"refreshes about every 45 minutes, sometimes up to 1.5 hours":lvl===1?"⚠ later than usual, the next update is on its way":"⚠ data may be stale");
+  let bar=$("stalebar");
+  if(!bar){bar=document.createElement("div");bar.id="stalebar";bar.setAttribute("role","status");bar.style.cssText="margin:8px 0 0;padding:8px 12px;border-radius:8px;font-size:15px;font-weight:600;background:#fff3cd;color:#5c4400;border:1px solid #e8b100";const nav=document.querySelector("nav.views");nav.parentNode.insertBefore(bar,nav);}
+  bar.hidden=lvl<2;
+  if(lvl>=2)bar.textContent="⚠ Data may be stale. The last update was at "+istClock(d.updated)+" IST ("+ago(d.updated)+"). Updates normally arrive within about 1.5 hours. Treat the headlines below as possibly out of date and check the outlet sites.";
   $("today").textContent=new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Asia/Kolkata"}).format(new Date());
 }
 async function loadCaps(){

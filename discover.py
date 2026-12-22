@@ -10,9 +10,9 @@ iso, tokens = F.iso, F.tokens
 AUDIT_CACHE = F.RUNCACHE + "/discover_audit.json"
 UA = "Mozilla/5.0 (compatible; GujaratNewsDesk/1.0)"
 
-HUMAN = re.compile(r"first time|record|inspir|journey|village|farmer|student|girl\b|daughter|mother|father|teacher|rescue|saved|topper|success|dream|"
-                   r"\bwins?\b|\bwon\b|honou?r|award|\bhero|\blove|wedding|\bgrandm|"
-                   r"પ્રેરણા|ગામ|ખેડૂત|વિદ્યાર્થી|દીકરી|માતા|પિતા|શિક્ષક|સફળતા|રેકોર્ડ|પ્રથમ વખત|બચાવ|સન્માન|એવોર્ડ|લગ્ન", re.I)
+HUMAN = re.compile(r"first time|inspir|journey|village|farmer|student|girl\b|daughter|mother|father|teacher|rescue|saved|topper|success story|dream|"
+                   r"\bhero|wedding|\bgrandm|"
+                   r"પ્રેરણા|ગામ|ખેડૂત|વિદ્યાર્થી|દીકરી|માતા|પિતા|શિક્ષક|સફળતા|પ્રથમ વખત|બચાવ|સન્માન|એવોર્ડ|લગ્ન", re.I)
 EXPLAIN = re.compile(r"\bwhy\b|\bhow\b|what is|explained|reason|everything you need|what it means|કારણ|કેમ|શું છે|કેવી રીતે|સમજો|જાણો", re.I)
 LIFE = re.compile(r"travel|tourist|rann|temple|festival|food|recipe|health|diet|winter|cold wave|weather|lion|wildlife|bird|jobs?\b|vacanc|recruit|result|exam|scheme|subsid|"
                   r"kite|navratri|diwali|uttarayan|beach|waterfall|monsoon|"
@@ -22,6 +22,10 @@ GRIM = re.compile(r"murder|rape|killed|\bdead\b|\bbody\b|suicide|stabb|accident|
 POLI = re.compile(r"\bbjp\b|congress|\baap\b|attack|slams|hits out|war of words|ભાજપ|કોંગ્રેસ|પ્રહાર|આક્ષેપ", re.I)
 CLICKBAIT = re.compile(r"won'?t believe|shocking|shocked|jaw[- ]?dropping|unbelievable|must[- ]watch|this is why|what happened next|miracle|"
                        r"ચોંકાવનારુ|ચોંકાવનારું|ચોંકી|ચમત્કાર|હચમચાવી", re.I)
+
+# world politics and sport are never "human story" or "everyday interest" picks, whatever words they contain
+OFFTOPIC = re.compile(r"\b(trump|putin|biden|zelensky|netanyahu|white house|kremlin|ukraine|gaza|hamas|nato|brexit|"
+                      r"cricket|test match|odi|t20|ipl|innings|wicket|world cup|premier league|fifa|nba|nfl)\b|ટ્રમ્પ|પુતિન|ક્રિકેટ", re.I)
 
 def load_trend_tokens():
     try:
@@ -41,11 +45,16 @@ def score_cluster(c, trends, now):
     if tr:
         s += 4; why.append("Trending on Google in " + " and ".join(sorted({t[2] for t in tr})))
     kind = "news"
-    if HUMAN.search(titles):
+    offtopic = bool(OFFTOPIC.search(titles))
+    try:
+        offtopic = offtopic or bool(F.is_sports(c["title"]))
+    except Exception:
+        pass
+    if HUMAN.search(titles) and not offtopic:
         s += 3; why.append("Human story angle"); kind = "human"
     if EXPLAIN.search(titles):
         s += 2; why.append("Answers a why/how question"); kind = "explain" if kind == "news" else kind
-    if LIFE.search(titles):
+    if LIFE.search(titles) and not offtopic:
         s += 2; why.append("Everyday-interest topic (travel, festival, health, jobs...)"); kind = "life" if kind == "news" else kind
     if c.get("cities"):
         s += 1; why.append("Local place: " + ", ".join(c["cities"][:2]))
@@ -105,9 +114,12 @@ def feed_articles(feed_url, n):
             for ch in it:
                 t = ch.tag.split("}")[-1]
                 if t == "title":
-                    title = (ch.text or "").strip()
+                    title = F.unescape_all((ch.text or "")).strip()
                 elif t == "link":
-                    link = (ch.get("href") or ch.text or "").strip()
+                    rel = (ch.get("rel") or "alternate").lower()
+                    cand = (ch.get("href") or ch.text or "").strip()
+                    if cand and rel == "alternate" and (not link or not ch.get("href")):
+                        link = cand          # a plain <link> or rel=alternate is the article; rel=self/enclosure/related are not
             if link:
                 out.append((title, link))
     return out[:n]
@@ -118,7 +130,7 @@ def meta(html, *keys):
                    r'<meta[^>]+content=["\']([^"\']*)["\'][^>]*(?:property|name)=["\']%s["\']' % re.escape(k)):
             m = re.search(rx, html, re.I)
             if m:
-                return m.group(1).strip()
+                return F.unescape_all(m.group(1)).strip()
     return ""
 
 def image_size(url):
@@ -209,7 +221,7 @@ def audit_page(title, url):
             add("Image at least 1200 px wide", False, "could not read the image size", 1, "Make sure the og:image address opens and is a JPG, PNG or WebP.")
     og_title = meta(html, "og:title")
     m = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
-    page_title = re.sub(r"\s+", " ", (og_title or (m.group(1) if m else ""))).strip()
+    page_title = re.sub(r"\s+", " ", F.unescape_all(og_title or (m.group(1) if m else ""))).strip()
     page_title = re.split(r"\s+[-|\u2013\u2014]\s+(?=[^-|\u2013\u2014]*(?:BBC|News|\u0aa8\u0ac7\u0ab5\u0acd\u0a9d|\u0ab8\u0aae\u0abe\u0a9a\u0abe\u0ab0)[^-|\u2013\u2014]*$)", page_title)[0]
     hl = visible_len(page_title)
     add("Headline length is 25 to 100 characters", 25 <= hl <= 100, f"{hl} characters: {page_title[:60]}", 1, "Very short or very long headlines are cut off or look weak in Discover. Put the main point in the first 60 characters.")
@@ -222,7 +234,11 @@ def audit_page(title, url):
     add("Mobile viewport set", bool(meta(html, "viewport")), weight=1, fix="Add the viewport meta tag.")
     tot = sum(c["weight"] for c in checks)
     got = sum(c["weight"] for c in checks if c["ok"])
-    return {"title": title or page_title, "url": url, "score": round(100 * got / tot) if tot else 0, "checks": checks}
+    # the headline length check reads the page we opened; make sure that page is the article the feed listed
+    a, b = tokens(title or ""), tokens(page_title)
+    same = (not a) or (not b) or len(a & b) >= 0.4 * min(len(a), len(b))
+    return {"title": title or page_title, "page_title": page_title, "title_matches": bool(same), "url": url,
+            "score": round(100 * got / tot) if tot else 0, "passed": sum(1 for c in checks if c["ok"]), "total": len(checks), "checks": checks}
 
 def build_audit(now):
     try:
@@ -250,7 +266,9 @@ def build_audit(now):
                 f = fails.setdefault(ch["label"], {"label": ch["label"], "count": 0, "fix": ch["fix"], "weight": ch["weight"]})
                 f["count"] += 1
     common = sorted(fails.values(), key=lambda f: (f["count"] * f["weight"]), reverse=True)
+    scores = {r["score"] for r in res if not r.get("error")}
     audit = {"configured": True, "feed_url": feed, "checked": len(res), "articles": res, "common": common[:8], "updated": now.isoformat(),
+             "same_scores": len(res) > 1 and len(scores) == 1,
              "avg": round(sum(r["score"] for r in res) / len(res)) if res else 0, "note": "" if res else "The feed had no articles."}
     os.makedirs(F.RUNCACHE, exist_ok=True)
     json.dump({"feed": feed, "fetched": now.isoformat(), "audit": audit}, open(AUDIT_CACHE, "w", encoding="utf-8"), ensure_ascii=False)

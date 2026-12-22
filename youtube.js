@@ -210,17 +210,17 @@ function renderYouTube(d){
 
   const hero=el("div","yhero");
   hero.append(el("h1",null,"Gujarati YouTube Lab"),el("p",null,"What Gujarat is watching right now: news, stories, podcasts, travel, vlogs and creators. Find the format, steal the idea, make it ours."));
-  const yk=el("div","yk");yk.append(el("span",null,"🔥 "+(vids.length+shs.length)+" videos tracked"),el("span",null,"🎙 "+viral.length+" stories & shows"),el("span",null,"🕒 updated "+ago(y.updated)));hero.append(yk);root.append(hero);
+  const yk=el("div","yk");yk.append(el("span",null,"🔥 "+(vids.length+shs.length)+" videos tracked, last "+winTxt),el("span",null,"🎙 "+viral.length+" stories & shows"),el("span",null,"🕒 updated "+ago(y.updated)));hero.append(yk);root.append(hero);
   // data tiles
   const all=vids.concat(shs),tv=all.reduce((s,v)=>s+(v.views||0),0);
   const fast=all.slice().sort((a,b)=>b.per_hour-a.per_hour)[0];
   const tiles=el("div","tiles");
-  tiles.append(tile("Videos tracked",String(all.length),(y.channels||[]).filter(c=>c.ok&&c.name).length+" channels · last "+winTxt,"#e5262b"));
+  tiles.append(tile("Videos tracked",String(all.length),(y.channels||[]).filter(c=>c.ok&&c.name).length+" channels · videos from the last "+winTxt+" only, as chosen above","#e5262b"));
   tiles.append(tile("Total views",nfmt(tv),"Across all videos and Shorts above","#1c7ed6"));
   tiles.append(tile("Fastest growing",fast?nfmt(fast.per_hour)+"/hr":"n/a",fast?fast.channel+": "+fast.title:"","#f08c00"));
   tiles.append(tile("Stories & shows",viral.length?viral.length+" videos":"n/a",viral.length?"Top: "+viral[0].title:"None found in the last 7 days","#9c36b5"));
   const tt=(ins.topics||[])[0];
-  tiles.append(tile("Hottest topic",tt?tt.topic:"n/a",tt?tt.videos+" videos · "+nfmt(tt.score)+(api?" engagement":" views"):"","#2f9e44"));
+  tiles.append(tile("Hottest topic",tt?tt.topic:"n/a",tt?tt.videos+(ins.pool?" of "+ins.pool:"")+" Gujarati videos in the last "+(ins.window_hours||48)+" hours · "+nfmt(tt.score)+(api?" engagement":" views")+(ins.pool?" · a video can count under more than one topic":""):"","#2f9e44"));
   root.append(tiles);
 
   // tabs

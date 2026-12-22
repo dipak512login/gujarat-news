@@ -330,6 +330,14 @@ def build_events():
                             "plan_by": ev["pub"], "plan_now": False, "auto": True, "tbc": True})
     except Exception as ex:
         print("Events: live detection skipped -", type(ex).__name__, str(ex)[:100])
+    try:
+        import events_live
+        before = len(out)
+        out = events_live.merge_duplicates(out)
+        if len(out) < before:
+            print("Events:", before - len(out), "repeated events merged")
+    except Exception as ex:
+        print("Events: duplicate check skipped -", type(ex).__name__, str(ex)[:100])
     out.sort(key=lambda x: (1 if x.get("tbc") else 0, x["start"] if not x["ongoing"] else "0000", x["title"]))
     os.makedirs("site", exist_ok=True)
     json.dump({"updated": today.isoformat(), "events": out}, open("site/events.json", "w", encoding="utf-8"), ensure_ascii=False)
@@ -350,6 +358,15 @@ def build_events():
     except Exception as ex:
         print("Events: could not copy events.js -", type(ex).__name__)
     print("Events:", len(out), "coming events published (", sum(1 for x in out if x.get("auto")), "from live news );", skipped, "skipped as shows/concerts")
+
+try:                                                              # ask search engines not to list the dashboard (obscurity only, this is NOT security)
+    os.makedirs("site", exist_ok=True)
+    open("site/robots.txt", "w", encoding="utf-8").write(
+        "# Asks search engines not to list this dashboard. It does not stop anyone who has the link: this is not security.\n"
+        "# Note: crawlers only read robots.txt at the top of the website address, so the noindex tag inside index.html does the real work.\n"
+        "User-agent: *\nDisallow: /\n")
+except Exception as e:
+    print("robots.txt not written:", type(e).__name__)
 
 try:                                                              # the login screen file must be published next to index.html
     import shutil

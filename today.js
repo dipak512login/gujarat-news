@@ -100,14 +100,17 @@ function istDay(d){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkat
 function copyText(t,btn,done){const ok=()=>{const o=btn.textContent;btn.textContent="✓ કૉપી થયું";setTimeout(()=>btn.textContent=o,1500);};
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,()=>{});}else{const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();try{document.execCommand("copy");ok();}catch(e){}a.remove();}}
 function cardText(it,i){return "સ્ટોરી "+(i+1)+" — "+it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,"")+"\n"+it.lines.map(l=>l.k+": "+l.v).join("\n")+(it.sources.length?"\nસ્ત્રોત: "+it.sources.map(s=>s.source+" "+s.url).join(" | "):"");}
+const STALE_H=6;   /* hours after which the morning list is marked as old, even on the same day */
 function renderMeeting(box){
   box.innerHTML="";box.append(el("p","md-meta","યાદી લોડ થઈ રહી છે…"));
   fetch("meeting.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("none");return r.json();}).then(m=>{
     box.innerHTML="";
     const h=el("div","md-h");h.append(el("h3",null,"🗓 આજની મીટિંગ યાદી"));box.append(h);
     const at=new Date(m.at),today=istDay(new Date()),mine=m.date===today;
-    box.append(el("p","md-meta","તૈયાર: "+at.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST · "+m.items.length+" સ્ટોરી · AI ડ્રાફ્ટ છે, દરેક હકીકત અને સ્ત્રોત ચકાસો. આપોઆપ બને છે, બટન દબાવવાની જરૂર નથી."));
+    box.append(el("p","md-meta","તૈયાર (prepared): "+at.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST · "+m.items.length+" સ્ટોરી · AI ડ્રાફ્ટ છે, દરેક હકીકત અને સ્ત્રોત ચકાસો. આપોઆપ બને છે, બટન દબાવવાની જરૂર નથી."));
+    const hrs=Math.floor((Date.now()-at.getTime())/3600000),clk=at.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",hour12:true});
     if(!mine)box.append(el("div","md-warn","⚠ આ "+m.date+" ની જૂની યાદી છે. આજની યાદી સવારે 6:30 પછી આપોઆપ બનશે (થોડું મોડું પણ થઈ શકે)."));
+    else if(hrs>=STALE_H)box.append(el("div","md-warn","⚠ આ યાદી સવારે "+clk+" વાગ્યે બની હતી, "+hrs+" કલાક પહેલાં. તે રોજ એક જ વાર બને છે, એટલે દિવસ દરમિયાન આવેલા નવા સમાચાર તેમાં નથી. તાજા સમાચાર માટે Top News જુઓ."));
     if(m.cut)box.append(el("div","md-warn","AI નો જવાબ લાંબો હોવાથી થોડી સ્ટોરી ઓછી છે."));
     const all=el("button","md-copy md-all","📋 આખી યાદી કૉપી કરો");all.type="button";all.onclick=()=>copyText(m.items.map(cardText).join("\n\n"),all);box.append(all);
     const grid=el("div","md-grid");box.append(grid);
@@ -116,7 +119,7 @@ function renderMeeting(box){
       top.append(el("span","md-n",String(i+1)),el("span","md-tag",it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,"")));if(it.ai_idea)top.append(el("span","md-idea","AI આઇડિયા"));c.append(top);
       const det=document.createElement("details");det.className="md-det";det.append(el("summary",null,"એંગલ, ચકાસણી, ફોર્મેટ"));let nd=0;
       it.lines.forEach(l=>{
-        if(l.k.indexOf("હેડલાઇન")===0){const p=el("div","md-hl",l.v);p.append(el("small",null,"["+glen(l.v)+"]"));c.append(p);}
+        if(l.k.indexOf("હેડલાઇન")===0){const p=el("div","md-hl",l.v),sm=el("small",null," · "+glen(l.v)+" અક્ષર");sm.title="હેડલાઇનમાં કુલ અક્ષર (મૂળાક્ષર) ની સંખ્યા";p.append(sm);c.append(p);}
         else if(l.k.indexOf("આધાર")===0){return;}
         else{const p=el("div","md-l");p.append(el("b",null,l.k+": "),document.createTextNode(l.v));if(l.k.indexOf("કેમ")===0)c.append(p);else{det.append(p);nd++;}}
       });

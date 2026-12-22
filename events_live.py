@@ -40,6 +40,11 @@ MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "ju
 MON = r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
 D1 = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?(?:\s*(?:-|to|and|&)\s*(\d{1,2})(?:st|nd|rd|th)?)?\s+" + MON + r"\b", re.I)
 D2 = re.compile(r"\b" + MON + r"\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*(?:-|to|and|&)\s*(\d{1,2})(?:st|nd|rd|th)?)?\b", re.I)
+GU_MONTHS = {"જાન્યુઆરી": 1, "ફેબ્રુઆરી": 2, "માર્ચ": 3, "એપ્રિલ": 4, "મે": 5, "જૂન": 6, "જુલાઈ": 7, "ઓગસ્ટ": 8, "સપ્ટેમ્બર": 9,
+             "ઑક્ટોબર": 10, "ઓક્ટોબર": 10, "નવેમ્બર": 11, "ડિસેમ્બર": 12}
+GU_DIG = str.maketrans("૦૧૨૩૪૫૬૭૮૯", "0123456789")
+D3 = re.compile(r"(\d{1,2})\s*(" + "|".join(sorted(GU_MONTHS, key=len, reverse=True)) + r")")
+D4 = re.compile(r"(?<![\d/.])(\d{1,2})/(\d{1,2})(?![\d/.])")
 WEEK = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
 WD = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 PLACES = ["Ahmedabad", "Gandhinagar", "Surat", "Vadodara", "Rajkot", "Kutch", "Bhuj", "Somnath", "Dwarka", "Junagadh", "Bhavnagar", "Jamnagar",
@@ -67,6 +72,16 @@ def find_date(text, pub):
         b = fix(MONTHS[m.group(3)[:3].lower()], int(m.group(2))) if m.group(2) else a
         if a:
             return a, b or a
+    m = D3.search(text.translate(GU_DIG))
+    if m:
+        a = fix(GU_MONTHS[m.group(2)], int(m.group(1)))
+        if a:
+            return a, a
+    m = D4.search(text)
+    if m and 1 <= int(m.group(2)) <= 12 and 1 <= int(m.group(1)) <= 31:
+        a = fix(int(m.group(2)), int(m.group(1)))          # Indian order: day/month
+        if a:
+            return a, a
     m = D2.search(text)
     if m:
         mo = MONTHS[m.group(1)[:3].lower()]
@@ -169,3 +184,32 @@ def detect(today):
             continue
         keep.append(ev)
     return keep[:30]
+
+
+def merge_duplicates(events):
+    """Drops repeats of the same event: a curated entry and a live-news item about it, or two live-news items.
+    The curated entry is kept (it has the plan note). Two events are the same when their titles share most of their
+    words and their dates overlap (or one of them has no date yet)."""
+    def span(e):
+        try:
+            return (datetime.fromisoformat(e["start"]).date(), datetime.fromisoformat(e.get("end") or e["start"]).date())
+        except Exception:
+            return None
+    ordered = sorted(events, key=lambda e: (1 if e.get("auto") else 0, 1 if e.get("tbc") else 0))
+    kept = []
+    for e in ordered:
+        te = norm_tokens(e["title"])
+        dup = None
+        for k in kept:
+            tk = norm_tokens(k["title"])
+            if not te or not tk or len(te & tk) < 0.6 * min(len(te), len(tk)):
+                continue
+            se, sk = (None if e.get("tbc") else span(e)), (None if k.get("tbc") else span(k))
+            if se is None or sk is None or (se[0] <= sk[1] and sk[0] <= se[1]):
+                dup = k
+                break
+        if dup is not None:
+            dup["more"] = dup.get("more", 0) + 1
+            continue
+        kept.append(e)
+    return kept

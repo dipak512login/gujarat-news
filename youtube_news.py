@@ -717,7 +717,7 @@ def build_video_insights(videos, ideas, prios, now, metric, viral=()):
            "best_hours": [h for h, _ in sorted(hours.items(), key=lambda x: -x[1])[:3]]}
     learn = [{k: v[k] for k in ("title", "url", "channel", "views", "thumb", "score")} for v in
              [x for x in videos if x["group"] != "gujarat" and not x["short"] and now - parse_date(x["published"]) <= timedelta(hours=INSIGHT_HOURS)][:5]]
-    return {"topics": topics, "hot": hot[:5], "priority": prio, "ideas": ideas, "format": fmt, "learn": learn, "viral": list(viral),
+    return {"window_hours": INSIGHT_HOURS, "pool": len(recent), "topics": topics, "hot": hot[:5], "priority": prio, "ideas": ideas, "format": fmt, "learn": learn, "viral": list(viral),
             "window_hours": INSIGHT_HOURS, "metric": metric}
 
 def youtube_block(clusters, prios, now):

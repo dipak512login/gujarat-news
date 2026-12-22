@@ -45,7 +45,7 @@ const col=s=>s>=60?"#2f9e44":s>=40?"#f08c00":"#c4302b";
 function vlen(s){try{return [...new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)].length;}catch(e){return [...s.replace(/\p{M}/gu,"")].length;}}
 function renderPicks(root){
   const p=dData.picks||[];
-  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Today's stories ranked by how well they suit Google Discover: human angle, answers a question, everyday interest, trending, local. Grim crime and pure politics rank lower. Score is a guide, not a promise."));
+  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Today's stories ranked by how well they suit Google Discover: human angle, answers a question, everyday interest, trending, local. Grim crime and pure politics rank lower. Score is a guide, not a promise. The \"standard prompt\" and \"image tip\" on each card are the same fixed text for every story of that type, not written for the story itself. For a real angle for a story, use the AI button above."));
   if(!p.length){root.append(el("div","dsc-note","No picks yet. They appear after the next update."));return;}
   if(window.AIBAR){
     const cand=p.slice(0,18);
@@ -60,8 +60,8 @@ function renderPicks(root){
     const w=el("div");w.append(h,el("div","dsc-meta",KIND[x.kind]+" · "+x.outlets+" outlet"+(x.outlets>1?"s":"")+" · "+ago(x.published)));
     top.append(ring,w);c.append(top);
     const why=el("div","dsc-why");(x.priority||[]).forEach(q=>why.append(el("span",null,"★ "+q)));x.why.forEach(q=>why.append(el("span",null,q)));c.append(why);
-    const d1=el("div","dsc-do");d1.append(el("b",null,"Our angle: "),x.angle);c.append(d1);
-    const d2=el("div","dsc-do");d2.append(el("b",null,"Image: "),x.image_tip);c.append(d2);
+    const d1=el("div","dsc-do");d1.append(el("b",null,"Standard prompt for this type of story: "),x.angle);c.append(d1);
+    const d2=el("div","dsc-do");d2.append(el("b",null,"Standard image tip: "),x.image_tip);c.append(d2);
     g.append(c);});
   root.append(g);
 }
@@ -94,11 +94,14 @@ function renderAudit(root){
     const bx=el("div","dsc-box");bx.append(AIBAR.make(pk,"AI headline review",{key:"audit",plan:true,allLabel:"Copy all",btn:"🔎 Check and suggest"}));root.append(bx);
   }
   const sum=el("div","dsc-box");sum.append(el("b",null,"Average score "+a.avg+" across "+a.checked+" latest articles"));
+  if(a.same_scores)sum.append(el("div","small","All articles have the same score because most of these checks look at the site's page template (image rule, robots tag, https), which is the same on every article. Only the headline and image checks differ from article to article."));
   if((a.common||[]).length){const ul=el("ul","dsc-ck");a.common.forEach(f=>{const li=el("li");li.append(el("span","no","✗"),el("span",null,f.label+" — failing on "+f.count+" of "+a.checked));li.append(el("span","small",f.fix));ul.append(li);});sum.append(el("div","small","Fix these first:"),ul);}
   root.append(sum);
   a.articles.forEach(x=>{
     const d=el("details","dsc-art"),s=document.createElement("summary"),ring=el("div","dsc-ring");ring.style.setProperty("--p",x.score);ring.style.setProperty("--dc",col(x.score));ring.append(el("span",null,String(x.score)));
     const t=el("div");const ln=el("a",null,x.title||x.url);ln.href=x.url;ln.target="_blank";ln.rel="noopener noreferrer";t.append(ln);if(x.error)t.append(el("div","small",x.error));
+    if(x.total)t.append(el("div","small",x.passed+" of "+x.total+" checks passed"));
+    if(x.title_matches===false)t.append(el("div","small","⚠ The page we opened has a different headline ("+(x.page_title||"").slice(0,70)+"). The headline checks below describe that page, so check the link."));
     s.append(ring,t);d.append(s);
     const ul=el("ul","dsc-ck");(x.checks||[]).forEach(c=>{const li=el("li");li.append(el("span",c.ok?"yes":"no",c.ok?"✓":"✗"),el("span",null,c.label+(c.detail?" ("+c.detail+")":"")));if(!c.ok&&c.fix)li.append(el("span","small",c.fix));ul.append(li);});d.append(ul);root.append(d);});
 }
