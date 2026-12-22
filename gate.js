@@ -24,7 +24,7 @@ function loginOk(){
 function logout(){try{localStorage.removeItem(KEY);sessionStorage.removeItem(KEY);localStorage.removeItem("gn.login.v1");}catch(e){}location.reload();}
 function watch(){
   const b=document.createElement("button");b.id="gn-logout";b.type="button";b.textContent="Log out";
-  b.style.cssText="position:fixed;top:8px;right:10px;z-index:9999;padding:5px 12px;font:600 13px system-ui,sans-serif;background:#fff;color:#444;border:1px solid #bbb;border-radius:999px;cursor:pointer;opacity:.85";
+  b.style.cssText="position:absolute;top:8px;right:10px;z-index:9999;padding:5px 12px;font:600 13px system-ui,sans-serif;background:#fff;color:#444;border:1px solid #bbb;border-radius:999px;cursor:pointer;opacity:.85";
   b.onclick=logout;document.body.appendChild(b);
   let last=0;
   const touch=()=>{const n=Date.now();if(n-last<30000)return;last=n;try{const r=JSON.parse(store().getItem(KEY)||"null");if(r){r.a=n;store().setItem(KEY,JSON.stringify(r));}}catch(e){}};
