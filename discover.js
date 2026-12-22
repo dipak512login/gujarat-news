@@ -37,6 +37,17 @@ const css=`
 .dsc-note{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:8px;padding:10px 14px;margin:0 0 14px;font-size:14.5px;color:var(--muted)}
 .dsc-note b{color:var(--ink)}
 .dsc code{background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 5px;border-radius:4px;font-size:13px}
+.hv-go{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:999px;padding:9px 20px;background:#1a73e8;color:#fff;cursor:pointer;margin:8px 0}.hv-go:disabled{opacity:.6;cursor:wait}
+.hv-go2{font:inherit;font-weight:700;font-size:14px;border:0;border-radius:999px;padding:7px 16px;background:#7048e8;color:#fff;cursor:pointer;margin-top:8px}
+.hv-dna{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0;background:var(--panel)}.hv-dna summary{cursor:pointer;font-weight:700}
+.hv-f{display:block;margin:8px 0}.hv-f b{display:block;font-size:13.5px;color:var(--muted)}.hv-f textarea{width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 9px;resize:vertical}
+.hv-g{margin:16px 0 6px;font-size:15px;color:var(--muted)}
+.hv-c{border:1px solid var(--line);border-left:5px solid #1a73e8;border-radius:12px;padding:10px 14px;margin:0 0 10px;background:var(--panel)}.hv-c.top{border-left-color:#f08c00;background:color-mix(in srgb,#f08c00 7%,var(--panel))}
+.hv-h{font-family:var(--serif);font-size:19px;line-height:1.35;font-weight:700;color:var(--ink)}.hv-m{font-size:13px;color:var(--muted);margin:2px 0}.hv-w{font-size:14.5px;margin:3px 0;color:var(--ink)}
+.hv-chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}.hv-chip{font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:0 9px;color:var(--muted)}.hv-chip.on{background:#e7f6ec;color:#1e7a3c;border-color:#b6e0c3}
+.hv-row{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}.hv-row button,.hv-c>button{font:inherit;font-size:13.5px;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--panel);color:var(--ink);cursor:pointer}
+.hv-edit{width:100%;font:inherit;font-size:16px;margin-top:8px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:var(--bg)}
+.hv-c .aiflag{font-size:13px;font-weight:700;color:#c92a2a;background:#fff0f0;border-radius:8px;padding:4px 9px;margin-top:5px}
 `;
 const st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 let dData=null,dLoading=false,dErr="",dTab="picks",dText="";
@@ -65,18 +76,126 @@ function renderPicks(root){
     g.append(c);});
   root.append(g);
 }
+/* ---- Headline helper v2: first the story's DNA, then headlines written from the DNA, then checked in code ---- */
+const DNA_FIELDS=[["Entities","મુખ્ય નામ"],["News","સમાચાર શું છે"],["Tension","ટેન્શન / સવાલ"],["Consequence","વાચક માટે અસર"],["Search words","લોકો શું સર્ચ કરે"],["Only we have","ફક્ત આપણી પાસે"],["Must not claim","શું ન લખવું"]];
+const JOBS=[["TOP","🏆 ટૉપ 3"],["Discover","Discover માટે"],["Search","Search માટે"],["Homepage","હોમપેજ / BBC"],["Social","Social / WhatsApp"]];
+const SPOKEN_EXAMPLES="Style anchors (about the STYLE only, never reuse their facts): "+
+ "'ભાજપના પૂર્વ મંત્રી જવાહર ચાવડાએ અખિલેશ યાદવને જૂનાગઢ કેમ બોલાવ્યા?' (both names, one honest open question); "+
+ "'જૂનાગઢમાં આહીર સંમેલન: ચાવડાના આમંત્રણમાં અખિલેશ યાદવ, પણ સ્થાનિક ભાજપ નેતાઓનાં નામ નથી' (specific detail plus tension, only if the text says it); "+
+ "'25 ડિસેમ્બરે જૂનાગઢમાં આહીર સંમેલન, જવાહર ચાવડા સાથે અખિલેશ યાદવ હાજર રહેશે' (straight: date, place, names).";
+function noTension(s){s=String(s||"").trim();return !s||/^(નથી|કોઈ નથી|none|n\/a|no)\s*[.।]?$/i.test(s);}
+function headStem(w){return w.length<=3?w:w.slice(0,Math.max(3,w.length-2));}
+function inText(name,text){const t=ndigits(text||"");return String(name||"").split(/\s+/).filter(w=>w.length>=2).some(w=>t.indexOf(headStem(ndigits(w)))>=0);}
+function ndigits(s){return String(s||"").replace(/[૦-૯]/g,c=>String("૦૧૨૩૪૫૬૭૮૯".indexOf(c)));}
+function wordCount(s){return (String(s||"").trim().match(/\S+/g)||[]).length;}
+function dnaPrompt(src){
+  return "You are a senior news editor at a Gujarati digital newsroom. Read the story below and write its 'story DNA' BEFORE any headline is written. Use ONLY what the text says. Do not invent names, numbers, quotes or facts. Write the values in Gujarati (names exactly as in the story; keep English names in English if the story is in English).\n\n"+
+  "Return one item per field. title = the field name exactly as written below; text = the value.\n"+
+  "1. Entities: 2 to 4 named people, parties, organisations or places that readers recognise or search for, comma separated.\n"+
+  "2. News: what happened or will happen, with the date and place, in one sentence.\n"+
+  "3. Tension: the conflict, surprise, contradiction or open question inside the story that would make a reader stop, in one sentence. If the story has no real tension, write exactly: નથી\n"+
+  "4. Consequence: why a Gujarati reader should care, one sentence.\n"+
+  "5. Search words: 4 to 6 words or short phrases people would actually type in Gujarati (add the common English spelling for names), comma separated.\n"+
+  "6. Only we have: the one quote, document or ground detail that makes this story different from other outlets' versions, or: નથી\n"+
+  "7. Must not claim: 1 to 3 things the story does NOT prove, which a careless headline might claim (for example: names missing from an invitation card do not prove those leaders are absent from the event).\n\nSTORY:\n"+src;
+}
+function headPrompt(src,dna){
+  const d=DNA_FIELDS.map(([k])=>k+": "+(dna[k]||"")).join("\n"),noT=noTension(dna.Tension);
+  return "You are a senior sub-editor at a Gujarati digital newsroom. You write the headlines for BBC News Gujarati that win on Google Discover and WhatsApp: accurate, clear and never clickbait, yet headlines a reader actually stops for. The human editors on this desk are very good, so a safe one-line summary of the topic is not enough. Write headlines the desk would be proud to publish.\n\n"+
+  "STORY DNA (checked by the editor):\n"+d+"\n\nSTORY TEXT:\n"+src+"\n\n"+
+  "HOW TO WRITE:\n"+
+  "1. Privately draft 15 headlines with different techniques, then keep only the strongest. Never output a plain summary of the topic.\n"+
+  (noT?"2. This story has no clear tension. Say so in the first TOP item's why line, and write straight, specific, useful headlines. Do NOT invent conflict or drama.\n":"2. Keep the tension. At least the first two TOP headlines must carry the Tension above using the story's own facts: name both sides of a conflict, or the surprising contradiction, or the open question that the story answers.\n")+
+  "3. Name first. The main person or place must appear early, so the reader knows who and what from the headline alone. Never start with 'આ', 'એ', 'તે' or an unnamed 'નેતા' or 'મંત્રી'.\n"+
+  "4. Close the 'who' and 'what'. Open only a 'why', 'how' or 'what next', and only if the story text really answers it. Never hold back the key fact. A question headline must be answerable from the text.\n"+
+  "5. Use the technique that fits the DNA: contrast (A says, but the facts or B say otherwise); the telling detail (one specific number, date, name or quote from the text); stakes for the reader (who is affected, what changes, from when); the honest open question; or a plain strong fact with an active verb.\n"+
+  "6. Everyday spoken Gujarati, not translated English or heavy formal words. One idea. A strong active verb. No ALL CAPS, no '!!', no ending '…', no 'જાણો', 'ચોંકાવનારું', 'You won't believe'.\n"+
+  "7. Names, numbers and dates only from the text. Never a stronger verb than the facts allow. Allegations need attribution (… નો આરોપ, પોલીસ મુજબ). Mention caste, community or religion only if editorially relevant. Never break the DNA 'Must not claim' list.\n"+
+  "8. Aim for about 45 to 80 characters. Clear beats short.\n\n"+SPOKEN_EXAMPLES+"\n\n"+
+  "OUTPUT: 3 TOP headlines (ranked, best first), then up to 8 alternatives, 11 items at most. For each item: title = the headline only (no number, no label); text = exactly three lines, each starting with '- ':\n"+
+  "- જોબ: one of TOP, Discover, Search, Homepage, Social\n- કેમ સારી: one short Gujarati line on why it works and which fact or tension it keeps\n- ટેક્નિક: contrast, detail, stakes, question or fact\n"+
+  "Order: 3 TOP, then 2 Discover (a stranger scrolling past, name plus event plus tension or consequence), 2 Search (the words people type come first, clear), 2 Homepage (shortest, plain and authoritative, a question only if truly open), 2 Social (spoken Gujarati, one human detail, still accurate).";
+}
+function parseHeads(items){
+  return items.map(it=>{const line=k=>{const m=new RegExp("-\\s*"+k+"\\s*:\\s*(.+)").exec(it.text||"");return m?m[1].trim():"";};
+    let job=line("જોબ").replace(/[^A-Za-z]/g,""),why=line("કેમ સારી")||it.why||"",tech=line("ટેક્નિક");
+    const j=JOBS.find(x=>x[0].toLowerCase()===job.toLowerCase());
+    return {h:String(it.title||"").replace(/^\s*[-\d.)\s]+/,"").replace(/^["“]|["”]$/g,"").trim(),job:j?j[0]:"Other",why,tech};
+  }).filter(x=>x.h);
+}
+function headFlags(h,src,dna){
+  const f=(window.AIBAR&&AIBAR.check?AIBAR.check(h,src):[]).slice();
+  const ents=String(dna.Entities||"").split(/[,،;]/).map(s=>s.trim()).filter(Boolean);
+  if(ents.length&&!ents.some(e=>inText(e,h)))f.push("હેડલાઇનમાં કોઈ મુખ્ય નામ નથી (વિષય છુપાયેલો લાગે)");
+  if(/^\s*(આ|એ|તે|આવા|આ રીતે)\s/.test(h))f.push("હેડલાઇન અસ્પષ્ટ સર્વનામથી શરૂ થાય છે");
+  if(/[!]{2,}|\u2026\s*$|\.\.\.\s*$/.test(h))f.push("વધુ પડતી વિરામચિહ્ન");
+  const n=vlen(h);if(n>85)f.push("લાંબી ("+n+" અક્ષર): મોબાઇલ પર કપાઈ શકે");
+  return f;
+}
 function renderChecker(root){
-  root.append(el("h2",null,"Headline helper"),el("p","dsc-sub","Paste a BBC story link, or a headline, or the article text or key facts, in Gujarati or English. Press Improve my headline. AI writes 10 headlines across 5 angles (impact, curiosity, data, conflict, question), 55 to 85 characters each."));
-  const box=el("div","dsc-box"),ta=document.createElement("textarea");ta.className="dsc-in";ta.placeholder="Paste your headline, or the article text or key facts...";ta.value=dText;
-  const cnt=el("div","small");
-  const aiPrompt=()=>{const t=ta.value.trim().slice(0,4500);if(!t)return"";
-    return "You are a senior sub-editor at a Gujarati digital newsroom and an expert in Google Discover optimisation. Your goal is to write headlines that earn high click-through from passive mobile scrollers while strictly following Google's anti-clickbait policies.\n\nRead the headline, article text or key facts below and write 10 headline options across 5 angles (2 options per angle).\n\nSTRICT RULES:\n1. State the main fact. A reader who sees only the headline must understand what happened. Never hold the answer back: curiosity must come from a real, specific detail, not from missing information. Specific beats mysterious.\n2. No clickbait or exaggeration: every headline must be 100% supported by the text. Never use tropes like 'You won't believe', 'Shocking' or 'Here's why'.\n3. Use active, specific verbs (warns, reveals, halts, reshapes, challenges) instead of weak ones (says, shares, announces).\n4. Every headline must be between 55 and 85 characters so it reads cleanly on a mobile feed.\n5. Clarity over cleverness: simple everyday language. Avoid vague pronouns such as 'this' or 'it'.\n6. Use local, concrete anchors: numbers, timelines, places and key people when the text has them.\n7. Write in the same language as the original (Gujarati stays Gujarati). Use only facts in the text. Do not invent names, numbers or quotes.\n8. Put the main subject people would search for (place, person or topic) in the first 3 to 4 words.\n9. Where the text names a district or city, keep it (Ahmedabad, Surat, Rajkot, Vadodara, Kutch, Banaskantha, Jamnagar, Bhavnagar and so on) rather than a vague 'Gujarat'.\n10. Keep common English words in Gujarati script (વિઝા, બજેટ, હાઈકોર્ટ, સુપ્રીમ કોર્ટ, રિપોર્ટ, ડિજિટલ) instead of hard translations.\n\nThe 5 angles, each as one section (title = the angle name). The 10 headlines must lead with different facts and have different sentence shapes, not be rewordings of each other:\n- Angle 1: Reader Impact (who is affected and how, in plain words)\n- Angle 2: The Specific Detail (the single most concrete or human detail, stated plainly)\n- Angle 3: Number or Timeline (lead with the figure, date or deadline)\n- Angle 4: Contrast or Conflict (before and after, or claim and response)\n- Angle 5: Plain Explainer (a statement of what the news means; use a question in at most one headline in the whole set)\n\nIn each section, put the 2 headlines on separate lines, each starting with '- '. Do not count characters yourself.\n\nARTICLE DETAILS:\n"+t;};
-  if(window.AIBAR&&AIBAR.linkRow)box.append(AIBAR.linkRow(ta));box.append(ta,cnt,window.AIBAR?AIBAR.make(aiPrompt,"AI headline rewrite",{key:"head",btn:"✍ Improve my headline",plan:true,count:true,temp:0.75,check:()=>ta.value,allLabel:"Copy all headlines"}):el("p",null,"The AI bar did not load. Refresh the page."));root.append(box);
+  root.append(el("h2",null,"Headline helper"),el("p","dsc-sub","Paste a BBC story link or the story text (Gujarati or English). Step 1 finds the story's DNA: the names, the news and the real tension. You can correct it. Step 2 writes a ranked Top 3 plus options for Discover, Search, Homepage and Social, and checks every headline in code. A headline alone is too little for the tool to find the tension, so paste the story text where you can."));
+  const box=el("div","dsc-box"),ta=document.createElement("textarea");ta.className="dsc-in";ta.placeholder="Paste the story link above, or the story text here...";ta.value=dText;
+  const cnt=el("div","small"),out=el("div","hv-out"),msg=el("div","small");
+  const go=el("button","hv-go","✍ હેડલાઇન બનાવો (DNA → હેડલાઇન)");go.type="button";
+  if(window.AIBAR&&AIBAR.linkRow)box.append(AIBAR.linkRow(ta));
+  box.append(ta,cnt,go,msg,out,el("div","small","આ AI નો ડ્રાફ્ટ છે. દરેક નામ, આંકડો અને તારીખ ચકાસીને જ પ્રકાશિત કરો; અંતિમ મંજૂરી પત્રકારની. અપ્રકાશિત સ્ટોરી, સ્ત્રોતનાં નામ અને પીડિત કે સગીરની વિગતો માટે ન્યૂઝરૂમ નીતિ પાળો."));root.append(box);
   const draw=()=>{dText=ta.value;const n=vlen(ta.value.trim());cnt.textContent=n?n+" characters":"";};
   ta.addEventListener("input",draw);draw();
+  let dna={},busy=false;
+  const say=t=>{msg.textContent=t||"";};
+  function ask(prompt,o,cb){AIBAR.ask(prompt,cb,o);}
+  function showHeads(items,src,model){
+    const old=out.querySelector(".hv-heads");if(old)old.remove();
+    const wrap=el("div","hv-heads"),rows=parseHeads(items);
+    const noT=noTension(dna.Tension);
+    if(noT)wrap.append(el("div","dsc-note","આ સ્ટોરીમાં સ્પષ્ટ ટેન્શન મળ્યું નથી, એટલે સીધી અને સ્પષ્ટ હેડલાઇન સૂચવી છે. ડ્રામા ઊભો કર્યો નથી."));
+    const ents=String(dna.Entities||"").split(/[,،;]/).map(s=>s.trim()).filter(Boolean);
+    JOBS.concat([["Other","અન્ય"]]).forEach(([k,label])=>{
+      const g=rows.filter(r=>r.job===k);if(!g.length)return;
+      wrap.append(el("h4","hv-g",label));
+      g.forEach((r,i)=>{
+        const c=el("div","hv-c"+(k==="TOP"?" top":""));
+        const hl=el("div","hv-h",(k==="TOP"?(i+1)+". ":"")+r.h);c.append(hl);
+        const m=el("div","hv-m",vlen(r.h)+" અક્ષર · "+wordCount(r.h)+" શબ્દ"+(r.tech?" · "+r.tech:""));c.append(m);
+        if(r.why)c.append(el("div","hv-w","કેમ સારી: "+r.why));
+        const chips=el("div","hv-chips");ents.forEach(e=>{const has=inText(e,r.h);chips.append(el("span","hv-chip"+(has?" on":""),(has?"✓ ":"")+e));});if(ents.length)c.append(chips);
+        const fl=headFlags(r.h,src,dna);if(fl.length)c.append(el("div","aiflag","⚠ ચકાસો: "+fl.join(" · ")));
+        const row=el("div","hv-row"),cp=el("button",null,"📋 કૉપી"),ed=el("button",null,"✏ સુધારીને કૉપી");cp.type=ed.type="button";
+        cp.onclick=()=>{AIBAR.copyText(r.h).then(()=>{cp.textContent="✓ કૉપી થયું";setTimeout(()=>cp.textContent="📋 કૉપી",1500);});};
+        ed.onclick=()=>{if(c.querySelector(".hv-edit"))return;const inp=document.createElement("input");inp.type="text";inp.className="hv-edit";inp.value=r.h;const ok=el("button",null,"📋 આ કૉપી કરો");ok.type="button";
+          const upd=()=>{m.textContent=vlen(inp.value)+" અક્ષર · "+wordCount(inp.value)+" શબ્દ";};inp.addEventListener("input",upd);
+          ok.onclick=()=>AIBAR.copyText(inp.value).then(()=>{ok.textContent="✓ કૉપી થયું";setTimeout(()=>ok.textContent="📋 આ કૉપી કરો",1500);});
+          c.append(inp,ok);inp.focus();};
+        row.append(cp,ed);c.append(row);wrap.append(c);});
+    });
+    wrap.append(el("div","small","[AI"+(model?": "+model:"")+"] નામ અને આંકડા સ્ત્રોતમાં મળે છે કે નહીં તે કોડ તપાસે છે; ભાષા અને ઢબ અંગે નિર્ણય તમારો."));
+    out.append(wrap);
+  }
+  function showDna(){
+    const old=out.querySelector(".hv-dna");if(old)old.remove();
+    const d=document.createElement("details");d.className="hv-dna";d.open=true;d.append(el("summary",null,"🧬 સ્ટોરી DNA (ખોટું હોય તો સુધારો, પછી “ફરી હેડલાઇન” દબાવો)"));
+    DNA_FIELDS.forEach(([k,lab])=>{const r=el("label","hv-f");r.append(el("b",null,lab));const t=document.createElement("textarea");t.rows=2;t.value=dna[k]||"";t.addEventListener("input",()=>{dna[k]=t.value;});r.append(t);
+      if(k==="Entities"){String(dna.Entities||"").split(/[,،;]/).map(s=>s.trim()).filter(Boolean).forEach(e=>{if(!inText(e,ta.value))r.append(el("div","aiflag","⚠ “"+e+"” સ્ટોરીમાં મળ્યું નહીં. AI એ ઉમેર્યું હશે."));});}
+      d.append(r);});
+    const re=el("button","hv-go2","🔁 સુધારેલા DNA થી ફરી હેડલાઇન");re.type="button";re.onclick=()=>writeHeads();d.append(re);
+    out.prepend(d);
+  }
+  function writeHeads(){
+    const src=ta.value.trim().slice(0,5000);if(busy)return;busy=true;go.disabled=true;say("હેડલાઇન લખી રહ્યું છે… લગભગ 20 સેકન્ડ. પેજ બંધ ન કરશો.");
+    ask(headPrompt(src,dna),{plan:true,temp:0.85},r=>{busy=false;go.disabled=false;if(r.error){say(r.error);return;}say("");showHeads(r.items,src,r.model);});
+  }
+  go.onclick=()=>{
+    const src=ta.value.trim().slice(0,5000);if(!src){say("પહેલાં સ્ટોરીની લિંક અથવા લખાણ પેસ્ટ કરો.");return;}
+    if(busy)return;busy=true;go.disabled=true;out.innerHTML="";say("① સ્ટોરીનું DNA કાઢી રહ્યું છે…");
+    ask(dnaPrompt(src),{plan:true,temp:0.2},r=>{
+      if(r.error){busy=false;go.disabled=false;say(r.error);return;}
+      dna={};r.items.forEach(it=>{const t=String(it.title||"").trim().toLowerCase();const f=DNA_FIELDS.find(x=>t.indexOf(x[0].toLowerCase())===0);if(f)dna[f[0]]=String(it.text||"").replace(/^\s*-\s*/,"").trim();});
+      if(!Object.keys(dna).length){busy=false;go.disabled=false;say("DNA સમજાયું નહીં. ફરી પ્રયત્ન કરો.");return;}
+      busy=false;showDna();writeHeads();});
+  };
   const d=el("details","dsc-box dsc-rules");d.append(el("summary",null,"Discover rules in one minute"));
   const ul=el("ul");["Large photo at least 1200 px wide, and the tag max-image-preview:large on every article page.",
-    "Headline says what the story is. No clickbait, no hiding the key fact.",
+    "Headline says what the story is. No clickbait, no hiding the key fact. Curiosity should come from a real tension or open question that the story answers.",
     "Fresh and timely, with a clear publish date and a named author.",
     "Original reporting and a human angle do best. Explain why people should care.",
     "Mobile-friendly, fast page with few pop-ups.",

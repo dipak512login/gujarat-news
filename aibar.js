@@ -58,7 +58,7 @@ function nums(s){return (ndig(s).replace(/(\d),(?=\d)/g,"$1").match(/\d+(?:\.\d+
 const BAN=[/you won'?t believe/i,/\bshocking\b/i,/what happens next/i,/will (?:shock|surprise|amaze) you/i,/ચોંકી/,/વિશ્વાસ (?:નહીં|નહિ) કરો/,/જાણો (?:શું થયું|કારણ|હકીકત)|શું થયું તે જાણો/,/આગળ શું થયું/,/click (?:the )?link|comment yes|tag a friend/i,/લિંક પર ક્લિક/];
 const OKCAP=new Set("facebook instagram reel reels whatsapp youtube bbc news slide cover hook caption gujarat india".split(" "));
 function checkText(text,src){
-  const flags=[],t=String(text||"").replace(/\((?:તથ્ય|F)[:\s]*F?\d+(?:\s*[,،]\s*F?\d+)*\)/g," ").replace(/\b(?:slide|સ્લાઇડ|beat)\s*\d+/gi," ").replace(/\b\d+\s*[–-]\s*\d+\s*(?:s|sec|સેકન્ડ)\b/gi," ").replace(/\b\d+\s*(?:s|sec)\b/gi," ");
+  const flags=[],t=String(text||"").replace(/\[\s*\d+\s*(?:chars?|અક્ષર|શબ્દ|words?)\s*\]/gi," ").replace(/\((?:તથ્ય|F)[:\s]*F?\d+(?:\s*[,،]\s*F?\d+)*\)/g," ").replace(/\b(?:slide|સ્લાઇડ|beat)\s*\d+/gi," ").replace(/\b\d+\s*[–-]\s*\d+\s*(?:s|sec|સેકન્ડ)\b/gi," ").replace(/\b\d+\s*(?:s|sec)\b/gi," ");
   const have=new Set(nums(src)),seen=new Set();
   nums(t).forEach(n=>{if(!have.has(n)&&!seen.has(n)){seen.add(n);flags.push("આંકડો "+n+" સ્ત્રોતમાં નથી");}});
   const s=String(src||"");
@@ -75,7 +75,7 @@ function hm(t){try{return new Date(t).toLocaleTimeString("en-IN",{hour:"numeric"
 
 const INFO={
  lead:{where:"Top News",name:"મુખ્ય સ્ટોરી સૂચવો",what:"AI આ યાદીની સ્ટોરીઓને સમાચાર-મહત્ત્વ મુજબ ગોઠવીને કઈ સ્ટોરી પહેલી મૂકવી તે સૂચવે છે.",when:"લીડ નક્કી કરતા પહેલાં, શિફ્ટની શરૂઆતે",get:"ટોચની 10 સ્ટોરીનો ક્રમ અને દરેકનું કારણ (ફક્ત તમારી સ્ક્રીન પર, બીજા કોઈને દેખાશે નહીં)",btn:"🧭 મુખ્ય સ્ટોરી સૂચવો"},
- head:{where:"Discover → Headline helper",name:"હેડલાઇન સુધારો",what:"તમારી સ્ટોરી માટે 5 અલગ એંગલથી 10 હેડલાઇન આપે છે (55–85 અક્ષર). દરેકમાં મુખ્ય હકીકત હોય છે, કંઈ છુપાવાતું નથી.",when:"હેડલાઇન લખ્યા પછી, પ્રકાશિત કરતા પહેલાં",get:"10 હેડલાઇન, અક્ષરોની ગણતરી અને સ્ત્રોતમાં ન હોય તેવા આંકડાની લાલ ચેતવણી",btn:"✍ હેડલાઇન સુધારો"},
+ head:{where:"Discover → Headline helper",name:"હેડલાઇન સુધારો",what:"પહેલાં સ્ટોરીનું DNA કાઢે છે (મુખ્ય નામ, સમાચાર, સાચું ટેન્શન, વાચક માટે અસર), તમે તેને સુધારી શકો. પછી તેમાંથી ટૉપ 3 હેડલાઇન અને Discover, Search, હોમપેજ, Social માટેના વિકલ્પો લખે છે. ટેન્શન ન હોય તો તે કહે છે અને ડ્રામા ઊભો કરતું નથી.",when:"સ્ટોરી તૈયાર થયા પછી, હેડલાઇન નક્કી કરતા પહેલાં",get:"ટૉપ 3 અને વિકલ્પો, દરેક માટે કેમ સારી તેની લીટી, અક્ષર અને શબ્દની ગણતરી, મુખ્ય નામ ચિપ, અને કોડથી ચકાસેલી ચેતવણી (સ્ત્રોતમાં ન હોય તેવા આંકડા, કોઈ નામ નહીં, છુપાવતા શબ્દો)",btn:"✍ હેડલાઇન બનાવો"},
  "social:facts":{where:"Social Media · પગલું 1",name:"તથ્ય પત્રક",what:"સ્ટોરીમાંથી મુખ્ય તથ્ય, આંકડા, નામ, જગ્યા અને અસર અલગ તારવે છે. બધું સ્ટોરીમાંથી જ, કંઈ ઉમેર્યા વગર.",when:"પોસ્ટ લખતા પહેલાં, દરેક સ્ટોરી માટે",get:"ટિક કરી શકાય તેવી તથ્યોની યાદી",btn:"① તથ્ય પત્રક બનાવો"},
  "social:write":{where:"Social Media · પગલું 2",name:"પોસ્ટ લખો",what:"ફક્ત ટિક કરેલાં તથ્યોમાંથી પ્લૅટફૉર્મ માટે અલગ-અલગ એંગલવાળી પોસ્ટ લખે છે. દરેક લીટીમાં વપરાયેલાં તથ્યો દેખાય છે.",when:"તથ્યો ચકાસીને ટિક કર્યા પછી",get:"પોસ્ટના વિકલ્પો, તથ્ય ટૅગ અને લાલ ચેતવણી જો આંકડો કે શબ્દ સ્ત્રોતમાં ન હોય",btn:"② પોસ્ટ લખો"},
  today:{where:"Today's stories",name:"આજની 5 સ્ટોરી સૂચવો",what:"ડેસ્ક પરની તાજી હેડલાઇન અને અત્યારના IST સમય મુજબ 5 સ્ટોરી-બ્રીફ બનાવે છે.",when:"દરેક શિફ્ટની શરૂઆતે અથવા દર 3 કલાકે",get:"હેડલાઇન, રિપોર્ટિંગ પોઇન્ટર, સત્તાવાર સ્ત્રોત અને કોને ફોન કરવો",btn:"📰 5 સ્ટોરી સૂચવો"},
