@@ -57,6 +57,19 @@ jobs:
             git pull --rebase || true
             git push || echo "Could not save the capsule this time"
           fi
+      - name: Is there a test version?
+        id: stagecheck
+        run: |
+          if git ls-remote --exit-code --heads origin staging >/dev/null 2>&1; then echo "has=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.stagecheck.outputs.has == '1'
+        with:
+          ref: staging
+          path: stage
+      - name: Build the test copy (never stops the live site)
+        if: steps.stagecheck.outputs.has == '1'
+        continue-on-error: true
+        run: python build_stage.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
