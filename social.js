@@ -44,7 +44,7 @@ const TAG=/\s*\(\s*(?:તથ્ય|F)[:\s]*(F?\d+(?:\s*[,،]\s*F?\d+)*)\s*\)\s*$
 
 const RULES="You are a social media editor at a Gujarati digital newsroom. Write social copy for a news story using ONLY the numbered facts below.\n\nRULES:\n1. Use ONLY the numbered facts. Add nothing else: no background, no 'common knowledge', no invented names, numbers, quotes or places. Creativity means choosing which fact to lead with, the sentence shape, the rhythm and the framing. It never means adding information.\n2. Every option must state the main fact in its first line. Never withhold the answer or tease a missing answer. The hook is a real second detail, consequence or number taken from the facts.\n3. Make the options genuinely different: each leads with a different fact and uses a different angle (what it means for the reader; the person involved; the number; before and after; the place; a plain explainer). Do not reword the same sentence.\n4. Voice: natural, everyday Gujarati that a reader would say aloud, not a word-for-word translation of English. Short sentences. Keep common English words in Gujarati script (વિઝા, બજેટ, હાઈકોર્ટ). If the facts are in English, write in English.\n5. Audience: write so that a 22-year-old and a working woman both feel it is for them: concrete, respectful, no stereotypes, no jargon.\n6. Sensitive stories (crime, accident, death, a minor, sexual violence, communal tension): calm factual tone, no emoji, no victim names or identifying details, no questions that ask people to guess.\n7. No engagement bait ('comment yes', 'tag a friend', 'click the link below') and no phrases that withhold or exaggerate ('જાણો શું થયું', 'you won't believe', 'shocking'). At most one emoji per option, none if the story is sensitive.\n8. End every option line with the facts it uses, like (F2, F4). Hashtag lines need no tags.\n9. Inside one option, separate its short lines with ' | '. Every option is ONE line starting with '- '. Section titles are exactly the names given below.\n";
 const RECIPE={
-fb:"DELIVERABLE: FACEBOOK POST PACKAGE.\n\nSection 'Facebook post A': 1 option. ONE line made of these parts separated by ' | ': (1) the hook line, (2) one or two short body lines, one idea each, (3) one genuine open question (leave it out if the story is sensitive). End the line with the facts used, like (F1, F3). Up to 60 words in all.\nSection 'Facebook post B': 1 option, same parts, but a DIFFERENT hook formula and a different lead fact.\nSection 'Why these hooks': 2 lines in Gujarati, one per post: which hook formula it uses and why it suits the angle.\nSection 'First comment': 2 options, each ONE line adding one more concrete detail from the facts, then the words [લિંક]. No question.\nSection 'Visual brief': 1 option: which photo, card or video frame to use, up to 10 words of cover text, and a reminder to credit the photographer or agency.",
+fb:"DELIVERABLE: FACEBOOK POST PACKAGE.\n\nSection 'Facebook post A': 1 option. ONE line made of these parts separated by ' | ': (1) the hook line, (2) one or two short body lines, one idea each, (3) one genuine open question (leave it out if the story is sensitive). End the line with the facts used, like (F1, F3). Up to 60 words in all.\nSection 'Facebook post B': 1 option, same parts, but a DIFFERENT hook formula and a different lead fact.\nSection 'Facebook post C': 1 option, same parts, a third hook formula, the plainest and shortest version.",
 ig:"DELIVERABLE: INSTAGRAM CAROUSEL AND CAPTION.\n\nSection 'Cover headline options': 3 options, 6 to 8 words each, stating the main fact in plain words for a news graphic.\nSection 'Carousel slides': one line per slide in order: 'Cover: ...', 'Slide 2: ...' up to 'Slide 6: ...', then 'Last slide: ...' (what to watch next, from the unknown facts, or the reader's next step if the facts give one). Each slide is up to 12 words and uses one fact.\nSection 'Caption': 2 options. Each option is the first 125 characters (the hook, must contain the main fact) then ' | ' and up to 2 short lines of detail.\nSection 'Hashtags': 1 line of 5 to 7 specific place and topic hashtags.",
 reel:"DELIVERABLE: INSTAGRAM / FACEBOOK REEL (20 to 40 seconds).\n\nSection 'On-screen hook, first 3 seconds': 3 options, 4 to 7 words each.\nSection 'Script beats': 5 to 7 lines in time order, each like '0-3s: voiceover ... | on screen: ...'. The first beat states the main fact. Use one fact per beat. Natural spoken sentences.\nSection 'Reel caption': 2 options, 1 to 2 short lines each.",
 wa:"DELIVERABLE: WHATSAPP FORWARD (a message people will send to family and friends).\n\nSection 'WhatsApp message': 2 options. Each has 3 short lines separated by ' | ': (1) the main fact, (2) why it matters to the reader, (3) one useful detail. Plain, calm, easy to forward. The team adds the link."};
@@ -98,7 +98,7 @@ function drawOut(res,o){res.innerHTML="";
   const src=o.src,facts=o.facts,hookWords=new Set();
   (o.hookFacts||[]).forEach(t=>(String(t).match(/[\p{L}\p{M}\p{N}]{3,}/gu)||[]).forEach(w=>hookWords.add(stem(w))));
   let removed=0;
-  o.items.forEach(it=>{const v=el("div","v");v.append(el("div","h",it.title||"Post"));
+  o.items.forEach(it=>{if((o.plat||sPlat)==="fb"&&!/post|પોસ્ટ/i.test(it.title||""))return;const v=el("div","v");v.append(el("div","h",(it.title||"Post").replace(/^Facebook post\s*/i,"વિકલ્પ ")));
     const hashSec=/hashtag|હૅશ|હેશ/i.test(it.title||"");const lines=String(it.text||"").split("\n").map(l=>l.replace(/^\s*[-•*]\s*/,"").trim()).filter(Boolean);
     const plain=[];let shownN=0;
     lines.forEach(l=>{const m=TAG.exec(l);const ids=m?m[1].split(/[,،]/).map(x=>x.replace(/\D/g,"")).filter(Boolean):[];const body=(m?l.replace(TAG,""):l).trim();
@@ -106,19 +106,18 @@ function drawOut(res,o){res.innerHTML="";
       if(g.drop){removed++;return;}
       const shown=body.replace(/\s*\|\s*/g,"\n").replace(/\[લિંક\]|\[link\]/gi,"[લિંક]");plain.push(shown);shownN++;
       const op=el("div","opt"),t=el("div","t",shown);const n=vlen(body.replace(/\s*\|\s*/g," "));t.append(el("span","cc",n+" અક્ષર · "+words(body)+" શબ્દ"));op.append(t);
-      if(ids.length){const ch=el("div","chips");ids.forEach(i=>{const f=facts.find(x=>String(x.id)===i);const c=el("span","chip","F"+i);if(f)c.title=f.text;ch.append(c);});op.append(ch);}
-      const fl=AIBAR.check(body,src).concat(g.fl);if(!ids.length&&!hashSec&&isPost)fl.push("કયાં તથ્યમાંથી લખ્યું તેનો ટૅગ નથી");
+      const fl=AIBAR.check(body,src).concat(g.fl.filter(x=>!/^ટૅગ F/.test(x)));
       if(fl.length)op.append(el("div","aiflag","⚠ ચકાસો: "+fl.join(" · ")));
       const b=el("button",null,"📋 કૉપી");b.type="button";b.onclick=()=>{AIBAR.copyText(shown).then(()=>{b.textContent="✓ કૉપી થયું";setTimeout(()=>b.textContent="📋 કૉપી",1500);});};op.append(b);v.append(op);});
     if(shownN)res.append(v);});
-  if(removed)res.append(el("div","aiflag","🚫 "+removed+" વિકલ્પ આપમેળે કાઢી નાખ્યા (એંગેજમેન્ટ-બેઇટ કે ક્લિકબેઇટ શબ્દો). ફરી લખો દબાવો."));
-  const u=utmLink(o.plat||sPlat);if(u&&(o.plat||sPlat)==="fb"){const w=el("div","opt"),t=el("div","t","લિંક (UTM સાથે): "+u);w.append(t);const b=el("button",null,"📋 કૉપી");b.type="button";b.onclick=()=>AIBAR.copyText(u).then(()=>{b.textContent="✓ કૉપી થયું";setTimeout(()=>b.textContent="📋 કૉપી",1500);});w.append(b);res.append(w);}}
+  if(!res.children.length)res.append(el("div","aiflag","🚫 AI ના વિકલ્પોમાં નિયમ વિરુદ્ધના શબ્દો (એંગેજમેન્ટ-બેઇટ/ક્લિકબેઇટ) હતા, તેથી કાઢી નાખ્યા. 🔁 નવા વિકલ્પો દબાવો."));
+}
 
 function render_(){
   const page=$("page");page.innerHTML="";
-  $("hint").textContent="સ્ટોરીની લિંક કે લખાણ મૂકો અને એક બટન દબાવો. તથ્યો, એંગલ અને પોસ્ટ સાથે મળશે; પછી જોઈએ તો સુધારો.";
+  $("hint").textContent="સ્ટોરીની લિંક કે લખાણ મૂકો અને એક બટન દબાવો. પોસ્ટના વિકલ્પો મળશે.";
   const root=el("div","sp"),P=PLAT[sPlat];root.style.setProperty("--pc",P.col);
-  root.append(el("h2",null,"Social Media"),el("p","sp-sub","સ્ટોરીની BBC લિંક કે લખાણ મૂકો અને એક જ બટન દબાવો. AI તથ્યો કાઢે છે (હૂક, સહાયક, પૃષ્ઠભૂમિ), સ્ટોરીનો એંગલ શોધે છે અને પોસ્ટ લખે છે. દરેક લીટીમાં વપરાયેલાં તથ્યો દેખાય છે. સ્ત્રોતમાં ન હોય તેવા આંકડા કે નામ લાલ ચેતવણીમાં આવે છે."));
+  root.append(el("h2",null,"Social Media"),el("p","sp-sub","સ્ટોરીની BBC લિંક કે લખાણ મૂકો અને એક જ બટન દબાવો. AI પોસ્ટના વિકલ્પો આપશે. સ્ત્રોતમાં ન હોય તેવા આંકડા કે નામ લાલ ચેતવણીમાં આવે છે."));
   const c1=el("div","sp-box");c1.append(el("label","sp-lab","સ્ટોરી"));
   const ta=document.createElement("textarea");ta.className="sp-in";ta.placeholder="સ્ટોરીનું લખાણ અહીં પેસ્ટ કરો, અથવા ઉપર BBC લિંક મૂકો...";ta.value=sText;
   const cnt=el("div","sp-cnt");
@@ -136,7 +135,7 @@ function render_(){
     sBusy=true;g1.disabled=true;g1.textContent="AI લખી રહ્યું છે…";clock(PLAT[plat].name+" પોસ્ટ લખી રહ્યા છે…");
     AIBAR.ask(writePrompt(on),r=>{stop();if(r.error){say(r.error);return;}
       sOut[plat]={plat:plat,items:r.items,model:r.model,src:sourceText(),facts:sFacts.map(f=>({id:f.id,text:f.text})),hookFacts:on.filter(f=>f.cat==="Hook"||f.cat==="Supporting").map(f=>f.text)};
-      say((r.cut?"જવાબ લાંબો હોવાથી છેલ્લો ભાગ કપાયો છે. ફરી લખો દબાવો. ":"આ AI નો ડ્રાફ્ટ છે. ")+"લાલ ચેતવણી હોય ત્યાં સ્ત્રોત સાથે મેળવો."+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:""));drawWrap();if(after)after();},{plan:true,temp:0.85,timeout:100});}
+      say((r.cut?"જવાબ લાંબો હોવાથી છેલ્લો ભાગ કપાયો છે. 🔁 નવા વિકલ્પો દબાવો. ":"આ AI નો ડ્રાફ્ટ છે. ")+"લાલ ચેતવણી હોય ત્યાં સ્ત્રોત સાથે મેળવો."+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:""));drawWrap();if(after)after();},{plan:true,temp:0.85,timeout:100});}
   function twoStep(t){                                /* fallback if the combined answer was unusable: facts first, then posts, still without another click */
     clock("તથ્યો કાઢી રહ્યા છે…");
     AIBAR.ask(factsPrompt(t),r=>{if(r.error){stop();say(r.error);return;}
@@ -150,24 +149,16 @@ function render_(){
       if(s.facts.filter(f=>f.on).length<2||!s.posts.length){twoStep(t);return;}
       stop();sFacts=s.facts;sNext=sFacts.length+1;setAngle(s.ang);
       sOut={};sOut[plat]={plat:plat,items:s.posts,model:r.model,src:t+"\n"+sFacts.map(f=>f.text).join("\n"),facts:sFacts.map(f=>({id:f.id,text:f.text})),hookFacts:sFacts.filter(f=>f.on).map(f=>f.text)};
-      say("તૈયાર. પહેલાં તથ્યો અને એંગલ ચકાસો. આ AI નો ડ્રાફ્ટ છે."+(s.idsOk?"":" (તથ્ય નંબર ફરી ગોઠવ્યા છે, ટૅગ ચકાસો.)")+(r.cut?" જવાબ કપાયો છે, 🔁 ફરી લખો દબાવો.":"")+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:""));
+      say("તૈયાર. આ AI નો ડ્રાફ્ટ છે, હકીકત ચકાસીને જ વાપરો."+(s.idsOk?"":" (તથ્ય નંબર ફરી ગોઠવ્યા છે, ટૅગ ચકાસો.)")+(r.cut?" જવાબ કપાયો છે, 🔁 🔁 નવા વિકલ્પો દબાવો.":"")+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:""));
       drawWrap();},{plan:true,temp:0.6,timeout:100});};
   function drawWrap(){wrap.innerHTML="";if(!sFacts.length)return;
-    /* angle panel */
-    const ap=el("div","sp-box");ap.append(el("label","sp-lab","સ્ટોરીનો એંગલ (AI એ સૂચવ્યો, તમે સુધારી શકો)"));
-    const fld=(lab,key,ph)=>{const r=el("div","fx-add"),l=el("b",null,lab);l.style.cssText="min-width:96px;font-size:13px";const i=document.createElement("input");i.type="text";i.value=sAngle[key];i.placeholder=ph;i.style.cssText="flex:1;font:inherit;font-size:15px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg,#fff);color:var(--ink);min-width:0";i.oninput=()=>{sAngle[key]=i.value;sOut={};};r.append(l,i);return r;};
-    ap.append(fld("ટેન્શન","tension","સ્ટોરીનો ખરો સવાલ/વિરોધાભાસ. ખાલી = એવું કશું નથી, સાદી અપડેટ પોસ્ટ બનશે"),fld("કોના માટે","audience","કોણે સ્ક્રૉલ અટકાવવું જોઈએ"),fld("ન કહેવું","not","પોસ્ટમાં શું દર્શાવવું નહીં"));
-    const jr=el("div","fx-add"),jl=el("b",null,"પોસ્ટનું કામ");jl.style.cssText="min-width:96px;font-size:13px";const js=document.createElement("select");js.style.cssText="font:inherit;font-size:15px;padding:6px 9px;border:1px solid var(--line);border-radius:8px";Object.keys(JOBS).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=JOBS[k];if(k===sAngle.job)o.selected=true;js.append(o);});js.onchange=()=>{sAngle.job=js.value;sOut={};};jr.append(jl,js);ap.append(jr);
-    if(!sAngle.tension)ap.append(el("div","small","⚠ AI ને આ સ્ટોરીમાં ખાસ ટેન્શન મળ્યું નથી, તેથી સાદી, સ્પષ્ટ અપડેટ પોસ્ટ લખાશે. તમે ટેન્શન લખી શકો."));
-    wrap.append(ap);
     /* platform tabs + posts */
     const f2=el("div","ai"),tabs=el("div","sp-tabs");
     Object.keys(PLAT).forEach(k=>{const b=el("button",null,PLAT[k].name);b.type="button";b.style.setProperty("--pc",PLAT[k].col);b.setAttribute("aria-pressed",String(k===sPlat));b.onclick=()=>{if(sBusy)return;sPlat=k;root.style.setProperty("--pc",PLAT[k].col);drawWrap();if(!sOut[k])writeOnly(k);};tabs.append(b);});
-    const r2=el("div","res"),rw=el("button","go","🔁 ફરી લખો (ટિક કરેલાં તથ્યો અને એંગલથી)");rw.type="button";rw.onclick=()=>{if(!sBusy)writeOnly(sPlat);};
+    const r2=el("div","res"),rw=el("button","go","🔁 નવા વિકલ્પો");rw.type="button";rw.onclick=()=>{if(!sBusy)writeOnly(sPlat);};
     f2.append(tabs,el("div","row"),r2);f2.querySelector(".row").append(rw);wrap.append(f2);
     if(sOut[sPlat])drawOut(r2,sOut[sPlat]);else r2.append(el("div","small","આ પ્લૅટફૉર્મ માટે પોસ્ટ બની રહી છે…"));
-    /* facts */
-    const fb=el("div","sp-box"),sum=el("div","fx-sum"),r1=el("div","res");fb.append(el("label","sp-lab","તથ્ય પત્રક (ચકાસો)"),sum,r1);wrap.append(fb);drawFacts(r1,sum);}
+  }
   if(sBusy){g1.disabled=true;g1.textContent="AI કામ કરી રહ્યું છે…";clock("કામ ચાલુ છે…");}else if(sMsg)m1.textContent=sMsg;
   drawWrap();
   root.append(el("div","sp-note","અપ્રકાશિત સ્ટોરી, સ્ત્રોતનાં નામ અને પીડિત કે સગીરની વિગતો માટે ન્યૂઝરૂમ નીતિ પાળો. AI ના લખાણની હકીકત હંમેશાં ચકાસો. લાલ ચેતવણી ફક્ત આંકડા અને અંગ્રેજી નામ તપાસે છે, ગુજરાતી નામ તમે જાતે ચકાસો. એંગેજમેન્ટ-બેઇટ અને ક્લિકબેઇટ શબ્દવાળા વિકલ્પો આપમેળે કાઢી નંખાય છે. પ્રકાશન પહેલાં નક્કી કરેલા પત્રકારની મંજૂરી જરૂરી છે."));
