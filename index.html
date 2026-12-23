@@ -742,7 +742,7 @@ $("src").addEventListener("change",e=>{state.src=e.target.value;render();});
 allChips();
 load();
 setInterval(load,REFRESH_MS);
-setInterval(()=>{updateStatus();if(!["discover","social","language","plan","today","youtube","guide"].includes(state.view))render();},60000); /* AI tabs are not redrawn by the timer, so answers stay on screen */
+setInterval(()=>{updateStatus();if(!["discover","social","language","checker","plan","today","youtube","guide"].includes(state.view))render();},60000); /* AI tabs are not redrawn by the timer, so answers stay on screen */
 </script>
   <script src="youtube.js"></script>
 </body>
