@@ -46,12 +46,12 @@ function render_(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="લખાણ મૂકો, ભૂલો અને BBC નિયમોની ચિંતાઓ મળશે. AI લખાણ ફરી લખતું નથી અને અનુવાદ કરતું નથી.";
   const root=el("div","lg sp");
-  root.append(el("h2",null,"ભાષા તપાસ"),el("p","sp-sub","તમારું લખાણ મૂકો. AI જોડણી, વ્યાકરણ, લિપ્યંતરણ, BBC માર્ગદર્શિકા અને ચકાસવાના તથ્યો બતાવે છે અને સુધારો સૂચવે છે. તે આખી સ્ટોરી ફરી લખતું નથી, અનુવાદ કરતું નથી."));
+  root.append(el("h2",null,"ભાષા તપાસ"),el("p","sp-sub","BBC લિંક કે તમારું લખાણ મૂકો. AI જોડણી, વ્યાકરણ, લિપ્યંતરણ, BBC માર્ગદર્શિકા અને ચકાસવાના તથ્યો બતાવે છે અને સુધારો સૂચવે છે. તે આખી સ્ટોરી ફરી લખતું નથી, અનુવાદ કરતું નથી."));
   const c1=AIBAR.card("lang:check"),inf=AIBAR.INFO["lang:check"],box=el("div");
   const ta=document.createElement("textarea");ta.className="sp-in";ta.placeholder="અહીં તમારું લખાણ કે સ્ટોરી પેસ્ટ કરો...";ta.value=lText;
   const cnt=el("div","sp-cnt"),row=el("div","row"),go=el("button","go",inf.btn),msg=el("div","msg"),res=el("div","res");go.type="button";row.append(go);
   const upd=()=>{lText=ta.value;const t=ta.value.trim();cnt.textContent=t?vlen(t)+" અક્ષર"+(t.length>5500?" · ફક્ત પહેલા 5500 અક્ષર તપાસાશે":""):"";};ta.addEventListener("input",upd);upd();
-  c1.append(ta,cnt,row,AIBAR.sensRow(),msg,res);root.append(c1);
+  c1.append(AIBAR.linkRow(ta,null,()=>go.click()),ta,cnt,row,AIBAR.sensRow(),msg,res);root.append(c1);
   if(lOut)draw(res);if(lMsg)msg.textContent=lMsg;
   let tm=null;
   go.onclick=()=>{if(lBusy)return;const t=ta.value.trim();if(t.length<20){msg.textContent="પહેલાં લખાણ મૂકો.";return;}

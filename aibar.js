@@ -101,7 +101,7 @@ function headBlock(inf){const f=document.createDocumentFragment();
   f.append(h,w,c);return f;}
 
 /* ---- paste a story link: the Worker reads the page and the text is put in the box above the AI button ---- */
-function linkRow(ta,sites){
+function linkRow(ta,sites,onLoaded){
   const row=el("div","lk"),inp=document.createElement("input"),go=el("button","lkgo","🔗 લિંક વાંચો"),msg=el("div","lkmsg");
   inp.type="url";inp.className="lkin";inp.placeholder="અથવા BBC સ્ટોરીની લિંક અહીં પેસ્ટ કરો (https://www.bbc.com/gujarati/…)";inp.setAttribute("aria-label","Story link");go.type="button";
   const line=el("div","lkrow");line.append(inp,go);row.append(line,msg);
@@ -115,7 +115,8 @@ function linkRow(ta,sites){
       const body=(j.text||"").indexOf((j.description||"~~~").slice(0,40))>=0?j.text:((j.description?j.description+"\n":"")+(j.text||""));
       ta.value=(j.title?j.title+"\n\n":"")+body+"\n\n(સ્ત્રોત: "+u+")";
       ta.dispatchEvent(new Event("input",{bubbles:true}));
-      msg.textContent="✓ વાંચી લીધું: "+(j.title||"સ્ટોરી")+(j.cut?" (લાંબી સ્ટોરીનો શરૂઆતનો ભાગ લીધો છે)":"")+". લખાણ નીચેના બૉક્સમાં છે, ચકાસો અને AI બટન દબાવો.";
+      msg.textContent="✓ વાંચી લીધું: "+(j.title||"સ્ટોરી")+(j.cut?" (લાંબી સ્ટોરીનો શરૂઆતનો ભાગ લીધો છે)":"")+(onLoaded?". હવે AI આપમેળે કામ શરૂ કરે છે.":". લખાણ નીચેના બૉક્સમાં છે, ચકાસો અને AI બટન દબાવો.");
+      if(onLoaded)setTimeout(onLoaded,60);
     }).catch(()=>{go.disabled=false;go.textContent="🔗 લિંક વાંચો";msg.textContent="સાઇટ સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસો.";});}
   go.onclick=run;inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();run();}});
   inp.addEventListener("paste",()=>setTimeout(()=>{if(/^https:\/\/\S+$/i.test(inp.value.trim()))run();},0));

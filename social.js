@@ -117,11 +117,11 @@ function render_(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="સ્ટોરીની લિંક કે લખાણ મૂકો અને એક બટન દબાવો. પોસ્ટના વિકલ્પો મળશે.";
   const root=el("div","sp"),P=PLAT[sPlat];root.style.setProperty("--pc",P.col);
-  root.append(el("h2",null,"Social Media"),el("p","sp-sub","સ્ટોરીની BBC લિંક કે લખાણ મૂકો અને એક જ બટન દબાવો. AI પોસ્ટના વિકલ્પો આપશે. સ્ત્રોતમાં ન હોય તેવા આંકડા કે નામ લાલ ચેતવણીમાં આવે છે."));
+  root.append(el("h2",null,"Social Media"),el("p","sp-sub","સ્ટોરીની BBC લિંક મૂકો, બાકીનું કામ આપમેળે થશે (લખાણ પણ મૂકી શકાય). AI પોસ્ટના વિકલ્પો આપશે. સ્ત્રોતમાં ન હોય તેવા આંકડા કે નામ લાલ ચેતવણીમાં આવે છે."));
   const c1=el("div","sp-box");c1.append(el("label","sp-lab","સ્ટોરી"));
   const ta=document.createElement("textarea");ta.className="sp-in";ta.placeholder="સ્ટોરીનું લખાણ અહીં પેસ્ટ કરો, અથવા ઉપર BBC લિંક મૂકો...";ta.value=sText;
   const cnt=el("div","sp-cnt");
-  c1.append(AIBAR.linkRow(ta),ta,cnt);root.append(c1);
+  c1.append(AIBAR.linkRow(ta,null,()=>g1.click()),ta,cnt);root.append(c1);
   const draw=()=>{sText=ta.value;const t=ta.value.trim();cnt.textContent=t?vlen(t)+" characters, "+words(t)+" words":"";};ta.addEventListener("input",draw);draw();
   const f1=AIBAR.card("social:write"),inf=AIBAR.INFO["social:write"],row1=el("div","row"),g1=el("button","go",inf.btn),m1=el("div","msg");g1.type="button";row1.append(g1);
   f1.append(row1,AIBAR.sensRow(),m1);root.append(f1);

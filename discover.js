@@ -138,11 +138,11 @@ function headFlags(h,src,dna){
   return f;
 }
 function renderChecker(root){
-  root.append(el("h2",null,"Headline helper"),el("p","dsc-sub","Paste a BBC story link or the story text (Gujarati or English). Step 1 finds the story's DNA: the names, the news and the real tension. You can correct it. Step 2 writes a ranked Top 3 plus options for Discover, Search, Homepage and Social, and checks every headline in code. A headline alone is too little for the tool to find the tension, so paste the story text where you can."));
+  root.append(el("h2",null,"Headline helper"),el("p","dsc-sub","Paste a BBC story link (it reads the story and starts by itself) or the story text (Gujarati or English). Step 1 finds the story's DNA: the names, the news and the real tension. You can correct it. Step 2 writes a ranked Top 3 plus options for Discover, Search, Homepage and Social, and checks every headline in code. A headline alone is too little for the tool to find the tension, so paste the story text where you can."));
   const box=el("div","dsc-box"),ta=document.createElement("textarea");ta.className="dsc-in";ta.placeholder="Paste the story link above, or the story text here...";ta.value=dText;
   const cnt=el("div","small"),out=el("div","hv-out"),msg=el("div","small");
   const go=el("button","hv-go","✍ હેડલાઇન બનાવો (DNA → હેડલાઇન)");go.type="button";
-  if(window.AIBAR&&AIBAR.linkRow)box.append(AIBAR.linkRow(ta));
+  if(window.AIBAR&&AIBAR.linkRow)box.append(AIBAR.linkRow(ta,null,()=>go.click()));
   box.append(ta,cnt,go,(window.AIBAR&&AIBAR.sensRow?AIBAR.sensRow():el("span")),msg,out,el("div","small","આ AI નો ડ્રાફ્ટ છે. દરેક નામ, આંકડો અને તારીખ ચકાસીને જ પ્રકાશિત કરો; અંતિમ મંજૂરી પત્રકારની. અપ્રકાશિત સ્ટોરી, સ્ત્રોતનાં નામ અને પીડિત કે સગીરની વિગતો માટે ન્યૂઝરૂમ નીતિ પાળો."));root.append(box);
   const draw=()=>{dText=ta.value;const n=vlen(ta.value.trim());cnt.textContent=n?n+" characters":"";};
   ta.addEventListener("input",draw);draw();
