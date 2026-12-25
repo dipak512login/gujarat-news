@@ -228,20 +228,20 @@ function ownPanel(root,y,vids,shs,api){
   /* yesterday and today: our own videos, plain facts first */
   const IST=ms=>new Date(ms+19800000).toISOString().slice(0,10);
   const nowMs=Date.now(),yday=IST(nowMs-86400000),tday=IST(nowMs);
-  const allMine=(y.videos||[]).concat(y.shorts||[]).filter(v=>OWN.test(v.channel)).map(v=>{const ms=new Date(v.published).getTime();return Object.assign({},v,{ms:ms,day:IST(ms),ageH:Math.max(0,(nowMs-ms)/3600000)});}).filter(v=>nowMs-v.ms<=72*3600000).sort((p,q)=>q.ms-p.ms);
-  const verdict=v=>v.ageH<6?["too early to judge",""]:(v.vs_avg==null?["no usual to compare",""]:v.vs_avg>=1.3?["worked","ok"]:v.vs_avg<=0.6?["weak","bad"]:["normal",""]);
+  const allMine=(y.videos||[]).concat(y.shorts||[]).filter(v=>OWN.test(v.channel)).map(v=>{const ms=new Date(v.published).getTime();const sh=(v.seconds!=null&&v.seconds<=60),us0=sh?us:ul,vs=v.vs_avg!=null?v.vs_avg:(us0>0&&v.views!=null?Math.round(v.views/us0*10)/10:null);return Object.assign({},v,{ms:ms,day:IST(ms),ageH:Math.max(0,(nowMs-ms)/3600000),vs_avg:vs});}).filter(v=>true).filter(v=>nowMs-v.ms<=72*3600000).sort((p,q)=>q.ms-p.ms);
+  const verdict=v=>v.ageH<6?["too early to judge",""]:(v.vs_avg==null?["–",""]:v.vs_avg>=1.3?["worked","ok"]:v.vs_avg<=0.6?["weak","bad"]:["normal",""]);
   root.append(el("h3","yh3","Our videos: yesterday and today"));
-  if(allMine.length){
+  if(allMine.length&&allMine.some(v=>v.vs_avg!=null||v.per_hour!=null)){
     const wrap=el("div","tbw"),tb=document.createElement("table");tb.className="tbl";
     const th=document.createElement("tr");["Day","Video","Format","Views","Views per hour","Against our usual","Verdict"].forEach(x=>th.append(Object.assign(document.createElement("th"),{textContent:x})));tb.append(th);
     allMine.forEach(v=>{const tr=document.createElement("tr"),vd=verdict(v);
       const dayTxt=v.day===yday?"Yesterday":v.day===tday?"Today":v.day;
       const tdv=document.createElement("td");tdv.append(ytLink(v.title,v.url));
-      [dayTxt,null,(v.seconds!=null&&v.seconds<=60)?"Short":"Video",nfmt(v.views),nfmt(v.per_hour),v.vs_avg!=null?v.vs_avg+"x":"n/a",vd[0]].forEach((x,i)=>{if(i===1){tr.append(tdv);return;}const td=document.createElement("td");td.textContent=x;if(i===6&&vd[1])td.style.fontWeight="800";tr.append(td);});
+      [dayTxt,null,(v.seconds!=null&&v.seconds<=60)?"Short":"Video",nfmt(v.views),v.per_hour!=null?nfmt(v.per_hour):"–",v.vs_avg!=null?v.vs_avg+"x":"–",vd[0]].forEach((x,i)=>{if(i===1){tr.append(tdv);return;}const td=document.createElement("td");td.textContent=x;if(i===6&&vd[1])td.style.fontWeight="800";tr.append(td);});
       tb.append(tr);});
     wrap.append(tb);root.append(wrap);
     root.append(el("div","small","Views are a snapshot from the last update. A video under 6 hours old is too early to judge. 'Against our usual' compares with the middle views of our older videos."));
-  }else root.append(el("div","ynote","No video of ours in the last 3 days in the data."));
+  }else root.append(el("div","ynote",allMine.length?"We have our videos from the last 3 days, but no numbers to judge them yet.":"No video of ours in the last 3 days in the data."));
   if(window.AIBAR){
     const everyone=(y.videos||[]).concat(y.shorts||[]);
     const note=()=>{
