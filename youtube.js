@@ -225,9 +225,45 @@ function ownPanel(root,y,vids,shs,api){
   const msh=med(peers.map(c=>c.stats.short_share));if(msh!=null)lines.push("Shorts are "+t.short_share+"% of our uploads; the other channels' middle is "+msh+"%.");
   const mhr=med(peers.map(c=>c.stats.hit_rate));if(mhr!=null&&t.hit_rate!=null)lines.push("About "+t.hit_rate+"% of our videos get 2x our usual views; the other channels' middle is "+mhr+"%.");
   root.append(el("h3","yh3","What this says"));const ul3=el("ul","ylist");lines.forEach(x=>ul3.append(el("li",null,x)));root.append(ul3);
+  /* yesterday and today: our own videos, plain facts first */
+  const IST=ms=>new Date(ms+19800000).toISOString().slice(0,10);
+  const nowMs=Date.now(),yday=IST(nowMs-86400000),tday=IST(nowMs);
+  const allMine=(y.videos||[]).concat(y.shorts||[]).filter(v=>OWN.test(v.channel)).map(v=>{const ms=new Date(v.published).getTime();return Object.assign({},v,{ms:ms,day:IST(ms),ageH:Math.max(0,(nowMs-ms)/3600000)});}).filter(v=>nowMs-v.ms<=72*3600000).sort((p,q)=>q.ms-p.ms);
+  const verdict=v=>v.ageH<6?["too early to judge",""]:(v.vs_avg==null?["no usual to compare",""]:v.vs_avg>=1.3?["worked","ok"]:v.vs_avg<=0.6?["weak","bad"]:["normal",""]);
+  root.append(el("h3","yh3","Our videos: yesterday and today"));
+  if(allMine.length){
+    const wrap=el("div","tbw"),tb=document.createElement("table");tb.className="tbl";
+    const th=document.createElement("tr");["Day","Video","Format","Views","Views per hour","Against our usual","Verdict"].forEach(x=>th.append(Object.assign(document.createElement("th"),{textContent:x})));tb.append(th);
+    allMine.forEach(v=>{const tr=document.createElement("tr"),vd=verdict(v);
+      const dayTxt=v.day===yday?"Yesterday":v.day===tday?"Today":v.day;
+      const tdv=document.createElement("td");tdv.append(ytLink(v.title,v.url));
+      [dayTxt,null,(v.seconds!=null&&v.seconds<=60)?"Short":"Video",nfmt(v.views),nfmt(v.per_hour),v.vs_avg!=null?v.vs_avg+"x":"n/a",vd[0]].forEach((x,i)=>{if(i===1){tr.append(tdv);return;}const td=document.createElement("td");td.textContent=x;if(i===6&&vd[1])td.style.fontWeight="800";tr.append(td);});
+      tb.append(tr);});
+    wrap.append(tb);root.append(wrap);
+    root.append(el("div","small","Views are a snapshot from the last update. A video under 6 hours old is too early to judge. 'Against our usual' compares with the middle views of our older videos."));
+  }else root.append(el("div","ynote","No video of ours in the last 3 days in the data."));
   if(window.AIBAR){
-    const note=()=>"You are a senior video editor at BBC News Gujarati. Using ONLY the numbers below, write a short note for our video team: where we are strong, where we are behind the other Gujarati news channels, and 3 concrete things to try this week. Do not invent numbers or causes; say 'cannot tell from these numbers' when needed.\n\nOur channel: "+t.per_day+" uploads/day, "+t.short_share+"% Shorts, usual views long "+nfmt(t.usual_long||0)+", Short "+nfmt(t.usual_short||0)+", hit rate "+t.hit_rate+"%, posts around "+(t.hours||[]).map(hr).join(", ")+" IST, topics "+((t.topics||[]).join(", ")||"n/a")+".\nOther channels' middle: "+lines.join(" ")+"\nOther channels post mostly around "+(top.map(hr).join(", ")||"n/a")+" IST.\nRival videos above 2x our usual: "+(rv.map(v=>v.title.slice(0,70)+" ("+v.channel+", "+nfmt(v.views)+" views)").join("; ")||"none")+"."+YT_RULES;
-    root.append(AIBAR.make(note,"AI note for our channel",{key:"yt:own",plan:true,btn:"📊 Note for our channel",allLabel:"📋 Copy the note"}));
+    const everyone=(y.videos||[]).concat(y.shorts||[]);
+    const note=()=>{
+      const rows=allMine.map(v=>{const vd=verdict(v);
+        const riv=everyone.filter(r=>!OWN.test(r.channel)&&window.LANES&&LANES.similar(v.title,r.title)&&r.views>=v.views).sort((p,q)=>q.views-p.views).slice(0,2).map(r=>r.channel+": \""+r.title.slice(0,80)+"\" ("+nfmt(r.views)+" views)").join(" ; ");
+        return "- "+(v.day===yday?"YESTERDAY":v.day===tday?"TODAY":v.day)+" | "+(v.seconds!=null&&v.seconds<=60?"Short":"Video")+" | posted "+hr(new Date(v.ms+19800000).getUTCHours())+" IST | \""+v.title.slice(0,100)+"\" | "+nfmt(v.views)+" views | "+nfmt(v.per_hour)+" per hour | "+(v.vs_avg!=null?v.vs_avg+"x our usual":"no usual")+" | "+vd[0]+(riv?" | RIVALS ON SAME TOPIC WITH MORE VIEWS: "+riv:" | no rival on same topic found");}).join("\n");
+      const rivTop=rv.map(v=>"- "+v.channel+": \""+v.title.slice(0,90)+"\" ("+nfmt(v.views)+" views, posted "+ago(v.published)+" ago)").join("\n")||"- none";
+      return "You are a senior video editor at BBC News Gujarati. Write the daily performance note for our own YouTube channel, IN GUJARATI (simple spoken Gujarati for journalists, English only for names, numbers and channel names).\n\n"+
+      "Use ONLY the data below. Never invent numbers, reasons or facts. When the data cannot tell why a video did well or badly, say 'આ આંકડાઓ પરથી કહી શકાય નહીં' and give your best guess clearly marked as a guess. Videos under 6 hours old are too early to judge. You can see titles, formats, posting times and views, but NOT the thumbnail pictures, so for thumbnails give advice from the title, the topic and what rivals did, and say that you have not seen the image.\n\n"+
+      "Return these sections (title = the exact name), each as lines starting with '- ':\n"+
+      "1. 'ગઈકાલે અમારું પ્રદર્શન' (3-5 lines: how many videos and Shorts, total views, best and weakest, against our usual)\n"+
+      "2. 'કયા વીડિયો કેમ ચાલ્યા' (for each video marked worked: the likely reason from topic, title wording, format, posting time, with the numbers)\n"+
+      "3. 'કયા વીડિયો કેમ ન ચાલ્યા' (for each weak video: the likely reason, and what the rival did on the same topic if listed)\n"+
+      "4. 'સ્પર્ધકો સામે શું કરવું' (3-5 concrete actions from the rival list and our stats: topics to cover, format, timing)\n"+
+      "5. 'હેડલાઇન અને થંબનેલમાં શું બદલવું' (for each weak or normal video: the current title, TWO better title options in Gujarati that promise only what the video delivers, and one thumbnail suggestion: main face or place, maximum 4 words of text, what to remove. Say these are suggestions without seeing the image)\n"+
+      "6. 'વધારાના સૂચનો' (up to 4: format mix, posting hours, series ideas, what to stop)\n\n"+
+      "OUR VIDEOS (last 3 days):\n"+(rows||"- none")+"\n\n"+
+      "OUR CHANNEL: "+t.per_day+" uploads/day, "+t.short_share+"% Shorts, usual views long "+nfmt(t.usual_long||0)+", Short "+nfmt(t.usual_short||0)+", hit rate "+t.hit_rate+"%, posts mostly around "+(t.hours||[]).map(hr).join(", ")+" IST.\n"+
+      "OTHER GUJARATI NEWS CHANNELS: "+lines.join(" ")+" They post mostly around "+(top.map(hr).join(", ")||"n/a")+" IST.\n"+
+      "RIVAL VIDEOS WITH AT LEAST 2x OUR USUAL VIEWS:\n"+rivTop+YT_RULES+"\nTitle rule: no clickbait, no fear words, no promise the video does not keep.";
+    };
+    root.append(AIBAR.make(note,"AI daily note for our channel",{key:"yt:own",plan:true,btn:"📊 Daily note in Gujarati",allLabel:"📋 Copy the note"}));
   }
 }
 

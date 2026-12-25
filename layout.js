@@ -5,12 +5,13 @@
 const nav=document.querySelector("nav.views");if(!nav)return;
 const $=id=>document.getElementById(id);
 const GROUPS=[
- {main:"v-top",label:"Top News",subs:[["v-top","Top news"],["v-all","Recent News"]]},
+ {main:"v-top",label:"Top News",nobar:true,subs:[["v-top","Top news"],["v-all","Recent News"]]},
  {main:"v-today",label:"Today's stories",subs:[["v-today","Story & video ideas"],["v-trends","Google Trends"]]},
  {main:"v-planning",label:"Planning tools",make:true,before:"v-plan",subs:[["v-plan","Story planner"],["v-gap","Competitor gap"],["v-angles","Angles"],["v-events","Coming events"],["v-guide","AI guide"]]}
 ];
 const css=document.createElement("style");css.textContent=`
 .subnav[hidden]{display:none!important}
+button.view.grp-on{color:var(--ink);border-bottom-color:var(--sec)}
 .subnav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
 .subnav button{font:inherit;font-weight:700;font-size:14.5px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 16px;cursor:pointer}
 .subnav button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}`;document.head.append(css);
@@ -35,20 +36,30 @@ reorder();
 function sync(){
   let shown=false;
   GROUPS.forEach(g=>{
-    const sel=g.subs.find(s=>{const x=$(s[0]);return x&&x.getAttribute("aria-selected")==="true"&&!x.dataset.forced;});
+    const sel=g.subs.find(s=>{const x=$(s[0]);return x&&x.getAttribute("aria-selected")==="true";});
     const m=$(g.main),v=sel?"true":"false";
     if(m){
       if(g.make){if(m.getAttribute("aria-selected")!==v)m.setAttribute("aria-selected",v);}
-      else if(sel&&sel[0]!==g.main){if(m.getAttribute("aria-selected")!=="true"||!m.dataset.forced){m.dataset.forced="1";m.setAttribute("aria-selected","true");}}
-      else if(m.dataset.forced){delete m.dataset.forced;if(!sel&&m.getAttribute("aria-selected")!=="false")m.setAttribute("aria-selected","false");}
+      else m.classList.toggle("grp-on",!!sel&&sel[0]!==g.main);
     }
-    if(sel){last[g.main]=sel[0];shown=true;
+    if(sel){last[g.main]=sel[0];if(!g.nobar)shown=true;
+      if(g.nobar)return;
       const key=g.main+"|"+sel[0];if(bar.dataset.k===key){bar.hidden=false;return;}bar.dataset.k=key;bar.innerHTML="";
       g.subs.forEach(s=>{const x=$(s[0]);if(!x)return;const b=document.createElement("button");b.type="button";b.textContent=s[1];b.setAttribute("aria-pressed",String(s[0]===sel[0]));b.onclick=()=>x.click();bar.append(b);});
     }
   });
   bar.hidden=!shown;if(!shown)bar.dataset.k="";
 }
+/* Recent News is one more pill after the Top News sections (Gujarat, National, ... Business & Wealth) */
+(function(){
+  const secs=$("secs"),all=$("v-all");if(!secs||!all)return;
+  const pill=document.createElement("button");pill.type="button";pill.className="pill";pill.textContent="Recent News";pill.style.setProperty("--pc","var(--c-nat)");
+  pill.onclick=()=>all.click();secs.appendChild(pill);
+  [...secs.querySelectorAll("button.pill")].forEach(b=>{if(b!==pill)b.addEventListener("click",()=>{try{state.view="top";}catch(e){}},true);});
+  const paint=()=>{const on=all.getAttribute("aria-selected")==="true";pill.setAttribute("aria-pressed",String(on));if(on){secs.hidden=false;secs.style.display="";[...secs.querySelectorAll("button.pill")].forEach(b=>{if(b!==pill)b.setAttribute("aria-pressed","false");});}};
+  const r0=window.render;window.render=function(){r0.apply(this,arguments);paint();};
+  new MutationObserver(paint).observe(all,{attributes:true,attributeFilter:["aria-selected"]});paint();
+})();
 new MutationObserver(sync).observe(nav,{attributes:true,subtree:true,attributeFilter:["aria-selected"]});
 sync();
 })();
