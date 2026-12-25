@@ -17,6 +17,10 @@ const cases=[
  ["9a Temple foundation stone","CM Bhupendra Patel performs foundation stone ceremony of temple in Gandhinagar","gujarat","never"],
  ["9b Industrial Expo","Industrial Expo-2026 begins in Vadodara","gujarat","never"],
  ["9g Expo (Gujarati)","વડોદરામાં ઇન્ડસ્ટ્રિયલ એક્સ્પો-2026નો પ્રારંભ","gujarat","never"],
+ ["hotel opening PR","IHCL Opens 50-Room Ginger Vadodara in Sayajigunj","gujarat","never"],
+ ["store opening PR","Reliance opens new showroom in Surat","gujarat","never"],
+ ["hotel fire still news","Fire at hotel in Surat kills five, owner detained","gujarat","push"],
+ ["hotel workers strike","Hotel workers strike in Ahmedabad over unpaid wages","gujarat","consider"],
  ["10 BGIS gaming","BGIS 2027 gaming tournament begins in Surat","gujarat","never"],
  // extra checks from the brief and edge cases
  ["Modi tribute","PM Modi pays tribute to Atal Bihari Vajpayee on birth anniversary","national","consider",true],
