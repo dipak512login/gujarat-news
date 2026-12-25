@@ -156,6 +156,7 @@ function drawMeeting(box,m){
     let seen=null;try{seen=JSON.parse(localStorage.getItem("gn.seen."+m.date)||"null");}catch(e){}
     if(!seen){seen=items.map(x=>x.hl);try{localStorage.setItem("gn.seen."+m.date,JSON.stringify(seen));}catch(e){}}
 
+    if(window.VDEC){try{box.append(VDEC.card(items,m),VDEC.pulse());}catch(e){}}
     const all=el("button","md-copy md-all","📋 આખી યાદી કૉપી કરો");all.type="button";all.onclick=()=>copyText(items.map(cardText).join("\n\n"),all);box.append(all);
     const grid=el("div","md-grid");box.append(grid);
     items.forEach((it,i)=>{
