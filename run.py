@@ -200,7 +200,7 @@ def patch_page():
         ("const MIN_STORIES=10;", "const MIN_STORIES=15;"),
         ("slice(0,25);const main=rows.length;", "slice(0,45);const main=rows.length;"),
         ("</head>", ('<link rel="stylesheet" href="theme.css">\n' if "theme.css" not in html else "") + ('<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" type="image/png" href="icon-192.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<meta name="theme-color" content="#1e2a78">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="Gujarati News">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">\n' if "manifest.webmanifest" not in html else "") + ("<!-- Cloudflare Web Analytics --><script defer src=\"https://static.cloudflareinsights.com/beacon.min.js\" data-cf-beacon='{\"token\": \"4f6a3da46b964b0284eb7f2b4d664e63\"}'></script><!-- End Cloudflare Web Analytics -->\n" if "cloudflareinsights" not in html else "") + "</head>"),
-        ('<script src="youtube.js"></script>', '<script src="youtube.js"></script>\n  <script src="aibar.js"></script>\n  <script src="lanes.js"></script>\n  <script src="events.js"></script>\n  <script src="discover.js"></script>\n  <script src="gap.js"></script>\n  <script src="social.js"></script>\n  <script src="language.js"></script>\n  <script src="checkerdesk.js"></script>\n  <script src="story.js"></script>\n  <script src="today.js"></script>\n  <script src="guide.js"></script>\n  <script src="live.js"></script>\n  <script src="desk.js"></script>\n  <script src="navorder.js"></script>' if 'events.js' not in html else '<script src="youtube.js"></script>'),
+        ('<script src="youtube.js"></script>', '<script src="youtube.js"></script>\n  <script src="aibar.js"></script>\n  <script src="lanes.js"></script>\n  <script src="decisions.js"></script>\n  <script src="events.js"></script>\n  <script src="discover.js"></script>\n  <script src="gap.js"></script>\n  <script src="social.js"></script>\n  <script src="language.js"></script>\n  <script src="checkerdesk.js"></script>\n  <script src="story.js"></script>\n  <script src="today.js"></script>\n  <script src="guide.js"></script>\n  <script src="live.js"></script>\n  <script src="desk.js"></script>\n  <script src="navorder.js"></script>' if 'events.js' not in html else '<script src="youtube.js"></script>'),
     ]
     for a, b in reps:
         if a in html:
@@ -352,6 +352,7 @@ def build_events():
             shutil.copy("language_rules.txt", "site/language_rules.txt")
         shutil.copy("aibar.js", "site/aibar.js")
         shutil.copy("lanes.js", "site/lanes.js")
+        shutil.copy("decisions.js", "site/decisions.js")
         shutil.copy("ai_config.json", "site/ai_config.json")
         shutil.copy("story.js", "site/story.js")
         shutil.copy("today.js", "site/today.js")

@@ -12,7 +12,7 @@ const css=`
 .dsc-top{display:flex;align-items:center;gap:12px}
 .dsc-ring{flex:none;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:var(--dc,#888);background:conic-gradient(var(--dc,#888) calc(var(--p)*1%),color-mix(in srgb,var(--ink) 10%,transparent) 0)}
 .dsc-ring span{background:var(--panel);width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center}
-.dsc-lanebox{flex:none;min-width:54px;text-align:center}.dsc-card h3{margin:0;font-family:var(--serif);font-size:18px;line-height:1.3}
+.dsc-cl{margin:8px 0 4px}.dsc-clr{display:flex;gap:7px;align-items:flex-start;font-size:14px;margin:2px 0}.dsc-clr.y>span:first-child{color:#2f9e44;font-weight:800}.dsc-clr.n>span:first-child{color:#c92a2a;font-weight:800}.dsc-clr.q>span:first-child{color:#868e96;font-weight:800}.dsc-fix{font-size:14px;background:#fff4e5;border-radius:8px;padding:5px 9px;margin:6px 0}.dsc-lanebox{flex:none;min-width:54px;text-align:center}.dsc-card h3{margin:0;font-family:var(--serif);font-size:18px;line-height:1.3}
 .dsc-card h3 a:hover{text-decoration:underline}
 .dsc-meta{color:var(--muted);font-size:13.5px;margin-top:2px}
 .dsc-why{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 6px}
@@ -63,9 +63,78 @@ function lanePicks(list){                      /* plain rules, no scores: Never-
   const k=keep.sort((a,b)=>LANES.RANK[a.x.lane.lane]-LANES.RANK[b.x.lane.lane]||((a.x.lane.low?1:0)-(b.x.lane.low?1:0))||(b.x.outlets-a.x.outlets)||(a.i-b.i)).map(o=>o.x);
   return {keep:k,hidden:hidden.map(o=>({title:o.x.title,lane:o.x.lane}))};
 }
+let dQueue="write";
+const CLICKY=/you won'?t believe|shocking|stunning|what happened next|will shock you|ચોંકાવનારું|ચોંકી જશો|વિશ્વાસ નહીં કરો|જાણીને ચોંકી|જુઓ શું થયું/i;
+const dchk=()=>{try{return JSON.parse(localStorage.getItem("gn.dchk")||"{}");}catch(e){return {};}};
+function setChk(t,k,v){const o=dchk();o[t]=o[t]||{};o[t][k]=v;try{localStorage.setItem("gn.dchk",JSON.stringify(o));}catch(e){}}
+function winLeft(iso){const h=(Date.now()-new Date(iso).getTime())/3600000;return isFinite(h)?48-h:null;}
+/* plain checklist, no score: some checks are done by the code (marked આપમેળે), two need the editor's tick */
+function checklist(x){
+  const wrap=el("div","dsc-cl"),saved=(dchk()[x.title])||{},fix=[];
+  const row=(ok,txt,auto)=>{const r=el("div","dsc-clr "+(ok===true?"y":ok===false?"n":"q"));r.append(el("span",null,ok===true?"✓":ok===false?"✗":"?"),el("span",null,txt+(auto?" (આપમેળે)":"")));wrap.append(r);};
+  const nm=LANES.hasName(x.title);row(nm,"હેડલાઇનમાં નામ/સ્થળ છે",true);if(!nm)fix.push("હેડલાઇનમાં મુખ્ય વ્યક્તિ કે સ્થળનું નામ ઉમેરો");
+  const cons=x.lane&&x.lane.lane==="push"?true:x.lane&&x.lane.lane==="consider"?null:false;row(cons,"ગુજરાત પર અસર",true);if(cons!==true)fix.push("'ગુજરાતમાં શું બદલાય છે' એક લીટીમાં લખો");
+  const cl=!CLICKY.test(x.title);row(cl,"હેડલાઇન વચન કરતાં વધુ નથી કહેતી",true);if(!cl)fix.push("ચોંકાવનારા શબ્દો કાઢો; લેખ જે સાબિત કરે તે જ લખો");
+  const wl=winLeft(x.published);if(wl!=null){row(wl>6?true:wl>0?null:false,"Discover વિન્ડો ખુલ્લી"+(wl>0?" (લગભગ "+Math.round(wl)+" કલાક બાકી)":" (પૂરી)"),true);if(wl<=6)fix.push("વિન્ડો પૂરી થવા આવી: હમણાં જ પ્રકાશિત કરો");}
+  [["orig","મૌલિક વિગત છે (અમારો પોતાનો અવાજ/દસ્તાવેજ/ડેટા)","અમારી પોતાની એક વિગત ઉમેરો: અવાજ, દસ્તાવેજ કે આંકડા"],["img","મોટી સાચી તસવીર (1200px+, સાચી વ્યક્તિ/સ્થળ, ઓછું લખાણ, હક સાફ)","સાચી ઘટનાની 1200px+ તસવીર લો, લોગો/સ્ક્રીનશૉટ નહીં"]].forEach(([k,t,f])=>{
+    const l=el("label","dsc-clr "+(saved[k]?"y":"q")),cb=document.createElement("input");cb.type="checkbox";cb.checked=!!saved[k];
+    cb.onchange=()=>{setChk(x.title,k,cb.checked);l.className="dsc-clr "+(cb.checked?"y":"q");};
+    l.append(cb,el("span",null,t+" (તમે ટિક કરો)"));wrap.append(l);if(!saved[k])fix.push(f);
+  });
+  if(fix.length){const f=el("div","dsc-fix");f.append(el("b",null,"મુખ્ય સુધારા: "),document.createTextNode(fix.slice(0,2).join(" · ")));wrap.append(f);}
+  return wrap;
+}
+function skipBox(x,kind,after){
+  const d=el("div","md-dec"),mk=(cls,t,fn)=>{const b=el("button","md-b "+cls,t);b.type="button";b.onclick=fn;return b;};
+  const prev=DEC.last(x.title,"discover");
+  if(prev){d.append(el("div","md-state "+(prev.act==="made"?"":"s"),(prev.act==="made"?"✍ બનાવીશું":prev.act==="refresh_ready"?"♻ તાજું કરવા યોગ્ય":"⏭ સ્કિપ: "+(prev.reasonText||""))+" · "+(prev.who||"?")+" · "+DEC.istTime(prev.t)));
+    d.append(mk("u","↩ પાછું લો",()=>{DEC.log({kind:"discover",act:"undo",title:x.title});after();}));return d;}
+  const why=document.createElement("select");const o0=document.createElement("option");o0.value="";o0.textContent="સ્કિપ માટે કારણ";why.append(o0);
+  DEC.SKIP_REASONS.forEach(r=>{const o=document.createElement("option");o.value=r[0];o.textContent=r[1];why.append(o);});
+  const hint=el("div","md-hint");
+  const need=()=>{if(!DEC.who()){hint.textContent="પહેલાં Today's stories ટૅબમાં 'સંપાદક' માં તમારું નામ લખો.";return false;}return true;};
+  d.append(mk("a","✍ બનાવીશું",()=>{hint.textContent="";if(!need())return;DEC.log({kind:"discover",act:"made",title:x.title,lane:x.lane?x.lane.lane:"",link:x.link||x.url||"",queue:kind});after();}),
+    mk("s","⏭ સ્કિપ",()=>{hint.textContent="";if(!need())return;if(!why.value){hint.textContent="કારણ પસંદ કરો.";return;}DEC.log({kind:"discover",act:"skip",title:x.title,lane:x.lane?x.lane.lane:"",reason:why.value,reasonText:DEC.reasonText(why.value),queue:kind});after();}),why,hint);
+  return d;
+}
+/* queues 2 and 3 use our own latest articles (from the Site audit feed) */
+function renderOwn(root,q){
+  const a=dData.audit||{},all=(a.articles||[]).filter(x=>!x.error);
+  if(!a.configured||!all.length){root.append(el("div","dsc-note","અમારા પોતાના લેખો Site audit ના ફીડમાંથી આવે છે. હજી ફીડ જોડાયેલું નથી કે લેખ મળ્યા નથી."));return;}
+  const age=x=>x.published?(Date.now()-new Date(x.published).getTime())/3600000:null;
+  const hasDates=all.some(x=>x.published);
+  const list=all.filter(x=>q==="old"?(age(x)!=null&&age(x)>=48):(age(x)==null||age(x)<48));
+  root.append(el("p","dsc-sub",q==="old"?"જૂની સ્ટોરી ફરી ત્યારે જ, જ્યારે સાચી નવી માહિતી ઉમેરાઈ હોય. ફક્ત તારીખ બદલવી ચાલશે નહીં.":"હમણાં લાઇવ કે આયોજિત લેખો: પ્રકાશન પહેલાં/પછી સુધારવા જેવી બાબતો."));
+  if(!hasDates)root.append(el("div","dsc-note",q==="old"?"ફીડમાં લેખની તારીખ હજી મળતી નથી (આગલા અપડેટ પછી મળશે), તેથી કયા લેખ જૂના છે તે હમણાં કહી શકાતું નથી.":"લેખની તારીખ ફીડમાં મળતી નથી, તેથી બધા લેખ અહીં બતાવ્યા છે."));
+  if(!list.length){root.append(el("div","dsc-note","આ કતારમાં હાલ કોઈ લેખ નથી."));return;}
+  list.forEach(x=>{
+    const c=el("article","dsc-card");c.style.setProperty("--dc","#1971c2");
+    const h=el("h3"),ln=el("a",null,x.title||x.url);ln.href=x.url;ln.target="_blank";ln.rel="noopener noreferrer";h.append(ln);
+    c.append(h,el("div","dsc-meta",(age(x)!=null?Math.round(age(x))+" કલાક પહેલાં પ્રકાશિત · ":"")+(x.total?x.passed+"/"+x.total+" ટેકનિકલ ચકાસણી પાસ":"")));
+    const fails=(x.checks||[]).filter(k=>!k.ok&&k.fix).slice(0,2);
+    if(fails.length){const f=el("div","dsc-fix");f.append(el("b",null,"મુખ્ય સુધારા: "),document.createTextNode(fails.map(k=>k.fix).join(" · ")));c.append(f);}
+    const cl=checklist(Object.assign({},x,{lane:{lane:"consider"},published:x.published||null}));c.append(cl);
+    if(q==="old"){
+      const inp=document.createElement("input");inp.type="text";inp.className="dsc-in";inp.style.fontSize="15px";inp.placeholder="નવું શું ઉમેર્યું? (નવી હકીકત/આંકડા/અવાજ, ઓછામાં ઓછા 20 અક્ષર)";
+      const hint=el("div","md-hint"),b=el("button","md-b a","♻ તાજું કરવા યોગ્ય");b.type="button";
+      b.onclick=()=>{hint.textContent="";if(!DEC.who()){hint.textContent="પહેલાં Today's stories ટૅબમાં સંપાદક નામ લખો.";return;}
+        const t=inp.value.trim();if(t.length<20||/^(ફક્ત )?(તારીખ|date)/i.test(t)){hint.textContent="સાચી નવી માહિતી લખો. ફક્ત તારીખ બદલવી ચાલશે નહીં.";return;}
+        DEC.log({kind:"discover",act:"refresh_ready",title:x.title,link:x.url,queue:"old",extra:t});hint.textContent="✓ નોંધ્યું";};
+      c.append(inp,b,hint);
+    }else c.append(skipBox({title:x.title,url:x.url,lane:{lane:"consider"}},"opt",()=>render()));
+    root.append(c);
+  });
+}
 function renderPicks(root){
+  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","ત્રણ કતાર, કોઈ સ્કોર નથી. ✍ નવું લખો = આજની સ્ટોરી જે Discover માટે લખી શકાય. 🛠 સુધારો = અમારા ચાલુ/આયોજિત લેખ. ♻ જૂનું તાજું કરો = જૂના લેખમાં સાચી નવી માહિતી."));
+  const qs=el("div","dsc-tabs");
+  [["write","✍ નવું લખો"],["opt","🛠 ચાલુ/આયોજિત સુધારો"],["old","♻ જૂનું તાજું કરો"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(dQueue===k));b.onclick=()=>{dQueue=k;render();};qs.append(b);});
+  root.append(qs);
+  if(dQueue!=="write"){renderOwn(root,dQueue);return;}
+  renderWrite(root);
+}
+function renderWrite(root){
   const lp=lanePicks(dData.picks||[]),p=lp.keep;
-  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Today's stories sorted by our plain rules: Push (direct consequence for Gujarat), Consider, Hold (verify first). PR events, routine crime, sport and distant incidents are hidden, with the reason shown below. There is no score. The \"standard prompt\" and \"image tip\" on each card are the same fixed text for every story of that type, not written for the story itself. For a real angle for a story, use the AI button above."));
   if(!p.length){root.append(el("div","dsc-note","No picks yet. They appear after the next update."));if(window.LANES){const hb0=LANES.hiddenBox(lp.hidden,"સ્ટોરી નિયમોથી છુપાવી");if(hb0)root.append(hb0);}return;}
   if(window.AIBAR){
     const cand=p.slice(0,18);
@@ -81,8 +150,7 @@ function renderPicks(root){
     top.append(ring,w);c.append(top);
     if(x.lane)c.append(LANES.whyLine(x.lane));
     const why=el("div","dsc-why");(x.priority||[]).forEach(q=>why.append(el("span",null,"★ "+q)));x.why.forEach(q=>why.append(el("span",null,q)));c.append(why);
-    const d1=el("div","dsc-do");d1.append(el("b",null,"Standard prompt for this type of story: "),x.angle);c.append(d1);
-    const d2=el("div","dsc-do");d2.append(el("b",null,"Standard image tip: "),x.image_tip);c.append(d2);
+    c.append(checklist(x));c.append(skipBox(x,"write",()=>render()));
     g.append(c);});
   root.append(g);
   if(window.LANES){const hb=LANES.hiddenBox(lp.hidden,"સ્ટોરી નિયમોથી છુપાવી");if(hb)root.append(hb);}

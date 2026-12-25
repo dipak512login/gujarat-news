@@ -1,6 +1,7 @@
 {
   "_help": "group 'gujarat' = Gujarati channels shown in the Top 10 lists. group 'national' = trusted Hindi/English channels used only to get explainer ideas. Add channel_id (starts with UC) if a channel is not found by name. To switch one off, add \"enabled\": false.",
   "channels": [
+    {"name": "BBC News Gujarati", "group": "gujarat", "handle": "BBCNewsGujarati", "search": "BBC News Gujarati", "expect": "bbc"},
     {"name": "TV9 Gujarati", "group": "gujarat", "channel_id": "UCeJWZgSMlzqYEDytDnvzHnw", "expect": "tv9 gujarati"},
     {"name": "ABP Asmita", "group": "gujarat", "channel_id": "UC3C6_1ETXfE807LltDbKYxg", "expect": "asmita"},
     {"name": "VTV Gujarati", "group": "gujarat", "channel_id": "UCMX41X1am8oYxT336dqk4sA", "expect": "vtv"},

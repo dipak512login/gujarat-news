@@ -91,16 +91,44 @@ function deathsIn(t){
 }
 
 /* classify one card. in: {title, text, section, cities, sources[]} */
-function classify(o){
+function classify(o,opt){
+  opt=opt||{};
   const text=low([o.title,o.text].filter(Boolean).join(" . "));
   const ctx={text:text,guj:GUJ.test(text)||o.section==="gujarat"||!!(o.cities&&o.cities.length),deaths:deathsIn(text)};
   let hit=RULES[RULES.length-1];
-  for(let i=0;i<RULES.length;i++){if(RULES[i].t(ctx)){hit=RULES[i];break;}}
+  if(opt.allowSports&&SPORTS.test(text)&&!PRIVATE.test(text)){
+    hit={id:"sports_slot",lane:"consider",gu:"રમત: મીટિંગ યાદીના સ્પોર્ટ્સ સ્લોટ માટે મંજૂર (સમાચાર ફીડમાં નહીં)",en:"Sport: allowed in the meeting list's sports slot only"};
+  }else for(let i=0;i<RULES.length;i++){if(RULES[i].t(ctx)){hit=RULES[i];break;}}
   const flags=[];
   if(hit.flag)flags.push(hit.flag);
   if(hit.lane!=="never"&&SENSITIVE.test(text)&&flags.indexOf("sensitive")<0)flags.push("sensitive");
   if((o.sources||[]).some(s=>/^bbc/i.test(String(s))))flags.push("bbc");
   return {lane:hit.lane,low:!!hit.low,rule:hit.id,gu:hit.gu,en:hit.en,flags:flags};
+}
+
+/* ---------- checks for a curated item: headline vs source, category vs source, age ---------- */
+const PRIMARY=[["sports",SPORTS],["cyber",rx("cyber|hack\\w*|breach|ransomware|data leak","સાયબર|હેક|ડેટા લીક")],["health",rx("health|hospital|doctor|disease|dengue|cancer|vaccin\\w+|medicine|patients?","આરોગ્ય|હોસ્પિટલ|ડૉક્ટર|ડોક્ટર|રોગ|ડેન્ગ્યુ|કેન્સર|રસી|દવા|દર્દી")],["weather",WEATHER]];
+const LABEL_TOPIC=[["sports",/સ્પોર્ટ્સ|રમત/],["health",/આરોગ્ય/],["weather",/હવામાન/],["cyber",/સાયબર/]];
+function primary(t){t=low(t);return PRIMARY.filter(x=>x[1].test(t)).map(x=>x[0]);}
+function itemChecks(headline,sourceTitles,label){
+  const warn=[],src=low((sourceTitles||[]).join(" . ")),hl=low(headline);
+  if(!src)return warn;
+  const ph=primary(headline).join(","),ps=primary(src).join(",");
+  if(ph!==ps&&(ph||ps))warn.push("હેડલાઇન અને સ્ત્રોતનો વિષય અલગ લાગે છે ("+(ph||"સામાન્ય")+" vs "+(ps||"સામાન્ય")+"). મેળ તપાસો");
+  const lt=[];LABEL_TOPIC.forEach(x=>{if(x[1].test(label||""))lt.push(x[0]);});
+  if(lt.length&&ps&&lt.join(",")!==ps&&ps.indexOf(lt[0])<0)warn.push("કૅટેગરી '"+(label||"").trim()+"' છે પણ સ્ત્રોત "+ps+" વિશે છે");
+  const srcNum=src.replace(/(\d),(\d)/g,"$1$2"),miss=[];
+  (hl.replace(/(\d),(\d)/g,"$1$2").match(/[a-z][a-z0-9\-]{1,}|\d{2,}/g)||[]).forEach(w=>{
+    if(w.length<2||miss.indexOf(w)>=0)return;
+    if(srcNum.indexOf(w)<0&&srcNum.indexOf(w.replace(/-/g,""))<0&&srcNum.indexOf(w.replace(/-/g," "))<0)miss.push(w);
+  });
+  if(miss.length)warn.push("હેડલાઇનમાં '"+miss.slice(0,3).join("', '")+"' છે પણ સ્ત્રોતના શીર્ષકમાં નથી. મેળ તપાસો");
+  return warn;
+}
+function ageHours(str){
+  const m=String(str||"").match(/(\d+(?:\.\d+)?)\s*(min|મિનિટ|h|hr|hrs|કલાક|d|day|days|દિવસ)/i);
+  if(!m)return null;const n=parseFloat(m[1]),u=m[2].toLowerCase();
+  return /^min|મિનિટ/.test(u)?n/60:/^d|દિવસ/.test(u)?n*24:n;
 }
 
 /* ---------- one event, one card ---------- */
@@ -231,7 +259,7 @@ css.textContent=".badge.lane{font-weight:700;color:#fff;border:0}.lane-push{back
  ".lane-hidden{margin:14px 0;background:var(--panel,#fff);border:1px solid var(--line,#ddd);border-radius:12px;padding:10px 14px}.lane-hidden summary{cursor:pointer;font-weight:700;font-size:14.5px}.lane-hrow{padding:6px 0;border-top:1px solid var(--line,#ddd);font-size:14px}.lane-hrow small{color:var(--muted,#5f6b7a)}";
 document.head.appendChild(css);
 
-window.LANES={classify:classify,prepare:prepare,mergeDuplicates:mergeDuplicates,mergePicks:mergePicks,RANK:RANK,LABEL:LABEL,chip:chip,whyLine:whyLine,hiddenBox:hiddenBox,eventKey:eventKey,RULES:RULES};
+window.LANES={hasName:t=>GUJ.test(low(t))||VIP.test(low(t))||/\b[A-Z][a-z]{2,}\b[^.|]{0,24}\b[A-Z][a-z]{2,}\b/.test(String(t||"")),itemChecks:itemChecks,ageHours:ageHours,similar:(a,b)=>same(toks(a),toks(b)),classify:classify,prepare:prepare,mergeDuplicates:mergeDuplicates,mergePicks:mergePicks,RANK:RANK,LABEL:LABEL,chip:chip,whyLine:whyLine,hiddenBox:hiddenBox,eventKey:eventKey,RULES:RULES};
 
 /* ---------- hook into Top News (no change to layout) ---------- */
 function hook(){

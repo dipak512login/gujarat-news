@@ -151,6 +151,9 @@ function pill(cls,t){return el("span","ypill "+cls,t);}
 function chip(html,cls){const c=el("span","ychip"+(cls?" "+cls:""));c.innerHTML=html;return c;}
 function avatar(name){const a=el("div","av",(name||"?").trim().charAt(0).toUpperCase());a.style.background="hsl("+hue(name)+" 55% 42%)";return a;}
 
+const OWN=/bbc news gujarati/i;
+const YT_RULES="\n\nOUR RULES (every idea must follow them): Never suggest PR or ceremony events, routine crime, sports or esports, incidents elsewhere with no Gujarat link, or routine political rituals (tributes, garlands, arrivals). Every idea states in one line what changes for people in Gujarat. Base each idea on ONE listed video or headline of the SAME topic: never pair a story with an unrelated video. End every idea with 'ફોર્મેટ નિર્ણય:' and exactly one of: Short / એક્સપ્લેનર / લાઇવ / હવામાન (પ્રેઝન્ટર સિરીઝ) / વીડિયો નહીં, followed by the reason in a few words. A weather idea always goes to the weather presenter series: presenter and map in the first 10 seconds, and a Short for the one-line answer. If a story is better as an article, say 'વીડિયો નહીં'.";
+const okT=t=>!window.LANES||LANES.classify({title:t,text:"",section:"national",cities:[],sources:[]}).lane!=="never";
 function videoCard(v,n,opt){
   opt=opt||{};
   const c=el("article","yc");
@@ -163,13 +166,13 @@ function videoCard(v,n,opt){
   c.append(th);
   const body=el("div","yc-body");body.append(avatar(v.channel));
   const r=el("div");const h=el("h3");h.append(ytLink(v.title,v.url));r.append(h);
-  r.append(el("div","yc-ch",v.channel));
+  r.append(el("div","yc-ch",v.channel+(OWN.test(v.channel)?"  ·  🏠 આપણી ચેનલ":"")));
   r.append(el("div","yc-meta",nfmt(v.views)+" views · "+ago(v.published)));
   const s=el("div","yc-st");
   if(v.likes!=null)s.append(chip("👍 <b>"+nfmt(v.likes)+"</b>"));
   if(v.comments!=null)s.append(chip("💬 <b>"+nfmt(v.comments)+"</b>"));
   s.append(chip("⚡ <b>"+nfmt(v.per_hour)+"</b>/hour",opt.hot?"fire":""));
-  if(v.vs_avg&&v.vs_avg>=1.5)s.append(chip("📈 <b>"+v.vs_avg+"×</b> channel usual","fire"));
+  if(v.vs_avg!=null&&v.vs_avg>0){const w=v.vs_avg>=2.5?["ઘણું વધારે","fire"]:v.vs_avg>=1.3?["વધારે",""]:v.vs_avg>=0.6?["સામાન્ય",""]:["ઓછું",""];const ch=chip("📈 આ ચેનલના સામાન્ય વીડિયો કરતાં: <b>"+w[0]+"</b>",w[1]);ch.title=v.vs_avg+"× (આ ચેનલના સામાન્ય વીડિયોની તુલનામાં, ફક્ત આ સ્નેપશૉટના ડેટા પરથી)";s.append(ch);}
   r.append(s);
   if(opt.max){const b=el("div","bar");const i=document.createElement("i");i.style.width=Math.max(4,Math.round(100*(v.score||0)/opt.max))+"%";b.append(i);b.title=opt.api?"Engagement compared with the best video here":"Views compared with the best video here";r.append(b);}
   body.append(r);c.append(body);return c;
@@ -178,7 +181,7 @@ function shortCard(v,n){
   const c=el("article","sh");
   const a=document.createElement("a");a.className="sh-th";a.href=v.url;a.target="_blank";a.rel="noopener noreferrer";
   a.append(thumbImg(v),pill("rk",String(n+1)));
-  const t=el("div","sh-tx");t.append(el("b",null,v.title),el("span",null,v.channel+" · "+nfmt(v.views)+" views · "+ago(v.published)));
+  const t=el("div","sh-tx");t.append(el("b",null,v.title),el("span",null,v.channel+(OWN.test(v.channel)?" 🏠":"")+" · "+nfmt(v.views)+" views · ⚡ "+nfmt(v.per_hour)+"/hour"+(v.engaged!=null?" · engagement "+nfmt(v.engaged):"")+" · "+ago(v.published)));
   a.append(t);c.append(a);return c;
 }
 function tile(k,n,s,color){const t=el("div","tile");t.style.setProperty("--tc",color);t.append(el("div","k",k),el("div","n",n),el("div","s",s||""));return t;}
@@ -246,14 +249,14 @@ function renderYouTube(d){
     topV.forEach((v,n)=>g.append(videoCard(v,n,{max:mx,api,hot:topV.length>3&&v.per_hour>=fth})));
     root.append(g);
   }else if(ytTab==="shorts"){
-    root.append(head("Top Shorts",api?"Short vertical videos, ranked by engagement.":"Short vertical videos, ranked by views."),filters());
+    root.append(head("Top Shorts",(ytSort==="fast"?"Order now: fastest growing = views per hour (⚡). ":(api?"Order now: most engaged = likes + 5 × comments. ":"Order now: most viewed = total views. "))+"Only videos of 60 seconds or less count as Shorts. This is a guess from the video length, not a label from YouTube. Pick the other order with the buttons below."),filters());
     if(!topS.length)root.append(el("div","ynote","No Shorts found in this time window. Try a longer one above."));
     const g=el("div","hs");topS.forEach((v,n)=>g.append(shortCard(v,n)));root.append(g);
   }else if(ytTab==="viral"){
     root.append(head("Gujarati stories & shows","Hand-picked Gujarati podcasts, interviews, travel, vlogs, celebrities, farming and creators (50,000+ subscribers each). Last 7 days, only videos with real viewership (small channels only if a video beats their usual by 3×), fastest growing first. Includes feature shows from the Gujarati news channels. See what young Gujarat likes, then make our own version."));
     if(ins.viral_note)root.append(el("div","ynote",ins.viral_note));
     if(window.AIBAR&&viral.length){
-      const top=viral.slice().sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,20);
+      const top=viral.filter(v=>okT(v.title)).sort((a,b)=>(b.views||0)-(a.views||0)).slice(0,20);
       const lines=top.map((v,i)=>(i+1)+". "+String(v.title).slice(0,100)+" | "+v.channel+" | "+(v.format||"Video")+" | "+nfmt(v.views)+" views"+(v.vs_avg&&v.vs_avg>=1.5?" | "+v.vs_avg+"x channel usual":"")).join("\n");
       const stat={};viral.forEach(v=>{const k=v.format||"Video";const o=stat[k]||(stat[k]={n:0,views:0,fire:0});o.n++;o.views+=v.views||0;if(v.vs_avg&&v.vs_avg>=1.5)o.fire++;});
       const stxt=Object.keys(stat).sort((a,b)=>stat[b].n-stat[a].n).map(k=>k+": "+stat[k].n+" videos, average "+nfmt(Math.round(stat[k].views/stat[k].n))+" views, "+stat[k].fire+" beat their channel usual by 1.5x or more").join("\n");
@@ -261,7 +264,7 @@ function renderYouTube(d){
       const week=()=>"You are a senior news editor at a Gujarati digital newsroom. Write a short weekly note for our video team on what is working on Gujarati YouTube, using ONLY the numbers and videos below (last 7 days).\n\nGive exactly these sections (title = section name, text = lines starting with '- '):\n1. What is working: 3 clear patterns (topics, formats, titles, length of promise), each backed by a listed video.\n2. Formats up: formats that beat their channel usual or lead on views.\n3. Formats weak or missing: formats with few videos or low views, and say if the sample is too small to judge.\n4. Do this week: 3 specific actions for our team.\n\nRules: keep every line short. Do not invent figures. If the data is thin, say so.\n\nFormat summary:\n"+stxt+"\n\nTop videos:\n"+lines;
       const ab=el("div","yai");
       const b1=el("div"),b2=el("div");
-      b1.append(AIBAR.make(ideas,"AI video ideas",{key:"yt:ideas",plan:true,btn:"💡 Ideas for us",allLabel:"Copy all ideas"}));
+      b1.append(AIBAR.make(()=>ideas()+YT_RULES,"AI video ideas",{key:"yt:ideas",plan:true,btn:"💡 Ideas for us",allLabel:"Copy all ideas"}));
       b2.append(AIBAR.make(week,"AI weekly note",{key:"yt:week",plan:true,btn:"📊 Weekly pattern note",allLabel:"Copy the note"}));
       ab.append(b1,b2);root.append(ab);}
     const list=viral.slice(0,30);
@@ -280,7 +283,7 @@ function renderYouTube(d){
       const vline=v=>"- "+String(v.title).slice(0,90)+" | "+v.channel+" | "+nfmt(v.views)+" views | "+nfmt(v.per_hour)+"/hr | "+ago(v.published);
       const heads=(()=>{const dd=state.data;if(!dd||!dd.clusters)return "";const from=Date.now()-12*3600000;
         return dd.clusters.map(c=>({c,t:Math.max(...c.items.map(x=>new Date(x.published).getTime()))})).filter(x=>x.t>=from).sort((p,q)=>q.c.items.length-p.c.items.length||q.t-p.t).slice(0,20)
-          .map(x=>"- ["+x.c.section+"] "+x.c.items[0].title.slice(0,110)+" ("+x.c.items.length+" outlets)").join("\n");})();
+          .filter(x=>!window.LANES||LANES.classify({title:x.c.title,text:"",section:x.c.section,cities:x.c.cities,sources:[]}).lane!=="never").map(x=>"- ["+x.c.section+"] "+x.c.items[0].title.slice(0,110)+" ("+x.c.items.length+" outlets)").join("\n");})();
       const commission=()=>"You are a senior news editor at a Gujarati digital newsroom, working as Senior YouTube Commissioning Producer for a lean, high-credibility Gujarati digital news team. The team has no linear TV channel and no large field crew; its strength is high-trust, high-retention digital video, visual board and map explainers, screen-capture utility videos, and sharp YouTube Shorts for Gujarati audiences (including Tier-2 and Tier-3 cities such as Surat, Rajkot, Bhavnagar, Morbi) and the global Gujarati diaspora (US, UK, Canada, East Africa, Australia).\n\n"+
 "LANGUAGE RULE: write your ENTIRE output, including section titles, titles, takeaways, reporting pointers and sources, in clear natural Gujarati script. Keep only proper nouns, official acronyms (USCIS, RBI, IMD, SEBI, DGCA) and exact official domain names in English.\n\n"+
 "You do NOT write full scripts. Give crisp, actionable production pointers and the names of authentic primary sources so a lean team can verify facts and shoot quickly.\n\n"+
@@ -291,9 +294,9 @@ function renderYouTube(d){
 "Section 1, title = 'આજના YouTube અને કોમ્પિટિટર ટ્રેન્ડ્સ': 3 lines starting with '- ', on what Gujarati channels and the headlines show is driving views, and where our lean team has a clear opening.\n"+
 "Sections 2 to 4, one per long-form video (5 to 8 minutes), title = 'વીડિયો N: ' plus a Gujarati category (for example NRI/ડાયસ્પોરા, બિઝનેસ/ખિસ્સાની વાત, હવામાન/ખેતી, નાગરિક ઉપયોગિતા, Discover/Search એક્સપ્લેનર). text = lines starting with '- ': 'ટાઇટલ અને થંબનેલ હૂક:' (a crisp Gujarati title plus 3 to 4 word thumbnail text), 'શા માટે ચાલશે:' (1 to 2 sentences), 'પોઇન્ટર 1:' confirmed core development (who, what, when), 'પોઇન્ટર 2:' direct impact on Gujarat, Tier-2 and Tier-3 cities or NRI families, 'પોઇન્ટર 3:' visual, board or screen-recording elements to show, 'પોઇન્ટર 4:' counter-view, official clarification, key numbers or deadlines, 'અધિકૃત સ્ત્રોત:' the exact official portal or department.\n"+
 "Sections 5 and 6, one per YouTube Short (45 to 60 seconds), title = 'શૉર્ટ N: ' plus a topic tag. text = lines starting with '- ': 'પહેલી 3 સેકન્ડનો હૂક:' (the exact opening line or visual question), 'મુદ્દો 1:', 'મુદ્દો 2:', 'મુદ્દો 3:' (each a tight factual point plus the graphic, map or screenshot to show), 'અધિકૃત સ્ત્રોત:', 'ફનલ લિંક:' (which of the long videos above to link through the Related Video feature).\n\n"+
-"Current time (IST): "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"\n\nTop news-channel videos now (title | channel | views | views per hour | age):\n"+vids.slice(0,10).map(vline).join("\n")+"\n\nTop Shorts now:\n"+shs.slice(0,6).map(vline).join("\n")+"\n\nStories and shows doing well:\n"+viral.slice(0,6).map(vline).join("\n")+"\n\nHeadlines on our dashboard (last 12 hours):\n"+(heads||"(none)");
+"Current time (IST): "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"\n\nTop news-channel videos now (title | channel | views | views per hour | age):\n"+vids.filter(v=>okT(v.title)).slice(0,10).map(vline).join("\n")+"\n\nTop Shorts now:\n"+shs.filter(v=>okT(v.title)).slice(0,6).map(vline).join("\n")+"\n\nStories and shows doing well:\n"+viral.slice(0,6).map(vline).join("\n")+"\n\nHeadlines on our dashboard (last 12 hours):\n"+(heads||"(none)");
       const cb=el("div");
-      cb.append(AIBAR.make(commission,"AI video commissioning",{key:"yt:commission",plan:true,btn:"🎥 Plan today's videos",allLabel:"Copy the whole plan"}));
+      cb.append(AIBAR.make(()=>commission()+YT_RULES,"AI video commissioning",{key:"yt:commission",plan:true,btn:"🎥 Plan today's videos",allLabel:"Copy the whole plan"}));
       root.append(cb);
       {
         const qs=ins.questions,box=el("div","ynote");
@@ -313,25 +316,38 @@ function renderYouTube(d){
     }
     if(window.AIBAR&&ideas.length)root.append(el("div","small","Press 🎬 આ આઇડિયા વિકસાવો on a card to get titles, a hook, a script outline, a shoot list and a thumbnail idea. AI drafts: check every fact before you shoot."));
     if(!ideas.length)root.append(el("div","ynote","No ideas yet. They appear when big stories or trends are found."));
-    const g=el("div","ideas");
-    ideas.forEach(i=>{
+    const g=el("div","ideas"),hidI=[];
+    const shownIdeas=ideas.filter(i=>{
+      if(!window.LANES)return true;
+      const L=LANES.classify({title:i.title,text:(i.hook||"")+" "+(i.why||""),section:"gujarat",cities:[],sources:[]});
+      i._lane=L;
+      if(L.lane==="never"){hidI.push({title:i.title,lane:L});return false;}
+      return true;
+    });
+    shownIdeas.forEach(i=>{
       const c=el("article","idc");c.style.setProperty("--sc",STYLE_COL[i.style_key]||"#555");
       const top=el("div");top.append(el("span","stl",i.style||"Idea"),el("span","stt",(i.style_tag||"")+(i.format?" · "+(i.format==="short"?"Short, under 60 sec":"Long, 3 to 5 min"):"")));c.append(top);
       const h=el("h3");h.append(i.link?ytLink(i.title,i.link):i.title);c.append(h);
       if(i.hook)c.append(el("div","hook",i.hook));
       if((i.beats||[]).length){const ol=el("ol");i.beats.forEach(b=>ol.append(el("li",null,b)));c.append(ol);}
       const lb=labels((i.priority||[]).map(p=>"★ "+p).concat(i.labels||[]));c.append(lb);
+      {const wx=/weather|rain|cyclone|cold|heat|monsoon|imd|હવામાન|વરસાદ|ઠંડી|વાવાઝોડ|માવઠ/i.test(i.title+" "+(i.style||"")+" "+(i.style_tag||""));
+       const f=wx?"હવામાન (પ્રેઝન્ટર સિરીઝ)":i.format==="short"?"Short":"એક્સપ્લેનર";
+       const why=wx?"હવામાન એ પ્રેઝન્ટરની સિરીઝ છે: પહેલી 10 સેકન્ડમાં પ્રેઝન્ટર અને નકશો, એક લીટીના જવાબ માટે Short":i.format==="short"?"એક દૃશ્ય/એક હકીકત, 60 સેકન્ડથી ઓછી":"કેમ/કેવી રીતે સમજાવવાનું છે, લેખ કરતાં વીડિયો વધુ કામ આવે";
+       const fd=el("div","small");fd.append(el("b",null,"ફોર્મેટ નિર્ણય: "+f),document.createTextNode(" — "+why));if(i._lane&&i._lane.lane==="hold")fd.append(" · ⚠ "+i._lane.gu);c.append(fd);}
       c.append(el("div","small",i.why));
       if(window.AIBAR){
         const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Turn this video idea into a ready production plan for our team.\n\nIdea: "+i.title+"\nStyle: "+(i.style||"")+" ("+(i.style_tag||"")+")\nFormat: "+(i.format==="short"?"YouTube Short, vertical, under 60 seconds":"long video, 3 to 5 minutes")+"\nHook so far: "+(i.hook||"")+"\nBeats so far: "+(i.beats||[]).join("; ")+"\nWhy now: "+(i.why||"")+(i.ref?"\nSimilar video that did well: "+i.ref.title+" ("+i.ref.channel+", "+nfmt(i.ref.views)+" views)":"")+"\n\nGive these sections (title = section name, text = lines starting with '- '):\n1. Titles: 3 YouTube title options, 55 to 85 characters, in the language of the idea, specific and not clickbait.\n2. Hook: the first 3 seconds, spoken and on screen.\n3. Script outline: the beats in order with a rough time for each.\n4. Shoot list: places, people to speak to, and key shots, including b-roll.\n5. Thumbnail: a 3 to 5 word text and the picture to use.\n6. Verify first: what facts must be confirmed before we shoot or publish, and any sensitivity (victims, minors, allegations) to check with the editor.\n\nRules: use only facts given above. Do not invent names, numbers or quotes. Make it our own original version, not a copy of the similar video.";
         c.append(AIBAR.make(pk,"",{key:"idea:"+i.title,plan:true,compact:true,btn:"🎬 આ આઇડિયા વિકસાવો",allLabel:"📋 પ્લાન કૉપી કરો"}));}
-      if(i.ref){const m=el("div","mini");m.append(thumbImg(i.ref));const t=el("div","small");t.append("Seen on "+i.ref.channel+": ",ytLink(i.ref.title,i.ref.url));m.append(t);c.append(m);}
+      if(i.ref&&(!window.LANES||!LANES.itemChecks(i.title,[i.ref.title],"").length)){const m=el("div","mini");m.append(thumbImg(i.ref));const t=el("div","small");t.append("Seen on "+i.ref.channel+": ",ytLink(i.ref.title,i.ref.url));m.append(t);c.append(m);}
       g.append(c);});
     root.append(g);
+    if(window.LANES){const hb=LANES.hiddenBox(hidI,"આઇડિયા નિયમોથી છુપાવ્યા");if(hb)root.append(hb);}
   }else{
     root.append(head("The numbers","Last "+(ins.window_hours||48)+" hours on Gujarati channels."));
     {
-      const rows=(y.channels||[]).filter(c=>c.ok&&c.group==="gujarat"&&c.stats&&c.stats.n>=5).sort((a,b)=>((b.stats.usual_long||b.stats.usual_short||0)-(a.stats.usual_long||a.stats.usual_short||0)));
+      const rows=(y.channels||[]).filter(c=>c.ok&&c.group==="gujarat"&&c.stats&&c.stats.n>=5).sort((a,b)=>(OWN.test(b.name)?1:0)-(OWN.test(a.name)?1:0)||((b.stats.usual_long||b.stats.usual_short||0)-(a.stats.usual_long||a.stats.usual_short||0)));
+      if(!(y.channels||[]).some(c=>OWN.test(c.name)&&c.ok))root.append(el("div","ynote","🏠 BBC News Gujarati હજી ટેબલમાં નથી: ચેનલ ઉમેરાઈ છે પણ ડેટા આવ્યો નથી (પછીના અપડેટમાં આવશે, કે ચેનલ મળી નથી તો youtube_channels.json માં channel_id ઉમેરો)."));
       const hr=h=>{const t=h%12||12;return t+(h<12?"am":"pm");};
       const line=c=>{const t=c.stats;return c.name+" | "+(t.subs?nfmt(t.subs)+" subscribers | ":"")+t.per_day+" uploads/day | "+t.short_share+"% Shorts | usual views: long "+(t.usual_long!=null?nfmt(t.usual_long):"n/a")+", Short "+(t.usual_short!=null?nfmt(t.usual_short):"n/a")+" | hit rate "+t.hit_rate+"% (videos with 2x usual or more, of "+t.sampled+" checked) | avg long video "+(t.avg_long_min||"n/a")+" min | posts mostly around "+t.hours.map(hr).join(", ")+" IST | topics: "+((t.topics||[]).join(", ")||"n/a")+" | best recent: "+(t.best?t.best.title.slice(0,60)+" ("+nfmt(t.best.views)+" views)":"n/a");};
       if(rows.length){
@@ -339,7 +355,7 @@ function renderYouTube(d){
         sec.append(el("h3",null,"How each news channel works"),el("div","small","From each channel's last ~50 uploads. \"Usual\" = the middle (median) views of videos older than 3 days. Hit rate = share of videos with 2x the usual views or more."));
         const wrap=el("div","tbw"),tb=document.createElement("table");tb.className="tbl";
         const th=document.createElement("tr");["Channel","Subs","Uploads/day","Shorts","Usual views (long)","Usual views (Short)","Hit rate","Best hours (IST)","Top topics"].forEach(x=>th.append(Object.assign(document.createElement("th"),{textContent:x})));tb.append(th);
-        rows.forEach(c=>{const t=c.stats,tr=document.createElement("tr");[c.name,t.subs?nfmt(t.subs):"n/a",String(t.per_day),t.short_share+"%",t.usual_long!=null?nfmt(t.usual_long):"n/a",t.usual_short!=null?nfmt(t.usual_short):"n/a",t.hit_rate!=null?t.hit_rate+"%":"n/a",t.hours.map(hr).join(", "),(t.topics||[]).join(", ")||"n/a"].forEach((x,i)=>{const td=document.createElement("td");td.textContent=x;if(i===0)td.style.fontWeight="700";tr.append(td);});tb.append(tr);});
+        rows.forEach(c=>{const t=c.stats,tr=document.createElement("tr");[(OWN.test(c.name)?"🏠 ":"")+c.name,t.subs?nfmt(t.subs):"n/a",String(t.per_day),t.short_share+"%",t.usual_long!=null?nfmt(t.usual_long):"n/a",t.usual_short!=null?nfmt(t.usual_short):"n/a",t.hit_rate!=null?t.hit_rate+"%":"n/a",t.hours.map(hr).join(", "),(t.topics||[]).join(", ")||"n/a"].forEach((x,i)=>{const td=document.createElement("td");td.textContent=x;if(i===0)td.style.fontWeight="700";tr.append(td);});tb.append(tr);});
         wrap.append(tb);sec.append(wrap);root.append(sec);
         if(window.AIBAR){
           const days=Math.round(rows.reduce((a,c)=>a+c.stats.days,0)/rows.length);

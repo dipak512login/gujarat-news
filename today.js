@@ -101,43 +101,172 @@ function copyText(t,btn,done){const ok=()=>{const o=btn.textContent;btn.textCont
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,()=>{});}else{const a=document.createElement("textarea");a.value=t;document.body.append(a);a.select();try{document.execCommand("copy");ok();}catch(e){}a.remove();}}
 function cardText(it,i){return "સ્ટોરી "+(i+1)+" — "+it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,"")+"\n"+it.lines.map(l=>l.k+": "+l.v).join("\n")+(it.sources.length?"\nસ્ત્રોત: "+it.sources.map(s=>s.source+" "+s.url).join(" | "):"");}
 const STALE_H=6;   /* hours after which the morning list is marked as old, even on the same day */
+const HIDE_NO_SOURCE=false;   /* true = also hide 'AI આઇડિયા' items that have no source. Off for now: the meeting list is allowed up to 3 such pitches, each marked clearly. */
+const OLD_HIDE_H=24,OLD_WARN_H=8;   /* a source older than this is hidden / marked old */
+const EFFORT=[[1,"1 · ઝડપી અપડેટ"],[3,"3 · સામાન્ય લેખ"],[5,"5 · એક્સપ્લેનર/સર્વિસ"],[8,"8 · ફિલ્ડ/વીડિયો"]];
+const tdcss=document.createElement("style");
+tdcss.textContent=`.md-strip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14.5px}
+.md-strip input{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:8px;padding:5px 9px;background:var(--bg);color:var(--ink)}.md-strip input[type=number]{width:70px}.md-strip input[type=text]{width:150px}
+.md-strip .ok{color:#2f9e44;font-weight:700}.md-strip .bad{color:#c92a2a;font-weight:700}
+.md-warn2{background:#fff4e5;border:1px solid #f0c27b;border-radius:8px;padding:5px 10px;margin:5px 0;font-size:13.5px;color:#7a3e00}
+.md-need{margin:5px 0;font-size:14px}.md-need b{color:var(--ink)}
+.md-dec{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.md-dec input,.md-dec select{font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:8px;padding:4px 7px;background:var(--bg);color:var(--ink);max-width:100%}
+.md-dec input[type=text]{width:120px}.md-dec .why{width:100%}
+.md-b{font:inherit;font-weight:700;font-size:13.5px;border:0;border-radius:999px;padding:5px 12px;cursor:pointer;color:#fff}
+.md-b.a{background:#2f9e44}.md-b.w{background:#e8590c}.md-b.s{background:#6c7a89}.md-b.u{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.md-state{width:100%;font-size:13.5px;background:#e7f5ec;border-radius:8px;padding:5px 9px}.md-state.w{background:#fff4e5}.md-state.s{background:#eef0f3}
+.md-hint{width:100%;font-size:13px;color:#c92a2a;min-height:0}
+.md-new{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:#1971c2;border-radius:999px;padding:1px 9px}
+.md-old{display:inline-block;font-size:12px;font-weight:700;color:#7a3e00;background:#ffe8cc;border-radius:999px;padding:1px 9px}
+.wk{margin:16px 0}.wk h4{margin:10px 0 4px;font-size:15px}.wk table{border-collapse:collapse;font-size:13.5px;width:100%}.wk td,.wk th{border-top:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}.wk ul{margin:4px 0 4px 18px;padding:0;font-size:14px}.wk .none{color:var(--muted);font-size:14px}`;
+document.head.appendChild(tdcss);
+const lineOf=(it,pre)=>{const l=it.lines.find(x=>x.k.indexOf(pre)===0);return l?l.v:"";};
+function ageTxt(h){return h==null?"":(h<1?Math.round(h*60)+" મિનિટ":h<48?Math.round(h)+" કલાક":Math.round(h/24)+" દિવસ");}
+
 function renderMeeting(box){
   box.innerHTML="";box.append(el("p","md-meta","યાદી લોડ થઈ રહી છે…"));
-  fetch("meeting.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("none");return r.json();}).then(m=>{
+  fetch("meeting.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("none");return r.json();}).then(m=>drawMeeting(box,m)).catch(()=>{box.innerHTML="";const h=el("div","md-h");h.append(el("h3",null,"🗓 આજની મીટિંગ યાદી"));box.append(h,el("div","md-warn","આજની યાદી હજી તૈયાર નથી. તે રોજ સવારે 6:30 પછી આપોઆપ બને છે. થોડા સમય પછી ફરી જુઓ."));});
+}
+function drawMeeting(box,m){
     box.innerHTML="";
+    const day=DEC.istDay();
     const h=el("div","md-h");h.append(el("h3",null,"🗓 આજની મીટિંગ યાદી"));box.append(h);
-    const at=new Date(m.at),today=istDay(new Date()),mine=m.date===today;
-    box.append(el("p","md-meta","તૈયાર (prepared): "+at.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST · "+m.items.length+" સ્ટોરી · AI ડ્રાફ્ટ છે, દરેક હકીકત અને સ્ત્રોત ચકાસો. આપોઆપ બને છે, બટન દબાવવાની જરૂર નથી."));
+    const at=new Date(m.at),mine=m.date===day;
+    box.append(el("p","md-meta","તૈયાર (prepared): "+at.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true})+" IST · "+m.items.length+" સ્ટોરી · AI ની બનાવેલી, ચકાસીને વાપરો"));
     const hrs=Math.floor((Date.now()-at.getTime())/3600000),clk=at.toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",hour12:true});
-    if(!mine)box.append(el("div","md-warn","⚠ આ "+m.date+" ની જૂની યાદી છે. આજની યાદી સવારે 6:30 પછી આપોઆપ બનશે (થોડું મોડું પણ થઈ શકે)."));
-    else if(hrs>=STALE_H)box.append(el("div","md-warn","⚠ આ યાદી સવારે "+clk+" વાગ્યે બની હતી, "+hrs+" કલાક પહેલાં. તે રોજ એક જ વાર બને છે, એટલે દિવસ દરમિયાન આવેલા નવા સમાચાર તેમાં નથી. તાજા સમાચાર માટે Top News જુઓ."));
+    if(!mine)box.append(el("div","md-warn","⚠ આ "+m.date+" ની જૂની યાદી છે. આજની યાદી સવારે 6:30 પછી આપોઆપ બનશે (થોડું મોડું પણ થઈ શકે). ત્યાં સુધી જૂની સ્ટોરી ન વાપરો."));
+    else if(hrs>=STALE_H)box.append(el("div","md-warn","⚠ આ યાદી સવારે "+clk+" વાગ્યે બની હતી, "+hrs+" કલાક પહેલાં. તે રોજ એક જ વાર બને છે, તેથી નવા સમાચાર માટે ટૉપ ન્યૂઝ જુઓ."));
     if(m.cut)box.append(el("div","md-warn","AI નો જવાબ લાંબો હોવાથી થોડી સ્ટોરી ઓછી છે."));
-    let items=m.items,hid=[];
-    if(window.LANES){items=[];m.items.forEach(it=>{const hl=(it.lines.find(l=>l.k.indexOf("હેડલાઇન")===0)||{}).v||it.title,wh=(it.lines.find(l=>l.k.indexOf("કેમ")===0)||{}).v||"",k=(it.sources[0]&&it.sources[0].kind)||"";
-      const L=LANES.classify({title:hl,text:wh+" . "+it.sources.map(x=>x.title).join(" . "),section:/gujarat/i.test(k)?"gujarat":"national",cities:[],sources:it.sources.map(x=>x.source)});
-      it.lane=L;if(L.lane==="never")hid.push({title:hl,lane:L});else items.push(it);});
-      items.sort((a,b)=>LANES.RANK[a.lane.lane]-LANES.RANK[b.lane.lane]||((a.lane.low?1:0)-(b.lane.low?1:0)));}
+
+    /* checks and lanes for every item */
+    let items=[];const hid=[];
+    m.items.forEach(it=>{
+      const hl=lineOf(it,"હેડલાઇન")||it.title,wh=lineOf(it,"કેમ"),lab=it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,""),k=(it.sources[0]&&it.sources[0].kind)||"";
+      const srcT=it.sources.map(x=>x.title),hours=it.sources.map(x=>LANES.ageHours(x.age)).filter(x=>x!=null),oldest=hours.length?Math.min.apply(null,hours):null;  /* the freshest source decides */
+      const L=LANES.classify({title:hl,text:wh+" . "+srcT.join(" . "),section:/gujarat/i.test(k)?"gujarat":"national",cities:[],sources:it.sources.map(x=>x.source)},{allowSports:true});
+      it.lane=L;it.hl=hl;it.lab=lab;it.warn=LANES.itemChecks(hl,srcT,lab);it.ageH=oldest;it.nosrc=!it.sources.length;
+      if(L.lane==="never")hid.push({title:hl,lane:L});
+      else if(oldest!=null&&oldest>=OLD_HIDE_H)hid.push({title:hl,lane:{gu:"જૂનું: સ્ત્રોત "+ageTxt(oldest)+" જૂનો છે. તાજો પેગ (નવો વિકાસ) હોય તો જ આજની યાદીમાં",en:"Stale: the freshest source is "+ageTxt(oldest)+" old; needs a fresh peg"}});
+      else if(HIDE_NO_SOURCE&&it.nosrc)hid.push({title:hl,lane:{gu:"સ્ત્રોત નથી",en:"No source"}});
+      else items.push(it);
+    });
+    items.sort((a,b)=>LANES.RANK[a.lane.lane]-LANES.RANK[b.lane.lane]||((a.lane.low?1:0)-(b.lane.low?1:0)));
+    /* what is new since the first time this list was opened today */
+    let seen=null;try{seen=JSON.parse(localStorage.getItem("gn.seen."+m.date)||"null");}catch(e){}
+    if(!seen){seen=items.map(x=>x.hl);try{localStorage.setItem("gn.seen."+m.date,JSON.stringify(seen));}catch(e){}}
+
+    /* top strip: editor name, capacity, committed points, next deadline, unassigned */
+    const strip=el("div","md-strip"),nm=document.createElement("input");nm.type="text";nm.placeholder="તમારું નામ";nm.value=DEC.who();nm.setAttribute("aria-label","સંપાદકનું નામ");
+    nm.onchange=()=>{DEC.setWho(nm.value);};
+    const cap=document.createElement("input");cap.type="number";cap.min="0";cap.max="99";cap.value=DEC.capacity()||"";cap.placeholder="0";cap.setAttribute("aria-label","આજની ક્ષમતા પૉઇન્ટ");
+    cap.onchange=()=>{DEC.setCapacity(cap.value);drawMeeting(box,m);};
+    const sum=el("span");
+    const cm=DEC.committed(),open=items.filter(x=>!DEC.last(x.hl,"today")).length,limit=DEC.capacity();
+    sum.append("નક્કી: ",el("b",null,String(cm.points)+(limit?" / "+limit:"")+" પૉઇન્ટ")," · સોંપેલી "+cm.count+" · હજી નક્કી નથી "+open);
+    if(limit&&cm.points>limit)sum.append(" ",el("span","bad","⚠ ક્ષમતા કરતાં વધુ: કઈ સ્ટોરી મોડી કે રદ?"));
+    else if(limit)sum.append(" ",el("span","ok","✓ ક્ષમતામાં"));
+    const l1=el("label",null,"સંપાદક: "),l2=el("label",null,"આજની ક્ષમતા (પૉઇન્ટ): ");l1.append(nm);l2.append(cap);
+    const dls=DEC.all().filter(r=>r.day===day&&r.kind==="today"&&r.act==="assign"&&r.deadline).map(r=>r.deadline).sort();
+    strip.append(l1,l2,sum);if(dls.length)strip.append(el("span",null,"આગલી ડેડલાઇન: "+dls[0]));
+    box.append(strip);
     const all=el("button","md-copy md-all","📋 આખી યાદી કૉપી કરો");all.type="button";all.onclick=()=>copyText(items.map(cardText).join("\n\n"),all);box.append(all);
     const grid=el("div","md-grid");box.append(grid);
     items.forEach((it,i)=>{
       const c=el("div","md-c"+(it.ai_idea?" idea":"")),top=el("div","md-top");
-      top.append(el("span","md-n",String(i+1)),el("span","md-tag",it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,"")));if(it.ai_idea)top.append(el("span","md-idea","AI આઇડિયા"));if(it.lane)top.append(LANES.chip(it.lane));c.append(top);if(it.lane)c.append(LANES.whyLine(it.lane));
+      top.append(el("span","md-n",String(i+1)),el("span","md-tag",it.lab));if(it.ai_idea)top.append(el("span","md-idea","AI આઇડિયા"));
+      top.append(LANES.chip(it.lane));
+      if(seen.indexOf(it.hl)<0)top.append(el("span","md-new","🆕 સવારની યાદી પછી"));
+      if(it.ageH!=null&&it.ageH>=OLD_WARN_H)top.append(el("span","md-old","જૂનું: "+ageTxt(it.ageH)));
+      c.append(top,LANES.whyLine(it.lane));
+      it.warn.forEach(w=>c.append(el("div","md-warn2","⚠ "+w)));
+      if(it.nosrc)c.append(el("div","md-warn2","સ્ત્રોત નથી: આ AI નો આઇડિયા છે, ચકાસ્યા વગર ન વાપરો"));
       const det=document.createElement("details");det.className="md-det";det.append(el("summary",null,"એંગલ, ચકાસણી, ફોર્મેટ"));let nd=0;
       it.lines.forEach(l=>{
         if(l.k.indexOf("હેડલાઇન")===0){const p=el("div","md-hl",l.v),sm=el("small",null," · "+glen(l.v)+" અક્ષર");sm.title="હેડલાઇનમાં કુલ અક્ષર (મૂળાક્ષર) ની સંખ્યા";p.append(sm);c.append(p);}
         else if(l.k.indexOf("આધાર")===0){return;}
-        else{const p=el("div","md-l");p.append(el("b",null,l.k+": "),document.createTextNode(l.v));if(l.k.indexOf("કેમ")===0)c.append(p);else{det.append(p);nd++;}}
+        else{const p=el("div","md-l");p.append(el("b",null,l.k+": "),document.createTextNode(l.v));if(/^(કેમ|કોને|પ્રયાસ)/.test(l.k))c.append(p);else{det.append(p);nd++;}}
       });
+      const nx=lineOf(it,"ચકાસવું");if(nx){const nd0=el("div","md-need");nd0.append(el("b",null,"આગળનું પગલું: "),document.createTextNode(nx));c.append(nd0);}
       if(nd)c.append(det);
       const row=el("div","md-row"),sr=el("div","md-src");
       if(it.sources.length){it.sources.slice(0,2).forEach(s=>{const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=s.source+" · "+s.age;a.title=s.title;a.style.marginRight="8px";sr.append(a);});}
       else sr.append(document.createTextNode("સ્ત્રોત નથી, ચકાસો"));
       const b=el("button","md-copy","📋 કૉપી");b.type="button";b.onclick=()=>copyText(cardText(it,i),b);
       row.append(sr,b);c.append(row);
+      c.append(decisionBox(it,()=>drawMeeting(box,m)));
       grid.append(c);
     });
-    if(window.LANES&&hid.length){const hb=LANES.hiddenBox(hid,"સ્ટોરી નિયમોથી છુપાવી");if(hb)box.append(hb);}
-  }).catch(()=>{box.innerHTML="";const h=el("div","md-h");h.append(el("h3",null,"🗓 આજની મીટિંગ યાદી"));box.append(h,el("div","md-warn","આજની યાદી હજી તૈયાર નથી. તે રોજ સવારે 6:30 પછી આપોઆપ બને છે. થોડી વાર પછી પેજ રિફ્રેશ કરો."));});
+    const hb=LANES.hiddenBox(hid,"સ્ટોરી નિયમોથી છુપાવી");if(hb)box.append(hb);
+    box.append(weeklyReview());
+}
+
+/* assign / watch / skip, one tap each, with the editor's name and a reason; every click goes to the log */
+function decisionBox(it,redraw){
+  const d=el("div","md-dec"),prev=DEC.last(it.hl,"today");
+  const mk=(cls,txt,fn)=>{const b=el("button","md-b "+cls,txt);b.type="button";b.onclick=fn;return b;};
+  if(prev&&prev.act!=="undo"){
+    const st=el("div","md-state "+(prev.act==="assign"?"":prev.act==="watch"?"w":"s"));
+    st.textContent=(prev.act==="assign"?"✅ સોંપ્યું: "+(prev.owner||"")+(prev.deadline?" · "+prev.deadline:"")+" · પૉઇન્ટ "+(prev.points||0)
+      :prev.act==="watch"?"👁 વૉચ: "+DEC.reasonText(prev.reason):"⏭ સ્કિપ: "+DEC.reasonText(prev.reason))+" · "+(prev.who||"?")+" · "+DEC.istTime(prev.t)+(prev.displaces?" · મોડી/રદ: "+prev.displaces:"");
+    d.append(st);
+    if(prev.act==="assign"){
+      const lk=document.createElement("input");lk.type="text";lk.placeholder="પ્રકાશિત લિંક (પછી ભરો)";lk.style.width="180px";lk.value=prev.link||"";
+      lk.onchange=()=>{if(lk.value.trim())DEC.log({kind:"today",act:"published",title:it.hl,link:lk.value.trim(),owner:prev.owner});};
+      d.append(lk);
+    }
+    d.append(mk("u","↩ પાછું લો",()=>{DEC.log({kind:"today",act:"undo",title:it.hl});redraw();}));
+    return d;
+  }
+  const owner=document.createElement("input");owner.type="text";owner.placeholder="માલિક (રિપોર્ટર)";owner.value=localStorage.getItem("gn.lastowner")||"";owner.setAttribute("aria-label","માલિક");
+  const dl=document.createElement("input");dl.type="time";dl.setAttribute("aria-label","ડેડલાઇન");
+  const ef=document.createElement("select");ef.setAttribute("aria-label","પ્રયાસ પૉઇન્ટ");EFFORT.forEach(e=>{const o=document.createElement("option");o.value=e[0];o.textContent=e[1];if(e[0]===3)o.selected=true;ef.append(o);});
+  const why=document.createElement("select");why.className="why";why.setAttribute("aria-label","કારણ");
+  const o0=document.createElement("option");o0.value="";o0.textContent="કારણ (સ્કિપ/વૉચ માટે જરૂરી)";why.append(o0);
+  DEC.SKIP_REASONS.concat([["stale","જૂનું"]]).forEach(r=>{const o=document.createElement("option");o.value=r[0];o.textContent=r[1];why.append(o);});
+  const dis=document.createElement("input");dis.type="text";dis.className="why";dis.placeholder="ક્ષમતા ભરાઈ ગઈ: કઈ સ્ટોરી મોડી કે રદ થશે?";dis.style.display="none";
+  const hint=el("div","md-hint");
+  const need=()=>{if(!DEC.who()){hint.textContent="પહેલાં ઉપર 'સંપાદક' માં તમારું નામ લખો.";return false;}return true;};
+  const common=()=>({kind:"today",title:it.hl,lane:it.lane.lane,src:(it.sources[0]&&it.sources[0].title)||"",link:(it.sources[0]&&it.sources[0].url)||""});
+  const assign=mk("a","✅ સોંપો",()=>{
+    hint.textContent="";if(!need())return;
+    if(!owner.value.trim()){hint.textContent="માલિકનું નામ લખો.";return;}
+    const pts=+ef.value,cm=DEC.committed(),limit=DEC.capacity();
+    if(limit&&cm.points+pts>limit&&!dis.value.trim()){dis.style.display="";hint.textContent="ક્ષમતા કરતાં વધી જશે. કઈ સ્ટોરી મોડી કે રદ થશે તે લખો, પછી ફરી દબાવો.";dis.focus();return;}
+    try{localStorage.setItem("gn.lastowner",owner.value.trim());}catch(e){}
+    DEC.log(Object.assign(common(),{act:"assign",owner:owner.value.trim(),deadline:dl.value,points:pts,displaces:dis.value.trim()}));redraw();});
+  const reasoned=(act)=>()=>{hint.textContent="";if(!need())return;if(!why.value){hint.textContent="સ્કિપ/વૉચ માટે કારણ પસંદ કરો.";return;}
+    DEC.log(Object.assign(common(),{act:act,reason:why.value,reasonText:DEC.reasonText(why.value)}));redraw();};
+  d.append(owner,dl,ef,assign,mk("w","👁 વૉચ",reasoned("watch")),mk("s","⏭ સ્કિપ",reasoned("skip")),why,dis,hint);
+  return d;
+}
+
+/* weekly review from the local log: decisions, reasons, misses. No result is claimed without real data. */
+function weeklyReview(){
+  const det=document.createElement("details");det.className="wk lane-hidden";
+  const sm=document.createElement("summary");sm.textContent="📊 સાપ્તાહિક સમીક્ષા (આ બ્રાઉઝરમાં લખાયેલા નિર્ણયોમાંથી)";det.append(sm);
+  const since=Date.now()-7*86400000,rows=DEC.all().filter(r=>new Date(r.t).getTime()>=since&&r.kind==="today"&&r.act!=="undo"&&r.act!=="published");
+  if(!rows.length){det.append(el("p","none","હજી કોઈ નિર્ણય નોંધાયો નથી. સ્ટોરી પર સોંપો / વૉચ / સ્કિપ દબાવો, પછી અહીં સમીક્ષા દેખાશે."));return det;}
+  const cnt={};rows.forEach(r=>{cnt[r.act]=(cnt[r.act]||0)+1;});
+  det.append(el("p",null,"છેલ્લા 7 દિવસ: સોંપી "+(cnt.assign||0)+" · વૉચ "+(cnt.watch||0)+" · સ્કિપ "+(cnt.skip||0)));
+  const why={};rows.filter(r=>r.act!=="assign").forEach(r=>{const k=r.reasonText||r.reason||"?";why[k]=(why[k]||0)+1;});
+  if(Object.keys(why).length){det.append(el("h4",null,"સ્કિપ/વૉચ ના કારણો"));const ul=el("ul");Object.entries(why).sort((a,b)=>b[1]-a[1]).forEach(([k,v])=>ul.append(el("li",null,k+": "+v)));det.append(ul);}
+  /* skipped or watched, yet many outlets now carry it */
+  const big=[];const cl=(typeof state!=="undefined"&&state.data&&state.data.clusters)||[];
+  rows.filter(r=>r.act==="skip"||r.act==="watch").forEach(r=>{
+    const f=cl.find(c=>c.items.length>=6&&LANES.similar(r.src||r.title,c.title));
+    if(f&&!big.some(b=>b.t===r.title))big.push({t:r.title,n:f.items.length});
+  });
+  det.append(el("h4",null,"સ્કિપ/વૉચ પછી મોટી બનેલી (હાલ 6+ આઉટલેટ)"));
+  if(big.length){const ul=el("ul");big.forEach(b=>ul.append(el("li",null,b.t+" · "+b.n+" આઉટલેટ")));det.append(ul);}else det.append(el("p","none","હાલના ડેટામાં એવી કોઈ સ્ટોરી નથી."));
+  /* assigned even though our own rules said hold or PR */
+  const slip=rows.filter(r=>r.act==="assign"&&(r.lane==="hold"||r.lane==="never"));
+  det.append(el("h4",null,"નિયમ મુજબ 'હોલ્ડ/બતાવશો નહીં' છતાં સોંપેલી"));
+  if(slip.length){const ul=el("ul");slip.forEach(r=>ul.append(el("li",null,r.title+" · "+(r.who||"?"))));det.append(ul);}else det.append(el("p","none","કોઈ નહીં."));
+  det.append(el("h4",null,"પરિણામ"));
+  det.append(el("p","none","કઈ સ્ટોરી ચાલી અને કઈ નહીં તે કહેવા માટે Search Console / YouTube Analytics નો ડેટા જોઈએ, તે હજી જોડાયેલો નથી. તેથી કોઈ પરિણામ દાવો કરતા નથી. પ્રકાશિત લિંક સાચવાય છે જેથી પછી જોડી શકાય."));
+  const btn=el("button","md-copy","📋 આખો લોગ કૉપી કરો (ટેબલ)");btn.type="button";btn.onclick=()=>copyText(DEC.table(),btn);det.append(btn);
+  return det;
 }
 function render1(){
   const page=$("page");page.innerHTML="";
