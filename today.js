@@ -156,20 +156,6 @@ function drawMeeting(box,m){
     let seen=null;try{seen=JSON.parse(localStorage.getItem("gn.seen."+m.date)||"null");}catch(e){}
     if(!seen){seen=items.map(x=>x.hl);try{localStorage.setItem("gn.seen."+m.date,JSON.stringify(seen));}catch(e){}}
 
-    /* top strip: editor name, capacity, committed points, next deadline, unassigned */
-    const strip=el("div","md-strip"),nm=document.createElement("input");nm.type="text";nm.placeholder="તમારું નામ";nm.value=DEC.who();nm.setAttribute("aria-label","સંપાદકનું નામ");
-    nm.onchange=()=>{DEC.setWho(nm.value);};
-    const cap=document.createElement("input");cap.type="number";cap.min="0";cap.max="99";cap.value=DEC.capacity()||"";cap.placeholder="0";cap.setAttribute("aria-label","આજની ક્ષમતા પૉઇન્ટ");
-    cap.onchange=()=>{DEC.setCapacity(cap.value);drawMeeting(box,m);};
-    const sum=el("span");
-    const cm=DEC.committed(),open=items.filter(x=>!DEC.last(x.hl,"today")).length,limit=DEC.capacity();
-    sum.append("નક્કી: ",el("b",null,String(cm.points)+(limit?" / "+limit:"")+" પૉઇન્ટ")," · સોંપેલી "+cm.count+" · હજી નક્કી નથી "+open);
-    if(limit&&cm.points>limit)sum.append(" ",el("span","bad","⚠ ક્ષમતા કરતાં વધુ: કઈ સ્ટોરી મોડી કે રદ?"));
-    else if(limit)sum.append(" ",el("span","ok","✓ ક્ષમતામાં"));
-    const l1=el("label",null,"સંપાદક: "),l2=el("label",null,"આજની ક્ષમતા (પૉઇન્ટ): ");l1.append(nm);l2.append(cap);
-    const dls=DEC.all().filter(r=>r.day===day&&r.kind==="today"&&r.act==="assign"&&r.deadline).map(r=>r.deadline).sort();
-    strip.append(l1,l2,sum);if(dls.length)strip.append(el("span",null,"આગલી ડેડલાઇન: "+dls[0]));
-    box.append(strip);
     const all=el("button","md-copy md-all","📋 આખી યાદી કૉપી કરો");all.type="button";all.onclick=()=>copyText(items.map(cardText).join("\n\n"),all);box.append(all);
     const grid=el("div","md-grid");box.append(grid);
     items.forEach((it,i)=>{
@@ -197,8 +183,6 @@ function drawMeeting(box,m){
       c.append(decisionBox(it,()=>drawMeeting(box,m)));
       grid.append(c);
     });
-    const hb=LANES.hiddenBox(hid,"સ્ટોરી નિયમોથી છુપાવી");if(hb)box.append(hb);
-    box.append(weeklyReview());
 }
 
 /* assign / watch / skip, one tap each, with the editor's name and a reason; every click goes to the log */
@@ -226,7 +210,7 @@ function decisionBox(it,redraw){
   DEC.SKIP_REASONS.concat([["stale","જૂનું"]]).forEach(r=>{const o=document.createElement("option");o.value=r[0];o.textContent=r[1];why.append(o);});
   const dis=document.createElement("input");dis.type="text";dis.className="why";dis.placeholder="ક્ષમતા ભરાઈ ગઈ: કઈ સ્ટોરી મોડી કે રદ થશે?";dis.style.display="none";
   const hint=el("div","md-hint");
-  const need=()=>{if(!DEC.who()){hint.textContent="પહેલાં ઉપર 'સંપાદક' માં તમારું નામ લખો.";return false;}return true;};
+  const need=()=>true;
   const common=()=>({kind:"today",title:it.hl,lane:it.lane.lane,src:(it.sources[0]&&it.sources[0].title)||"",link:(it.sources[0]&&it.sources[0].url)||""});
   const assign=mk("a","✅ સોંપો",()=>{
     hint.textContent="";if(!need())return;
@@ -286,8 +270,7 @@ function render1(){
     more.append(mb);
   }
   root.append(more);
-  const n=el("div","td-note");n.innerHTML="<b>How to use this.</b> The AI sees the headlines from the last 12 hours on this dashboard and your time slot. It cannot see Google Trends or earlier pitches, so check Trends yourself and skip a pitch your team already ran. Every fact, figure and source must be checked by the reporter. Do not publish AI text as it is. Follow newsroom policy on unpublished material.";
-  root.append(n);page.append(root);
+  page.append(root);
 }
 const nav=document.querySelector("nav.views"),btn=document.createElement("button");
 btn.className="view";btn.setAttribute("role","tab");btn.id="v-today";btn.setAttribute("aria-selected","false");btn.textContent="Today's stories";

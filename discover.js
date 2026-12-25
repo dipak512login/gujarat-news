@@ -87,14 +87,14 @@ function checklist(x){
 function skipBox(x,kind,after){
   const d=el("div","md-dec"),mk=(cls,t,fn)=>{const b=el("button","md-b "+cls,t);b.type="button";b.onclick=fn;return b;};
   const prev=DEC.last(x.title,"discover");
-  if(prev){d.append(el("div","md-state "+(prev.act==="made"?"":"s"),(prev.act==="made"?"✍ બનાવીશું":prev.act==="refresh_ready"?"♻ તાજું કરવા યોગ્ય":"⏭ સ્કિપ: "+(prev.reasonText||""))+" · "+(prev.who||"?")+" · "+DEC.istTime(prev.t)));
+  if(prev){d.append(el("div","md-state "+(prev.act==="made"?"":"s"),(prev.act==="made"?"✍ Will write":prev.act==="refresh_ready"?"♻ તાજું કરવા યોગ્ય":"⏭ સ્કિપ: "+(prev.reasonText||""))+" · "+(prev.who||"?")+" · "+DEC.istTime(prev.t)));
     d.append(mk("u","↩ પાછું લો",()=>{DEC.log({kind:"discover",act:"undo",title:x.title});after();}));return d;}
   const why=document.createElement("select");const o0=document.createElement("option");o0.value="";o0.textContent="સ્કિપ માટે કારણ";why.append(o0);
   DEC.SKIP_REASONS.forEach(r=>{const o=document.createElement("option");o.value=r[0];o.textContent=r[1];why.append(o);});
   const hint=el("div","md-hint");
-  const need=()=>{if(!DEC.who()){hint.textContent="પહેલાં Today's stories ટૅબમાં 'સંપાદક' માં તમારું નામ લખો.";return false;}return true;};
-  d.append(mk("a","✍ બનાવીશું",()=>{hint.textContent="";if(!need())return;DEC.log({kind:"discover",act:"made",title:x.title,lane:x.lane?x.lane.lane:"",link:x.link||x.url||"",queue:kind});after();}),
-    mk("s","⏭ સ્કિપ",()=>{hint.textContent="";if(!need())return;if(!why.value){hint.textContent="કારણ પસંદ કરો.";return;}DEC.log({kind:"discover",act:"skip",title:x.title,lane:x.lane?x.lane.lane:"",reason:why.value,reasonText:DEC.reasonText(why.value),queue:kind});after();}),why,hint);
+  const need=()=>true;
+  d.append(mk("a","✍ Will write",()=>{hint.textContent="";if(!need())return;DEC.log({kind:"discover",act:"made",title:x.title,lane:x.lane?x.lane.lane:"",link:x.link||x.url||"",queue:kind});after();}),
+    mk("s","⏭ Skip",()=>{hint.textContent="";if(!need())return;if(!why.value){hint.textContent="કારણ પસંદ કરો.";return;}DEC.log({kind:"discover",act:"skip",title:x.title,lane:x.lane?x.lane.lane:"",reason:why.value,reasonText:DEC.reasonText(why.value),queue:kind});after();}),why,hint);
   return d;
 }
 /* queues 2 and 3 use our own latest articles (from the Site audit feed) */
@@ -126,9 +126,9 @@ function renderOwn(root,q){
   });
 }
 function renderPicks(root){
-  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","ત્રણ કતાર, કોઈ સ્કોર નથી. ✍ નવું લખો = આજની સ્ટોરી જે Discover માટે લખી શકાય. 🛠 સુધારો = અમારા ચાલુ/આયોજિત લેખ. ♻ જૂનું તાજું કરો = જૂના લેખમાં સાચી નવી માહિતી."));
+  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Three queues, no scores. ✍ Write new = today's stories we can write for Discover. 🛠 Fix = our live or planned articles. ♻ Refresh old = an old article with real new information."));
   const qs=el("div","dsc-tabs");
-  [["write","✍ નવું લખો"],["opt","🛠 ચાલુ/આયોજિત સુધારો"],["old","♻ જૂનું તાજું કરો"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(dQueue===k));b.onclick=()=>{dQueue=k;render();};qs.append(b);});
+  [["write","✍ Write new"],["opt","🛠 Fix live / planned"],["old","♻ Refresh old"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(dQueue===k));b.onclick=()=>{dQueue=k;render();};qs.append(b);});
   root.append(qs);
   if(dQueue!=="write"){renderOwn(root,dQueue);return;}
   renderWrite(root);
