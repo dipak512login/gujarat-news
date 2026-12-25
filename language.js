@@ -49,12 +49,9 @@ function quick(copy,src){
     let m;
     if((m=s.match(/(\S{2,})\s+\1(?=\s|[,.।!?]|$)/)))push("Quick checks",n,m[0],"એ જ શબ્દ બે વાર લખાયો છે.");
     if((m=s.match(/\S*\s+[,.।!?;:]\S*/)))push("Quick checks",n,m[0].trim(),"વિરામચિહ્ન પહેલાં ખાલી જગ્યા છે.");
-    if(/[“”"]/.test(s)){const q=(s.match(/[“”]/g)||[]),d=(s.match(/"/g)||[]).length;const o=(s.match(/“/g)||[]).length,c=(s.match(/”/g)||[]).length;if(o!==c||d%2)push("Quick checks",n,s.slice(0,60),"અવતરણ ચિહ્ન ખૂલ્યું છે પણ બંધ થયું નથી (કે ઊલટું).");}
-    if(hasGu(s)){const lat=(s.match(/\b[A-Za-z][A-Za-z.\-]{2,}\b/g)||[]).filter(w=>!/^(BBC|UK|USA|IPL|GST|PM|CM|GPSC|GSSSB|TET|TAT|ATM|PAN|OTP|FIR|CCTV|WhatsApp|Facebook|Instagram|YouTube)$/i.test(w));
-      if(lat.length)push("Quick checks",n,lat.slice(0,4).join(", "),"ગુજરાતી વાક્યમાં અંગ્રેજી શબ્દ બાકી છે. જાણી જોઈને ન હોય તો ગુજરાતી લિપિમાં લખો.");}
   });
+  {const o=(copy.match(/“/g)||[]).length,c=(copy.match(/”/g)||[]).length,d=(copy.match(/"/g)||[]).length;if(o!==c||d%2)push("Quick checks",0,"અવતરણ ચિહ્ન","આખા લખાણમાં અવતરણ ચિહ્નની જોડી પૂરી નથી (ખૂલ્યા અને બંધ થયા ની સંખ્યા અલગ છે).");}
   if(/[૦-૯]/.test(copy)&&/\d/.test(copy.replace(/[૦-૯]/g,"")))push("Quick checks",0,"ગુજરાતી અને અંગ્રેજી આંકડા ભેગા","આખા લખાણમાં એક જ પ્રકારના આંકડા રાખો (ગુજરાતી કે અંગ્રેજી).");
-  if(/ {2,}/.test(copy.replace(/\n/g," ")))push("Quick checks",0,"બેવડી ખાલી જગ્યા","લખાણમાં એક કરતાં વધુ ખાલી જગ્યા ઉપરાઉપરી છે.");
   const sn=ndig(String(src||"")).replace(/(\d),(?=\d)/g,"$1");
   if(src&&src.trim().length>30){
     const have=new Set((sn.match(/\d+(?:\.\d+)?/g)||[]).map(x=>x.replace(/^0+(?=\d)/,"")));
