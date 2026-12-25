@@ -76,13 +76,13 @@ function meetingFeed(){
 function meetingPrompt(){
   const f=meetingFeed(),now=Date.now();
   const sec={gujarat:"Gujarat",national:"National",business:"Business"};
-  const nl=x=>{const c=x.c,dm=DM[c.title];return "- N"+(f.news.indexOf(x)+1)+" | ["+sec[c.section]+(c.topics&&c.topics.length?"/"+c.topics.slice(0,2).join(","):"")+"] "+c.items[0].title.slice(0,115)+" | "+c.items.length+" outlets | "+Math.max(0,Math.round((now-x.t)/60000))+" min ago"+((c.priority||[]).length?" | marked priority":"")+(dm?" | Discover "+dm.score+"/100":"");};
+  const nl=x=>{const c=x.c,dm=DM[c.title];return "- N"+(f.news.indexOf(x)+1)+" | ["+sec[c.section]+(c.topics&&c.topics.length?"/"+c.topics.slice(0,2).join(","):"")+"] "+c.items[0].title.slice(0,115)+" | "+c.items.length+" outlets | "+Math.max(0,Math.round((now-x.t)/60000))+" min ago"+((c.priority||[]).length?" | marked priority":"")+(dm?" | Discover type: "+dm.kind:"");};
   const vl=v=>"- "+String(v.title).slice(0,85)+" | "+v.channel+" | "+nfmt(v.views)+" views | "+nfmt(v.per_hour)+"/hr";
   const build=(nn,vv,ss,qq)=>{
     const head="You are a senior news editor at a Gujarati digital newsroom. Prepare the pack for our morning editorial meeting: which stories we should do today, and a few video ideas. Our readers: Gujarat first (city traders and investors, farmers, families, students and job seekers) and the Gujarati diaspora.\n\n"+
 "LANGUAGE RULE: write everything in simple natural Gujarati (headlines in Gujarati too). Keep only proper nouns, acronyms and codes (N1, V2) in English.\n\n"+
 "OUR REQUIREMENTS: the lists below come only from our trusted outlets, with sports and social media already removed, from the last 18 hours. Fewer but relevant stories. Use only these lists; do not invent facts, figures, quotes or events. The same event can appear once in Gujarati and once in English: treat it as one story. Skip anything old with no new development, and skip sports and entertainment.\n\n"+
-"HOW TO CHOOSE (in order of weight): 1. Hard news and real new developments (court rulings, government decisions, accidents with deaths, major crime with public impact, elections and big political moves). 2. Freshness: what changed overnight and this morning. 3. Impact on Gujarat readers' pockets and daily life (prices, tax, weather and farm rates, exams, transport, civic rules). 4. Proximity to Gujarat. 5. Confirmation by several outlets, but outlet count alone must not decide. 6. Among stories of similar weight, prefer those that also suit Google Discover (a human angle, an explainer, everyday interest; lines with a Discover score come from our own rules, a rough guide). Importance first, never promote a minor story only for Discover.\n\n"+
+"HOW TO CHOOSE (in order of weight): 1. Hard news and real new developments (court rulings, government decisions, accidents with deaths, major crime with public impact, elections and big political moves). 2. Freshness: what changed overnight and this morning. 3. Impact on Gujarat readers' pockets and daily life (prices, tax, weather and farm rates, exams, transport, civic rules). 4. Proximity to Gujarat. 5. Confirmation by several outlets, but outlet count alone must not decide. 6. Among stories of similar weight, prefer those that also suit Google Discover (a human angle, an explainer, everyday interest; lines marked Discover type come from our own plain rules, a rough guide, with no scores). Importance first, never promote a minor story only for Discover.\n\n"+
 "Give exactly 9 sections:\n- Sections 1 to 6: the 6 stories we should do today, strongest first. title = 'સ્ટોરી N: ' plus a short Gujarati topic. text = lines starting with '- ': 'હેડલાઇન:' (one Gujarati headline, 65 to 75 characters, entity in the first 3 words, no clickbait), 'કેમ આજે:' (one sentence), 'એંગલ:' (our own angle, how we add value), 'ચકાસવું અને ફોન:' (what to confirm and which official body or person to call; never rumours), 'ફોર્મેટ:' (text, long video, Short or card), 'આધાર:' (the source codes used, for example N3, N7).\n- Sections 7 to 9: 3 video ideas that a lean desk can make (anchor with board or map graphics, screen recording of an official portal, data card or phone voiceover). title = 'વીડિયો N: ' plus a Gujarati topic. text = lines starting with '- ': 'ટાઇટલ:' (Gujarati, no clickbait), 'ફોર્મેટ:' (long video 5 to 8 minutes or Short 45 to 60 seconds), 'શેના પર આધારિત:' (news codes, or video or question codes), 'શું બતાવવું:' (the visuals), 'સ્ત્રોત:' (the official portal or department to verify from).\nIdeas may build on what is working on YouTube (list V) or on viewer questions (list Q), but must be our own original take, not a copy.\n\nCurrent time (IST): "+new Date().toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+"\n\n";
     const nlist="News (code | [section/topic] headline | outlets | age):\n"+(nn.map(nl).join("\n")||"(none loaded)");
     const vlist="\n\nTop news-channel videos in the last 48 hours (V):\n"+(vv.map((v,i)=>"- V"+(i+1)+" "+vl(v).slice(2)).join("\n")||"(none)")+"\n\nTop Shorts:\n"+(ss.map((v,i)=>"- V"+(vv.length+i+1)+" "+vl(v).slice(2)).join("\n")||"(none)");
@@ -112,11 +112,16 @@ function renderMeeting(box){
     if(!mine)box.append(el("div","md-warn","⚠ આ "+m.date+" ની જૂની યાદી છે. આજની યાદી સવારે 6:30 પછી આપોઆપ બનશે (થોડું મોડું પણ થઈ શકે)."));
     else if(hrs>=STALE_H)box.append(el("div","md-warn","⚠ આ યાદી સવારે "+clk+" વાગ્યે બની હતી, "+hrs+" કલાક પહેલાં. તે રોજ એક જ વાર બને છે, એટલે દિવસ દરમિયાન આવેલા નવા સમાચાર તેમાં નથી. તાજા સમાચાર માટે Top News જુઓ."));
     if(m.cut)box.append(el("div","md-warn","AI નો જવાબ લાંબો હોવાથી થોડી સ્ટોરી ઓછી છે."));
-    const all=el("button","md-copy md-all","📋 આખી યાદી કૉપી કરો");all.type="button";all.onclick=()=>copyText(m.items.map(cardText).join("\n\n"),all);box.append(all);
+    let items=m.items,hid=[];
+    if(window.LANES){items=[];m.items.forEach(it=>{const hl=(it.lines.find(l=>l.k.indexOf("હેડલાઇન")===0)||{}).v||it.title,wh=(it.lines.find(l=>l.k.indexOf("કેમ")===0)||{}).v||"",k=(it.sources[0]&&it.sources[0].kind)||"";
+      const L=LANES.classify({title:hl,text:wh+" . "+it.sources.map(x=>x.title).join(" . "),section:/gujarat/i.test(k)?"gujarat":"national",cities:[],sources:it.sources.map(x=>x.source)});
+      it.lane=L;if(L.lane==="never")hid.push({title:hl,lane:L});else items.push(it);});
+      items.sort((a,b)=>LANES.RANK[a.lane.lane]-LANES.RANK[b.lane.lane]||((a.lane.low?1:0)-(b.lane.low?1:0)));}
+    const all=el("button","md-copy md-all","📋 આખી યાદી કૉપી કરો");all.type="button";all.onclick=()=>copyText(items.map(cardText).join("\n\n"),all);box.append(all);
     const grid=el("div","md-grid");box.append(grid);
-    m.items.forEach((it,i)=>{
+    items.forEach((it,i)=>{
       const c=el("div","md-c"+(it.ai_idea?" idea":"")),top=el("div","md-top");
-      top.append(el("span","md-n",String(i+1)),el("span","md-tag",it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,"")));if(it.ai_idea)top.append(el("span","md-idea","AI આઇડિયા"));c.append(top);
+      top.append(el("span","md-n",String(i+1)),el("span","md-tag",it.title.replace(/^સ્ટોરી\s*\d+\s*:\s*/,"")));if(it.ai_idea)top.append(el("span","md-idea","AI આઇડિયા"));if(it.lane)top.append(LANES.chip(it.lane));c.append(top);if(it.lane)c.append(LANES.whyLine(it.lane));
       const det=document.createElement("details");det.className="md-det";det.append(el("summary",null,"એંગલ, ચકાસણી, ફોર્મેટ"));let nd=0;
       it.lines.forEach(l=>{
         if(l.k.indexOf("હેડલાઇન")===0){const p=el("div","md-hl",l.v),sm=el("small",null," · "+glen(l.v)+" અક્ષર");sm.title="હેડલાઇનમાં કુલ અક્ષર (મૂળાક્ષર) ની સંખ્યા";p.append(sm);c.append(p);}
@@ -131,6 +136,7 @@ function renderMeeting(box){
       row.append(sr,b);c.append(row);
       grid.append(c);
     });
+    if(window.LANES&&hid.length){const hb=LANES.hiddenBox(hid,"સ્ટોરી નિયમોથી છુપાવી");if(hb)box.append(hb);}
   }).catch(()=>{box.innerHTML="";const h=el("div","md-h");h.append(el("h3",null,"🗓 આજની મીટિંગ યાદી"));box.append(h,el("div","md-warn","આજની યાદી હજી તૈયાર નથી. તે રોજ સવારે 6:30 પછી આપોઆપ બને છે. થોડી વાર પછી પેજ રિફ્રેશ કરો."));});
 }
 function render1(){

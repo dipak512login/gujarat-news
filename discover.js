@@ -12,7 +12,7 @@ const css=`
 .dsc-top{display:flex;align-items:center;gap:12px}
 .dsc-ring{flex:none;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:var(--dc,#888);background:conic-gradient(var(--dc,#888) calc(var(--p)*1%),color-mix(in srgb,var(--ink) 10%,transparent) 0)}
 .dsc-ring span{background:var(--panel);width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center}
-.dsc-card h3{margin:0;font-family:var(--serif);font-size:18px;line-height:1.3}
+.dsc-lanebox{flex:none;min-width:54px;text-align:center}.dsc-card h3{margin:0;font-family:var(--serif);font-size:18px;line-height:1.3}
 .dsc-card h3 a:hover{text-decoration:underline}
 .dsc-meta{color:var(--muted);font-size:13.5px;margin-top:2px}
 .dsc-why{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 6px}
@@ -54,27 +54,38 @@ let dData=null,dLoading=false,dErr="",dTab="picks",dText="";
 const KIND={human:"Human story",explain:"Explainer",life:"Everyday interest",news:"News"};
 const col=s=>s>=60?"#2f9e44":s>=40?"#f08c00":"#c4302b";
 function vlen(s){try{return [...new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)].length;}catch(e){return [...s.replace(/\p{M}/gu,"")].length;}}
+const LCOL={push:"#2f9e44",consider:"#1971c2",hold:"#e8590c"};
+function lanePicks(list){                      /* plain rules, no scores: Never-show picks are hidden, the rest are sorted Push, Consider, Hold */
+  if(!window.LANES)return {keep:list,hidden:[]};
+  const keep=[],hidden=[];
+  list=LANES.mergePicks(list);
+  list.forEach(x=>{const L=LANES.classify({title:x.title,text:"",section:x.section,cities:[],sources:[x.source]});x.lane=L;(L.lane==="never"?hidden:keep).push({x:x,i:keep.length+hidden.length});});
+  const k=keep.sort((a,b)=>LANES.RANK[a.x.lane.lane]-LANES.RANK[b.x.lane.lane]||((a.x.lane.low?1:0)-(b.x.lane.low?1:0))||(b.x.outlets-a.x.outlets)||(a.i-b.i)).map(o=>o.x);
+  return {keep:k,hidden:hidden.map(o=>({title:o.x.title,lane:o.x.lane}))};
+}
 function renderPicks(root){
-  const p=dData.picks||[];
-  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Today's stories ranked by how well they suit Google Discover: human angle, answers a question, everyday interest, trending, local. Grim crime and pure politics rank lower. Score is a guide, not a promise. The \"standard prompt\" and \"image tip\" on each card are the same fixed text for every story of that type, not written for the story itself. For a real angle for a story, use the AI button above."));
-  if(!p.length){root.append(el("div","dsc-note","No picks yet. They appear after the next update."));return;}
+  const lp=lanePicks(dData.picks||[]),p=lp.keep;
+  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Today's stories sorted by our plain rules: Push (direct consequence for Gujarat), Consider, Hold (verify first). PR events, routine crime, sport and distant incidents are hidden, with the reason shown below. There is no score. The \"standard prompt\" and \"image tip\" on each card are the same fixed text for every story of that type, not written for the story itself. For a real angle for a story, use the AI button above."));
+  if(!p.length){root.append(el("div","dsc-note","No picks yet. They appear after the next update."));if(window.LANES){const hb0=LANES.hiddenBox(lp.hidden,"સ્ટોરી નિયમોથી છુપાવી");if(hb0)root.append(hb0);}return;}
   if(window.AIBAR){
     const cand=p.slice(0,18);
-    const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Below are today's candidate stories (from many outlets) for Google Discover. Choose the 8 best for OUR audience in Gujarat and write what we should do with each.\n\nOur readers: city traders and investors (gold and silver rates, markets, tax, budget), farmers (weather, માવઠું, crop and APMC prices, schemes), the Gujarati diaspora (visa, immigration), students and job seekers (exams, recruitment), and families (health, prices, fact-checks). Prefer stories that serve one of these groups.\n\nWhat Discover rewards: a human angle, a clear answer or explainer, everyday interest, local relevance, a strong original image. Grim crime, routine politics and press-note stories do poorly.\n\nFor each of your 8 picks, in order of strength, give: title = the original headline exactly as listed; text = three lines starting with '- ': 'Why:' (one line), 'Our headline:' (35 to 85 characters, same language as the original), 'Image:' (what photo to use or shoot).\n\nRules: use only facts in the listed headline. Do not invent details. If a story needs checking before we run it, say so in Why.\n\nCandidates (score = our rule score, outlets = how many covered it):\n"+cand.map((x,i)=>(i+1)+". "+x.title.slice(0,120)+" ["+(KIND[x.kind]||x.kind)+", "+x.outlets+" outlet"+(x.outlets>1?"s":"")+", score "+x.score+"]").join("\n");
+    const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Below are today's candidate stories (from many outlets) for Google Discover. Choose the 8 best for OUR audience in Gujarat and write what we should do with each.\n\nOur readers: city traders and investors (gold and silver rates, markets, tax, budget), farmers (weather, માવઠું, crop and APMC prices, schemes), the Gujarati diaspora (visa, immigration), students and job seekers (exams, recruitment), and families (health, prices, fact-checks). Prefer stories that serve one of these groups.\n\nWhat Discover rewards: a human angle, a clear answer or explainer, everyday interest, local relevance, a strong original image. Grim crime, routine politics and press-note stories do poorly.\n\nFor each of your 8 picks, in order of strength, give: title = the original headline exactly as listed; text = three lines starting with '- ': 'Why:' (one line), 'Our headline:' (35 to 85 characters, same language as the original), 'Image:' (what photo to use or shoot).\n\nRules: use only facts in the listed headline. Do not invent details. If a story needs checking before we run it, say so in Why.\n\nCandidates (lane = our plain rule: PUSH, CONSIDER or HOLD; outlets = how many covered it). Prefer PUSH, and say in Why if you pick a HOLD story:\n"+cand.map((x,i)=>(i+1)+". "+x.title.slice(0,120)+" ["+(KIND[x.kind]||x.kind)+", "+x.outlets+" outlet"+(x.outlets>1?"s":"")+(x.lane?", lane "+x.lane.lane.toUpperCase():"")+"]").join("\n");
     const bx=el("div","dsc-box");bx.append(AIBAR.make(pk,"AI picks",{key:"picks",plan:true,allLabel:"Copy all picks",btn:"⭐ Pick for me"}));root.append(bx);
   }
   const g=el("div","dsc-grid");
   p.forEach(x=>{
-    const c=el("article","dsc-card");c.style.setProperty("--dc",col(x.score));
-    const top=el("div","dsc-top"),ring=el("div","dsc-ring");ring.style.setProperty("--p",x.score);ring.append(el("span",null,String(x.score)));
+    const c=el("article","dsc-card");c.style.setProperty("--dc",x.lane?LCOL[x.lane.lane]:col(x.score));
+    const top=el("div","dsc-top"),ring=el("div",x.lane?"dsc-lanebox":"dsc-ring");if(x.lane)ring.append(LANES.chip(x.lane));else{ring.style.setProperty("--p",x.score);ring.append(el("span",null,String(x.score)));}
     const h=el("h3");const a=el("a",null,x.title);a.href=x.link;a.target="_blank";a.rel="noopener noreferrer";h.append(a);
     const w=el("div");w.append(h,el("div","dsc-meta",KIND[x.kind]+" · "+x.outlets+" outlet"+(x.outlets>1?"s":"")+" · "+ago(x.published)));
     top.append(ring,w);c.append(top);
+    if(x.lane)c.append(LANES.whyLine(x.lane));
     const why=el("div","dsc-why");(x.priority||[]).forEach(q=>why.append(el("span",null,"★ "+q)));x.why.forEach(q=>why.append(el("span",null,q)));c.append(why);
     const d1=el("div","dsc-do");d1.append(el("b",null,"Standard prompt for this type of story: "),x.angle);c.append(d1);
     const d2=el("div","dsc-do");d2.append(el("b",null,"Standard image tip: "),x.image_tip);c.append(d2);
     g.append(c);});
   root.append(g);
+  if(window.LANES){const hb=LANES.hiddenBox(lp.hidden,"સ્ટોરી નિયમોથી છુપાવી");if(hb)root.append(hb);}
 }
 /* ---- Headline helper v2: first the story's DNA, then headlines written from the DNA, then checked in code ---- */
 const DNA_FIELDS=[["Entities","મુખ્ય નામ"],["News","સમાચાર શું છે"],["Tension","ટેન્શન / સવાલ"],["Consequence","વાચક માટે અસર"],["Search words","લોકો શું સર્ચ કરે"],["Only we have","ફક્ત આપણી પાસે"],["Must not claim","શું ન લખવું"]];
