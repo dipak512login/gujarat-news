@@ -1,5 +1,7 @@
 /* ભાષા તપાસ tab: language mentor + BBC guidelines check. It points out problems and suggests fixes; it never rewrites or translates. */
 (function(){
+/* Proof Check is shown on the test copy only for now */
+if(!/\/test(\/|$)/.test(location.pathname))return;
 const css=`
 .lg h2{margin:4px 0 2px;font-family:var(--serif);font-size:23px}
 .lg .sp-sub{color:var(--muted);font-size:14.5px;margin:0 0 14px}

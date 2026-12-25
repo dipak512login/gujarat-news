@@ -68,6 +68,7 @@ const css=`
 .sh-tx b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.25}
 .sh-tx span{display:block;font-size:12.5px;opacity:.9;margin-top:3px}
 .sh-th .ypill.rk{z-index:2}
+.ytiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:12px 0}.ytile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.yt-l{font-size:12.5px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.yt-v{font-size:26px;font-weight:800;margin:2px 0}.yt-s{font-size:13px;color:var(--muted);line-height:1.4}.yh3{font-size:17px;margin:18px 0 6px}.ylist{margin:4px 0 8px 18px;line-height:1.6}
 .ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
 .idc{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--sc,#888);border-radius:14px;padding:13px 15px 14px}
 .stl{display:inline-block;font-size:12.5px;font-weight:700;color:#fff;background:var(--sc,#888);border-radius:999px;padding:1px 11px}
@@ -185,6 +186,51 @@ function shortCard(v,n){
   a.append(t);c.append(a);return c;
 }
 function tile(k,n,s,color){const t=el("div","tile");t.style.setProperty("--tc",color);t.append(el("div","k",k),el("div","n",n),el("div","s",s||""));return t;}
+
+/* ---- our own channel (BBC News Gujarati) against the other Gujarati news channels ---- */
+function ownPanel(root,y,vids,shs,api){
+  const peers=(y.channels||[]).filter(c=>c.ok&&c.group==="gujarat"&&c.stats&&c.stats.n>=5&&!OWN.test(c.name));
+  const me=(y.channels||[]).find(c=>OWN.test(c.name));
+  root.append(head("BBC News Gujarati: how we are doing","Our channel against the other Gujarati news channels. Only public numbers: views, uploads and timing. Retention, traffic sources and views by city are not public; they need the YouTube Analytics sign-in, which is not connected."));
+  if(!me){root.append(el("div","ynote","BBC News Gujarati is not in the channel list data yet. The channel is added in youtube_channels.json; its numbers appear after the next live update."));return;}
+  if(!me.ok||!me.stats||me.stats.n<5){root.append(el("div","ynote","BBC News Gujarati could not be read: "+(me.error||"too few videos found")+". If the channel is not found, add its channel_id in youtube_channels.json."));return;}
+  const t=me.stats,med=a=>{a=a.filter(x=>x!=null&&!isNaN(x)).sort((p,q)=>p-q);if(!a.length)return null;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2;};
+  const rank=(key)=>{const all=peers.map(c=>c.stats[key]).filter(x=>x!=null);const mine=t[key];if(mine==null||!all.length)return null;return 1+all.filter(x=>x>mine).length;};
+  const rows=[["Subscribers","subs",nfmt],["Uploads per day","per_day",x=>String(x)],["Shorts share","short_share",x=>x+"%"],["Usual views, long video","usual_long",nfmt],["Usual views, Short","usual_short",nfmt],["Hit rate (2x usual or more)","hit_rate",x=>x+"%"]];
+  const tiles=el("div","ytiles");
+  rows.forEach(([lab,key,f])=>{
+    const mine=t[key],m=med(peers.map(c=>c.stats[key])),rk=rank(key);
+    const d=el("div","ytile");d.append(el("div","yt-l",lab),el("div","yt-v",mine!=null?f(mine):"n/a"));
+    let w="";if(mine!=null&&m!=null&&m>0){const r=mine/m;w=r>=1.3?"higher than most":r>=0.77?"about the same":"lower than most";}
+    d.append(el("div","yt-s",m!=null?"Other channels' middle: "+f(Math.round(m*10)/10)+(w?" · "+w:"")+(rk?" · rank "+rk+" of "+(peers.length+1):""):""));
+    tiles.append(d);});
+  root.append(tiles);
+  const hr=h=>{const x=h%12||12;return x+(h<12?"am":"pm");};
+  const ph={};peers.forEach(c=>(c.stats.hours||[]).forEach(h=>{ph[h]=(ph[h]||0)+1;}));
+  const top=Object.keys(ph).sort((a,b)=>ph[b]-ph[a]).slice(0,3).map(Number).sort((a,b)=>a-b);
+  const p=el("div","ysub");p.append("We post mostly around: "+(t.hours||[]).map(hr).join(", ")+" IST. Other channels post mostly around: "+(top.length?top.map(hr).join(", "):"n/a")+" IST. Topics we cover most: "+((t.topics||[]).join(", ")||"n/a")+".");root.append(p);
+  const mine=vids.filter(v=>OWN.test(v.channel)),mineS=shs.filter(v=>OWN.test(v.channel));
+  root.append(el("h3","yh3","Our recent videos"));
+  if(mine.length){const g=el("div","ygrid");mine.slice(0,8).forEach((v,n)=>g.append(videoCard(v,n,{api})));root.append(g);}else root.append(el("div","ynote","No video of ours in the selected time window. Change the window in the Top videos tab."));
+  if(mineS.length){root.append(el("h3","yh3","Our Shorts"));const g=el("div","hs");mineS.slice(0,8).forEach((v,n)=>g.append(shortCard(v,n)));root.append(g);}
+  /* rivals beating our usual views */
+  const ul=t.usual_long||0,us=t.usual_short||0;
+  const rv=vids.concat(shs).filter(v=>!OWN.test(v.channel)&&(v.seconds!=null&&v.seconds<=60?us:ul)>0&&v.views>=2*(v.seconds!=null&&v.seconds<=60?us:ul)).sort((a,b)=>b.views-a.views).slice(0,8);
+  root.append(el("h3","yh3","Rival videos with at least 2x our usual views"));
+  if(rv.length){const ul2=el("ul","ylist");rv.forEach(v=>{const li=el("li");const a=ytLink(v.title,v.url);li.append(a,el("span","small"," · "+v.channel+" · "+nfmt(v.views)+" views · "+ago(v.published)));ul2.append(li);});root.append(ul2);}
+  else root.append(el("div","ynote","No rival video is far above our usual views right now."));
+  /* plain-words reading */
+  const lines=[];
+  const mpd=med(peers.map(c=>c.stats.per_day));if(mpd!=null)lines.push("We upload "+t.per_day+" videos a day; the other channels' middle is "+mpd+".");
+  const msh=med(peers.map(c=>c.stats.short_share));if(msh!=null)lines.push("Shorts are "+t.short_share+"% of our uploads; the other channels' middle is "+msh+"%.");
+  const mhr=med(peers.map(c=>c.stats.hit_rate));if(mhr!=null&&t.hit_rate!=null)lines.push("About "+t.hit_rate+"% of our videos get 2x our usual views; the other channels' middle is "+mhr+"%.");
+  root.append(el("h3","yh3","What this says"));const ul3=el("ul","ylist");lines.forEach(x=>ul3.append(el("li",null,x)));root.append(ul3);
+  if(window.AIBAR){
+    const note=()=>"You are a senior video editor at BBC News Gujarati. Using ONLY the numbers below, write a short note for our video team: where we are strong, where we are behind the other Gujarati news channels, and 3 concrete things to try this week. Do not invent numbers or causes; say 'cannot tell from these numbers' when needed.\n\nOur channel: "+t.per_day+" uploads/day, "+t.short_share+"% Shorts, usual views long "+nfmt(t.usual_long||0)+", Short "+nfmt(t.usual_short||0)+", hit rate "+t.hit_rate+"%, posts around "+(t.hours||[]).map(hr).join(", ")+" IST, topics "+((t.topics||[]).join(", ")||"n/a")+".\nOther channels' middle: "+lines.join(" ")+"\nOther channels post mostly around "+(top.map(hr).join(", ")||"n/a")+" IST.\nRival videos above 2x our usual: "+(rv.map(v=>v.title.slice(0,70)+" ("+v.channel+", "+nfmt(v.views)+" views)").join("; ")||"none")+"."+YT_RULES;
+    root.append(AIBAR.make(note,"AI note for our channel",{key:"yt:own",plan:true,btn:"📊 Note for our channel",allLabel:"📋 Copy the note"}));
+  }
+}
+
 function head(t,sub){const d=el("div");const h=el("div","yh");h.append(el("h2",null,t));d.append(h);if(sub)d.append(el("p","ysub",sub));return d;}
 function hbars(rows,color){ // rows: [label,value,text]
   const box=el("div");const mx=Math.max(1,...rows.map(r=>r[1]));
@@ -228,7 +274,7 @@ function renderYouTube(d){
 
   // tabs
   const tabs=el("div","ytabs");
-  [["videos","▶ Top videos",topV.length],["shorts","Shorts",topS.length],["viral","🎙 Stories & shows",viral.length],["ideas","🎬 Video ideas",ideas.length],["data","📊 Data",null]].forEach(([k,t,n])=>{
+  [["own","🏠 BBC News Gujarati",null],["videos","▶ Top videos",topV.length],["shorts","Shorts",topS.length],["viral","🎙 Stories & shows",viral.length],["ideas","🎬 Video ideas",ideas.length],["data","📊 Data",null]].forEach(([k,t,n])=>{
     const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytTab===k));
     if(n!=null)b.append(el("span","ct",String(n)));
     b.onclick=()=>{ytTab=k;render();};tabs.append(b);});
@@ -242,7 +288,9 @@ function renderYouTube(d){
     [["score",api?"Most engaged":"Most viewed"],["fast","Fastest growing"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(ytSort===k));b.onclick=()=>{ytSort=k;render();};f.append(b);});
     return f;};
 
-  if(ytTab==="videos"){
+  if(ytTab==="own"){
+    ownPanel(root,y,vids,shs,api);
+  }else if(ytTab==="videos"){
     root.append(head("Top videos from Gujarati news channels",api?"Ranked by engagement (likes + 5 × comments). The bar shows how strong a video is against the best one. ⚡ is views per hour.":"Ranked by views. Likes and comments need the YouTube API key. ⚡ is views per hour."),filters());
     if(!topV.length)root.append(el("div","ynote","No videos found in this time window. Try a longer one above."));
     const g=el("div","ygrid"),mx=Math.max(1,...topV.map(v=>v.score||0)),fth=topV.map(v=>v.per_hour).sort((a,b)=>b-a)[Math.min(2,topV.length-1)];
