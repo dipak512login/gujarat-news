@@ -1,7 +1,7 @@
 """Google Discover helpers: ranks current stories by Discover fit, and audits the newsroom's own latest articles.
 Runs from run.py after the news update. Settings for the audit live in discover_site.json."""
 import sys, json, re, os, math, shutil, struct
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
 
@@ -103,6 +103,19 @@ def fetch(url, limit=600000):
     with urlopen(Request(url, headers={"User-Agent": UA, "Accept-Language": "en"}), timeout=20) as r:
         return r.read(limit), dict(r.headers)
 
+PUB = {}                      # article link -> publish time (ISO), from the feed, so the Discover tab can tell new from old
+
+def _feed_date(txt):
+    from email.utils import parsedate_to_datetime
+    txt = (txt or "").strip()
+    for fn in (lambda t: parsedate_to_datetime(t), lambda t: datetime.fromisoformat(t.replace("Z", "+00:00"))):
+        try:
+            d = fn(txt)
+            return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).isoformat()
+        except Exception:
+            pass
+    return ""
+
 def feed_articles(feed_url, n):
     data, _ = fetch(feed_url, 2_000_000)
     root = ET.fromstring(data)
@@ -110,9 +123,11 @@ def feed_articles(feed_url, n):
     for it in root.iter():
         tag = it.tag.split("}")[-1]
         if tag in ("item", "entry"):
-            title = link = ""
+            title = link = pub = ""
             for ch in it:
                 t = ch.tag.split("}")[-1]
+                if t in ("pubDate", "published", "updated", "date") and not pub:
+                    pub = _feed_date(ch.text)
                 if t == "title":
                     title = F.unescape_all((ch.text or "")).strip()
                 elif t == "link":
@@ -122,6 +137,8 @@ def feed_articles(feed_url, n):
                         link = cand          # a plain <link> or rel=alternate is the article; rel=self/enclosure/related are not
             if link:
                 out.append((title, link))
+                if pub:
+                    PUB[link] = pub
     return out[:n]
 
 def meta(html, *keys):
@@ -259,6 +276,9 @@ def build_audit(now):
     except Exception as e:
         return {"configured": True, "feed_url": feed, "articles": [], "note": f"Could not read the feed ({type(e).__name__}). Check the link in discover_site.json."}
     res = [audit_page(t, u) for t, u in arts]
+    for r in res:
+        if PUB.get(r.get("url")):
+            r["published"] = PUB[r["url"]]
     fails = {}
     for r in res:
         for ch in r["checks"]:

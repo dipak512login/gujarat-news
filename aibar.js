@@ -74,22 +74,24 @@ const STORE={},PENDING={},LIVE={};
 function hm(t){try{return new Date(t).toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit",hour12:true});}catch(e){return"";}}
 
 const INFO={
- lead:{where:"Top News",name:"મુખ્ય સ્ટોરી સૂચવો",what:"AI આ યાદીની સ્ટોરીઓને સમાચાર-મહત્ત્વ મુજબ ગોઠવીને કઈ સ્ટોરી પહેલી મૂકવી તે સૂચવે છે.",when:"લીડ નક્કી કરતા પહેલાં, શિફ્ટની શરૂઆતે",get:"ટોચની 10 સ્ટોરીનો ક્રમ અને દરેકનું કારણ (ફક્ત તમારી સ્ક્રીન પર, બીજા કોઈને દેખાશે નહીં)",btn:"🧭 મુખ્ય સ્ટોરી સૂચવો"},
- head:{where:"Discover → Headline helper",name:"હેડલાઇન સુધારો",what:"પહેલાં સ્ટોરીનું DNA કાઢે છે (મુખ્ય નામ, સમાચાર, સાચું ટેન્શન, વાચક માટે અસર), તમે તેને સુધારી શકો. પછી તેમાંથી ટૉપ 3 હેડલાઇન અને Discover, Search, હોમપેજ, Social માટેના વિકલ્પો લખે છે. ટેન્શન ન હોય તો તે કહે છે અને ડ્રામા ઊભો કરતું નથી.",when:"સ્ટોરી તૈયાર થયા પછી, હેડલાઇન નક્કી કરતા પહેલાં",get:"ટૉપ 3 અને વિકલ્પો, દરેક માટે કેમ સારી તેની લીટી, અક્ષર અને શબ્દની ગણતરી, મુખ્ય નામ ચિપ, અને કોડથી ચકાસેલી ચેતવણી (સ્ત્રોતમાં ન હોય તેવા આંકડા, કોઈ નામ નહીં, છુપાવતા શબ્દો)",btn:"✍ હેડલાઇન બનાવો"},
- "social:facts":{where:"Social Media · પગલું 1",name:"તથ્ય પત્રક",what:"સ્ટોરીમાંથી મુખ્ય તથ્ય, આંકડા, નામ, જગ્યા અને અસર અલગ તારવે છે. બધું સ્ટોરીમાંથી જ, કંઈ ઉમેર્યા વગર.",when:"પોસ્ટ લખતા પહેલાં, દરેક સ્ટોરી માટે",get:"ટિક કરી શકાય તેવી તથ્યોની યાદી",btn:"① તથ્ય પત્રક બનાવો"},
- "social:write":{where:"Social Media",name:"પોસ્ટ બનાવો (એક ક્લિક)",what:"સ્ટોરીમાંથી ફેસબુક, ઇન્સ્ટાગ્રામ, રીલ અને વૉટ્સઍપ માટે પોસ્ટના વિકલ્પો એક જ ક્લિકમાં બનાવે છે. ફેસબુક માટે અલગ-અલગ હૂકવાળા ત્રણ વિકલ્પો મળે છે.",when:"સ્ટોરી પ્રકાશિત થયા પછી, દરેક સ્ટોરી માટે",get:"પોસ્ટના વિકલ્પો અને લાલ ચેતવણી જો આંકડો કે શબ્દ સ્ત્રોતમાં ન હોય",btn:"✨ પોસ્ટ બનાવો (એક ક્લિક)"},
- today:{where:"Today's stories",name:"આજની 5 સ્ટોરી સૂચવો",what:"ડેસ્ક પરની તાજી હેડલાઇન અને અત્યારના IST સમય મુજબ 5 સ્ટોરી-બ્રીફ બનાવે છે.",when:"દરેક શિફ્ટની શરૂઆતે અથવા દર 3 કલાકે",get:"હેડલાઇન, રિપોર્ટિંગ પોઇન્ટર, સત્તાવાર સ્ત્રોત અને કોને ફોન કરવો",btn:"📰 5 સ્ટોરી સૂચવો"},
+ lead:{where:"Top News",name:"મુખ્ય સ્ટોરી સૂચવો",what:"AI આ યાદીની સ્ટોરીઓને સમાચાર-મહત્ત્વ મુજબ ગોઠવીને કઈ સ્ટોરી પહેલી મૂકવી તે સૂચવે છે.",when:"લીડ નક્કી કરતા પહેલાં, શિફ્ટની શરૂઆતે",get:"ટોચની 10 સ્ટોરીનો ક્રમ અને દરેકનું કારણ (ફક્ત તમારી સ્ક્રીન પર, બીજા કોઈને દેખાશે નહીં)",btn:"🧭 Suggest the lead story"},
+ head:{where:"Discover → Headline helper",name:"હેડલાઇન સુધારો",what:"પહેલાં સ્ટોરીનું DNA કાઢે છે (મુખ્ય નામ, સમાચાર, સાચું ટેન્શન, વાચક માટે અસર), તમે તેને સુધારી શકો. પછી તેમાંથી ટૉપ 3 હેડલાઇન અને Discover, Search, હોમપેજ, Social માટેના વિકલ્પો લખે છે. ટેન્શન ન હોય તો તે કહે છે અને ડ્રામા ઊભો કરતું નથી.",when:"સ્ટોરી તૈયાર થયા પછી, હેડલાઇન નક્કી કરતા પહેલાં",get:"ટૉપ 3 અને વિકલ્પો, દરેક માટે કેમ સારી તેની લીટી, અક્ષર અને શબ્દની ગણતરી, મુખ્ય નામ ચિપ, અને કોડથી ચકાસેલી ચેતવણી (સ્ત્રોતમાં ન હોય તેવા આંકડા, કોઈ નામ નહીં, છુપાવતા શબ્દો)",btn:"✍ Write headlines"},
+ "social:facts":{where:"Social Media · પગલું 1",name:"તથ્ય પત્રક",what:"સ્ટોરીમાંથી મુખ્ય તથ્ય, આંકડા, નામ, જગ્યા અને અસર અલગ તારવે છે. બધું સ્ટોરીમાંથી જ, કંઈ ઉમેર્યા વગર.",when:"પોસ્ટ લખતા પહેલાં, દરેક સ્ટોરી માટે",get:"ટિક કરી શકાય તેવી તથ્યોની યાદી",btn:"① Make fact sheet"},
+ "social:write":{where:"Social Media",name:"પોસ્ટ બનાવો (એક ક્લિક)",what:"સ્ટોરીમાંથી ફેસબુક, ઇન્સ્ટાગ્રામ, રીલ અને વૉટ્સઍપ માટે પોસ્ટના વિકલ્પો એક જ ક્લિકમાં બનાવે છે. ફેસબુક માટે અલગ-અલગ હૂકવાળા ત્રણ વિકલ્પો મળે છે.",when:"સ્ટોરી પ્રકાશિત થયા પછી, દરેક સ્ટોરી માટે",get:"પોસ્ટના વિકલ્પો અને લાલ ચેતવણી જો આંકડો કે શબ્દ સ્ત્રોતમાં ન હોય",btn:"✨ Make posts (one click)"},
+ "lang:check":{where:"ભાષા તપાસ",name:"ભાષા અને BBC નિયમ તપાસ",what:"તમારા લખાણમાં જોડણી, વ્યાકરણ, શબ્દપસંદગી, લિપ્યંતરણ, BBC માર્ગદર્શિકા અને ચકાસવાના તથ્યો શોધે છે. દરેક મુદ્દામાં તમારા લખાણના જ શબ્દો અને સુધારો દેખાય છે. ફરી લખતું નથી, અનુવાદ કરતું નથી.",when:"સ્ટોરી પ્રકાશિત કરતાં પહેલાં",get:"મુદ્દાઓની યાદી: ખોટું → સાચું, કારણ સાથે",btn:"✨ Check the text"},
+ "lang:ask":{where:"ભાષા તપાસ",name:"ભાષાનો સવાલ",what:"જોડણી, વ્યાકરણ, રૂઢિપ્રયોગ કે નામના ગુજરાતી લિપ્યંતર વિશે ટૂંકો જવાબ આપે છે.",when:"લખતી વખતે કોઈ શંકા થાય ત્યારે",get:"નિયમ અને ઉદાહરણ સાથે ટૂંકો જવાબ",btn:"✨ Answer"},
+ today:{where:"Today's stories",name:"આજની 5 સ્ટોરી સૂચવો",what:"ડેસ્ક પરની તાજી હેડલાઇન અને અત્યારના IST સમય મુજબ 5 સ્ટોરી-બ્રીફ બનાવે છે.",when:"દરેક શિફ્ટની શરૂઆતે અથવા દર 3 કલાકે",get:"હેડલાઇન, રિપોર્ટિંગ પોઇન્ટર, સત્તાવાર સ્ત્રોત અને કોને ફોન કરવો",btn:"📰 Suggest 5 stories"},
  "meeting:auto":{where:"Today's stories (automatic)",name:"આજની મીટિંગ યાદી (આપોઆપ)",what:"દર સવારે 6:30 પછી AI ડેસ્કની તાજી ખબરો, આરોગ્ય, ફીચર, ડાયસ્પોરા, વાઇરલ અને ટ્રેન્ડ્સમાંથી 12 સ્ટોરી ચૂંટે છે. બટન દબાવવાની જરૂર નથી.",when:"સવારની મીટિંગમાં, ચર્ચાની શરૂઆત તરીકે",get:"12 સ્ટોરી: હેડલાઇન, એંગલ, ક્યાં ફોન કરવો, ફોર્મેટ અને આધાર લિંક",btn:""},
- "today:meeting":{where:"Today's stories",name:"સવારની મીટિંગ પૅક",what:"આજે કઈ સ્ટોરી કરવી અને કયા વીડિયો બનાવવા, તેનું સૂચન. ડેસ્કની તાજી (18 કલાક) ખબરો, Discover સ્કોર અને YouTube ડેટા પરથી.",when:"સવારની એડિટોરિયલ મીટિંગ પહેલાં",get:"6 સ્ટોરી (હેડલાઇન, એંગલ, ક્યાં ફોન કરવો) અને 3 વીડિયો આઇડિયા",btn:"🗓 મીટિંગ પૅક બનાવો"},
- plan:{where:"Story planner",name:"સ્ટોરીનું આયોજન",what:"તમારા વિષય પરથી BBC ધોરણો મુજબ એંગલ, જરૂરી માહિતી, પ્રશ્નો અને ચકાસણીની યાદી બનાવે છે.",when:"રિપોર્ટર ફિલ્ડમાં જાય તે પહેલાં",get:"10 વિભાગનો પ્લાન, કૉપી કરી શકાય તેવો",btn:"🗂 આયોજન બનાવો"},
- picks:{where:"Discover → Picks",name:"Discover માટે શ્રેષ્ઠ સ્ટોરી",what:"AI ટોચની સ્ટોરીઓમાંથી Discover માટે 8 શ્રેષ્ઠ પસંદ કરે છે, હેડલાઇન અને ફોટો-આઇડિયા સાથે.",when:"Discover માટે શું આગળ ધપાવવું તે નક્કી કરતી વખતે",get:"8 પસંદગી અને કારણ (સંપાદકનો અભિપ્રાય, Google નો ડેટા નથી)",btn:"⭐ મારા માટે પસંદ કરો",fold:true},
- audit:{where:"Discover → Site audit",name:"અમારી હેડલાઇનની સમીક્ષા",what:"AI અમારા તાજા લેખોની હેડલાઇન અને મુખ્ય ફોટા પર સંપાદકની નજરે સુધારા સૂચવે છે.",when:"અઠવાડિયામાં એક-બે વાર",get:"દરેક લેખ માટે સૂચન",btn:"🔎 તપાસો અને સૂચવો",fold:true},
- "yt:ideas":{where:"YouTube → Stories & shows",name:"અમારા માટે વીડિયો આઇડિયા",what:"નીચેના ટોપ વીડિયો જોઈને AI અમારી ટીમ માટે 6 મૌલિક આઇડિયા આપે છે.",when:"દિવસનું પ્લાનિંગ કરતી વખતે",get:"6 આઇડિયા, કૉપી કરી શકાય તેવા",btn:"💡 આઇડિયા આપો"},
- "yt:week":{where:"YouTube → Stories & shows",name:"સાપ્તાહિક પૅટર્ન નોંધ",what:"કયા વિષય અને ફોર્મેટ ચૅનલની સરેરાશ કરતાં વધુ ચાલે છે તેની ટૂંકી નોંધ.",when:"અઠવાડિયામાં એક વાર",get:"ટૂંકી નોંધ",btn:"📊 નોંધ બનાવો",fold:true},
- "yt:commission":{where:"YouTube → Video ideas",name:"આજના વીડિયોનો પ્લાન",what:"ટ્રેન્ડ, 3 લાંબા વીડિયો અને 2 શૉર્ટ્સનો પ્લાન, દરેક સાથે સત્તાવાર સ્ત્રોત. (લાઇવ વેબ સર્ચ કે Google Trends નથી જોતું.)",when:"સવારે 7:30 અને બપોરે 3:00 ની પ્લાનિંગ મીટિંગ વખતે",get:"6 વિભાગનો પ્લાન",btn:"🎥 આજનો પ્લાન બનાવો"},
- "yt:questions":{where:"YouTube → Video ideas",name:"દર્શકોના સવાલ પરથી આઇડિયા",what:"કૉમેન્ટમાં દર્શકોએ પૂછેલા સવાલો પરથી 5 વીડિયો-આઇડિયા. કૉમેન્ટ આઇડિયા માટે છે, હકીકત નથી.",when:"એવો વિષય શોધવા જ્યારે લોકોને જવાબ જોઈએ છે",get:"5 આઇડિયા અને ક્યાંથી ચકાસવું",btn:"💡 સવાલ પરથી આઇડિયા"},
- "yt:explain":{where:"YouTube → Data",name:"આંકડા સમજાવો",what:"આ પેજના આંકડા સરળ ગુજરાતીમાં સમજાવે છે અને અમે તેનો ઉપયોગ કેવી રીતે કરી શકીએ તે કહે છે.",when:"નવા આંકડા આવ્યા પછી, સાપ્તાહિક મીટિંગ પહેલાં",get:"સમજૂતી અને કરવાનાં પગલાં",btn:"🧭 આંકડા સમજાવો"},
- "yt:comp":{where:"YouTube → Data",name:"સ્પર્ધક ચૅનલ પ્રોફાઇલ",what:"દરેક સ્પર્ધક ચૅનલ કેવી રીતે કામ કરે છે અને અમારે ક્યાં તક છે તે જણાવે છે.",when:"મહિનામાં એક-બે વાર",get:"ચૅનલ દીઠ ટૂંકી પ્રોફાઇલ",btn:"🕵 પ્રોફાઇલ બનાવો",fold:true}
+ "today:meeting":{where:"Today's stories",name:"સવારની મીટિંગ પૅક",what:"આજે કઈ સ્ટોરી કરવી અને કયા વીડિયો બનાવવા, તેનું સૂચન. ડેસ્કની તાજી (18 કલાક) ખબરો, Discover સ્કોર અને YouTube ડેટા પરથી.",when:"સવારની એડિટોરિયલ મીટિંગ પહેલાં",get:"6 સ્ટોરી (હેડલાઇન, એંગલ, ક્યાં ફોન કરવો) અને 3 વીડિયો આઇડિયા",btn:"🗓 Make meeting pack"},
+ plan:{where:"Story planner",name:"સ્ટોરીનું આયોજન",what:"તમારા વિષય પરથી BBC ધોરણો મુજબ એંગલ, જરૂરી માહિતી, પ્રશ્નો અને ચકાસણીની યાદી બનાવે છે.",when:"રિપોર્ટર ફિલ્ડમાં જાય તે પહેલાં",get:"10 વિભાગનો પ્લાન, કૉપી કરી શકાય તેવો",btn:"🗂 Make a plan"},
+ picks:{where:"Discover → Picks",name:"Discover માટે શ્રેષ્ઠ સ્ટોરી",what:"AI ટોચની સ્ટોરીઓમાંથી Discover માટે 8 શ્રેષ્ઠ પસંદ કરે છે, હેડલાઇન અને ફોટો-આઇડિયા સાથે.",when:"Discover માટે શું આગળ ધપાવવું તે નક્કી કરતી વખતે",get:"8 પસંદગી અને કારણ (સંપાદકનો અભિપ્રાય, Google નો ડેટા નથી)",btn:"⭐ Pick for me",fold:true},
+ audit:{where:"Discover → Site audit",name:"અમારી હેડલાઇનની સમીક્ષા",what:"AI અમારા તાજા લેખોની હેડલાઇન અને મુખ્ય ફોટા પર સંપાદકની નજરે સુધારા સૂચવે છે.",when:"અઠવાડિયામાં એક-બે વાર",get:"દરેક લેખ માટે સૂચન",btn:"🔎 Check and suggest",fold:true},
+ "yt:ideas":{where:"YouTube → Stories & shows",name:"અમારા માટે વીડિયો આઇડિયા",what:"નીચેના ટોપ વીડિયો જોઈને AI અમારી ટીમ માટે 6 મૌલિક આઇડિયા આપે છે.",when:"દિવસનું પ્લાનિંગ કરતી વખતે",get:"6 આઇડિયા, કૉપી કરી શકાય તેવા",btn:"💡 Give ideas"},
+ "yt:week":{where:"YouTube → Stories & shows",name:"સાપ્તાહિક પૅટર્ન નોંધ",what:"કયા વિષય અને ફોર્મેટ ચૅનલની સરેરાશ કરતાં વધુ ચાલે છે તેની ટૂંકી નોંધ.",when:"અઠવાડિયામાં એક વાર",get:"ટૂંકી નોંધ",btn:"📊 Make a note",fold:true},
+ "yt:commission":{where:"YouTube → Video ideas",name:"આજના વીડિયોનો પ્લાન",what:"ટ્રેન્ડ, 3 લાંબા વીડિયો અને 2 શૉર્ટ્સનો પ્લાન, દરેક સાથે સત્તાવાર સ્ત્રોત. (લાઇવ વેબ સર્ચ કે Google Trends નથી જોતું.)",when:"સવારે 7:30 અને બપોરે 3:00 ની પ્લાનિંગ મીટિંગ વખતે",get:"6 વિભાગનો પ્લાન",btn:"🎥 Make today's plan"},
+ "yt:questions":{where:"YouTube → Video ideas",name:"દર્શકોના સવાલ પરથી આઇડિયા",what:"કૉમેન્ટમાં દર્શકોએ પૂછેલા સવાલો પરથી 5 વીડિયો-આઇડિયા. કૉમેન્ટ આઇડિયા માટે છે, હકીકત નથી.",when:"એવો વિષય શોધવા જ્યારે લોકોને જવાબ જોઈએ છે",get:"5 આઇડિયા અને ક્યાંથી ચકાસવું",btn:"💡 Ideas from questions"},
+ "yt:explain":{where:"YouTube → Data",name:"આંકડા સમજાવો",what:"આ પેજના આંકડા સરળ ગુજરાતીમાં સમજાવે છે અને અમે તેનો ઉપયોગ કેવી રીતે કરી શકીએ તે કહે છે.",when:"નવા આંકડા આવ્યા પછી, સાપ્તાહિક મીટિંગ પહેલાં",get:"સમજૂતી અને કરવાનાં પગલાં",btn:"🧭 Explain the numbers"},
+ "yt:comp":{where:"YouTube → Data",name:"સ્પર્ધક ચૅનલ પ્રોફાઇલ",what:"દરેક સ્પર્ધક ચૅનલ કેવી રીતે કામ કરે છે અને અમારે ક્યાં તક છે તે જણાવે છે.",when:"મહિનામાં એક-બે વાર",get:"ચૅનલ દીઠ ટૂંકી પ્રોફાઇલ",btn:"🕵 Make a profile",fold:true}
 };
 function infoFor(key){key=key||"";return INFO[key.indexOf("post:")===0?"post":key];}
 function headBlock(inf){const f=document.createDocumentFragment();
@@ -99,22 +101,23 @@ function headBlock(inf){const f=document.createDocumentFragment();
   f.append(h,w,c);return f;}
 
 /* ---- paste a story link: the Worker reads the page and the text is put in the box above the AI button ---- */
-function linkRow(ta,sites){
-  const row=el("div","lk"),inp=document.createElement("input"),go=el("button","lkgo","🔗 લિંક વાંચો"),msg=el("div","lkmsg");
+function linkRow(ta,sites,onLoaded){
+  const row=el("div","lk"),inp=document.createElement("input"),go=el("button","lkgo","🔗 Read link"),msg=el("div","lkmsg");
   inp.type="url";inp.className="lkin";inp.placeholder="અથવા BBC સ્ટોરીની લિંક અહીં પેસ્ટ કરો (https://www.bbc.com/gujarati/…)";inp.setAttribute("aria-label","Story link");go.type="button";
   const line=el("div","lkrow");line.append(inp,go);row.append(line,msg);
   function run(){const u=inp.value.trim();
     if(!/^https:\/\/\S+$/i.test(u)){msg.textContent="સંપૂર્ણ લિંક (https થી શરૂ) પેસ્ટ કરો.";return;}
     if(!CFG||!CFG.worker_url){msg.textContent="AI સહાયક હજી જોડાયેલ નથી.";return;}
-    go.disabled=true;go.textContent="વાંચી રહ્યા છે…";msg.textContent="";
+    go.disabled=true;go.textContent="Reading…";msg.textContent="";
     fetch(CFG.worker_url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({read:u})}).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
-      go.disabled=false;go.textContent="🔗 લિંક વાંચો";
+      go.disabled=false;go.textContent="🔗 Read link";
       if(!ok||j.error){msg.textContent=j.error==="site not allowed"?"હાલ ફક્ત BBC (bbc.com, bbc.co.uk) ની લિંક ચાલે છે. બીજી સાઇટ માટે લખાણ પેસ્ટ કરો.":(j.error==="no text"?"આ પેજમાંથી લખાણ મળ્યું નહીં. લખાણ સીધું પેસ્ટ કરો.":"લિંક વાંચી શકાઈ નહીં ("+(j.error||"?")+"). લખાણ સીધું પેસ્ટ કરો.");return;}
       const body=(j.text||"").indexOf((j.description||"~~~").slice(0,40))>=0?j.text:((j.description?j.description+"\n":"")+(j.text||""));
       ta.value=(j.title?j.title+"\n\n":"")+body+"\n\n(સ્ત્રોત: "+u+")";
       ta.dispatchEvent(new Event("input",{bubbles:true}));
-      msg.textContent="✓ વાંચી લીધું: "+(j.title||"સ્ટોરી")+(j.cut?" (લાંબી સ્ટોરીનો શરૂઆતનો ભાગ લીધો છે)":"")+". લખાણ નીચેના બૉક્સમાં છે, ચકાસો અને AI બટન દબાવો.";
-    }).catch(()=>{go.disabled=false;go.textContent="🔗 લિંક વાંચો";msg.textContent="સાઇટ સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસો.";});}
+      msg.textContent="✓ વાંચી લીધું: "+(j.title||"સ્ટોરી")+(j.cut?" (લાંબી સ્ટોરીનો શરૂઆતનો ભાગ લીધો છે)":"")+(onLoaded?". હવે AI આપમેળે કામ શરૂ કરે છે.":". લખાણ નીચેના બૉક્સમાં છે, ચકાસો અને AI બટન દબાવો.");
+      if(onLoaded)setTimeout(onLoaded,60);
+    }).catch(()=>{go.disabled=false;go.textContent="🔗 Read link";msg.textContent="સાઇટ સુધી પહોંચી શકાયું નહીં. ઇન્ટરનેટ તપાસો.";});}
   go.onclick=run;inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();run();}});
   inp.addEventListener("paste",()=>setTimeout(()=>{if(/^https:\/\/\S+$/i.test(inp.value.trim()))run();},0));
   ta.addEventListener("paste",e=>{const t=((e.clipboardData&&e.clipboardData.getData("text"))||"").trim();if(/^https:\/\/\S+$/i.test(t)){e.preventDefault();inp.value=t;run();}});
@@ -139,14 +142,14 @@ window.AIBAR={sensRow:sensRow,check:checkText,copyText:copy,linkRow:linkRow,INFO
   if(!opts.compact){if(inf)box.append(headBlock(inf));else box.append(el("h5",null,label||"Get AI help"));}box.append(row);
   const BT=(inf&&inf.btn)||opts.btn||"✨ Write it for me",res=el("div","res"),go=el("button","go",BT);go.type="button";
   go.title="આ લખાણ અમારા મફત AI ને મોકલે છે અને જવાબ અહીં બતાવે છે";
-  function busy(b){go.disabled=b;go.textContent=b?"AI લખી રહ્યું છે…":BT;msg.textContent=b?"લગભગ 20 સેકન્ડ લાગશે. પેજ બંધ ન કરશો.":(msg.dataset.keep||"");}
+  function busy(b){go.disabled=b;go.textContent=b?"AI is writing…":BT;msg.textContent=b?"લગભગ 20 સેકન્ડ લાગશે. પેજ બંધ ન કરશો.":(msg.dataset.keep||"");}
   function show(r){            /* r = {items, cut, at} or {error} ; draws into THIS box */
     res.innerHTML="";busy(false);
     if(r.error){msg.textContent=r.error;return;}
     const items=r.items;
-    if(opts.plan){const all=el("button","all",opts.allLabel||"📋 આખો પ્લાન કૉપી કરો");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="✓ કૉપી થયું";setTimeout(()=>all.textContent=opts.allLabel||"📋 આખો પ્લાન કૉપી કરો",1500);});};res.append(all);}
+    if(opts.plan){const all=el("button","all",opts.allLabel||"📋 Copy the whole plan");all.type="button";all.onclick=()=>{copy(items.map(i=>(i.title?i.title.toUpperCase()+"\n":"")+i.text).join("\n\n")).then(()=>{all.textContent="✓ Copied";setTimeout(()=>all.textContent=opts.allLabel||"📋 Copy the whole plan",1500);});};res.append(all);}
     items.slice(0,opts.plan?14:6).forEach(it=>{const v=el("div","v");if(it.title)v.append(el("div","h",it.title));v.append(el("div","t",it.text));if(it.why)v.append(el("div","w",it.why));if(it.flags&&it.flags.length)v.append(el("div","aiflag","⚠ ચકાસો: "+it.flags.join(" · ")));
-      const c=el("button",null,"📋 કૉપી");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="✓ કૉપી થયું";setTimeout(()=>c.textContent="📋 કૉપી",1500);});};v.append(c);res.append(v);});
+      const c=el("button",null,"📋 Copy");c.type="button";c.onclick=()=>{copy(it.text).then(()=>{c.textContent="✓ Copied";setTimeout(()=>c.textContent="📋 Copy",1500);});};v.append(c);res.append(v);});
     msg.textContent=(r.cut?"જવાબ લાંબો હોવાથી છેલ્લો ભાગ કપાઈ ગયો છે. બટન ફરી દબાવો, અથવા લખાણ ટૂંકું કરો. ":"આ AI નો ડ્રાફ્ટ છે. ")+"વાપરતા પહેલાં દરેક હકીકત ચકાસો."+(r.fromStore?" (તમારો છેલ્લો જવાબ, "+hm(r.at)+".)":"")+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:"");msg.dataset.keep=msg.textContent;
   }
   LIVE[key]=show;                                  /* the newest box with this key is the one that gets updates */

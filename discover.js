@@ -12,7 +12,7 @@ const css=`
 .dsc-top{display:flex;align-items:center;gap:12px}
 .dsc-ring{flex:none;width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:var(--dc,#888);background:conic-gradient(var(--dc,#888) calc(var(--p)*1%),color-mix(in srgb,var(--ink) 10%,transparent) 0)}
 .dsc-ring span{background:var(--panel);width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center}
-.dsc-card h3{margin:0;font-family:var(--serif);font-size:18px;line-height:1.3}
+.dsc-cl{margin:8px 0 4px}.dsc-clr{display:flex;gap:7px;align-items:flex-start;font-size:14px;margin:2px 0}.dsc-clr.y>span:first-child{color:#2f9e44;font-weight:800}.dsc-clr.n>span:first-child{color:#c92a2a;font-weight:800}.dsc-clr.q>span:first-child{color:#868e96;font-weight:800}.dsc-fix{font-size:14px;background:#fff4e5;border-radius:8px;padding:5px 9px;margin:6px 0}.dsc-lanebox{flex:none;min-width:54px;text-align:center}.dsc-card h3{margin:0;font-family:var(--serif);font-size:18px;line-height:1.3}
 .dsc-card h3 a:hover{text-decoration:underline}
 .dsc-meta{color:var(--muted);font-size:13.5px;margin-top:2px}
 .dsc-why{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0 6px}
@@ -54,27 +54,106 @@ let dData=null,dLoading=false,dErr="",dTab="picks",dText="";
 const KIND={human:"Human story",explain:"Explainer",life:"Everyday interest",news:"News"};
 const col=s=>s>=60?"#2f9e44":s>=40?"#f08c00":"#c4302b";
 function vlen(s){try{return [...new Intl.Segmenter("gu",{granularity:"grapheme"}).segment(s)].length;}catch(e){return [...s.replace(/\p{M}/gu,"")].length;}}
+const LCOL={push:"#2f9e44",consider:"#1971c2",hold:"#e8590c"};
+function lanePicks(list){                      /* plain rules, no scores: Never-show picks are hidden, the rest are sorted Push, Consider, Hold */
+  if(!window.LANES)return {keep:list,hidden:[]};
+  const keep=[],hidden=[];
+  list=LANES.mergePicks(list);
+  list.forEach(x=>{const L=LANES.classify({title:x.title,text:"",section:x.section,cities:[],sources:[x.source]});x.lane=L;(L.lane==="never"?hidden:keep).push({x:x,i:keep.length+hidden.length});});
+  const k=keep.sort((a,b)=>LANES.RANK[a.x.lane.lane]-LANES.RANK[b.x.lane.lane]||((a.x.lane.low?1:0)-(b.x.lane.low?1:0))||(b.x.outlets-a.x.outlets)||(a.i-b.i)).map(o=>o.x);
+  return {keep:k,hidden:hidden.map(o=>({title:o.x.title,lane:o.x.lane}))};
+}
+let dQueue="write";
+const CLICKY=/you won'?t believe|shocking|stunning|what happened next|will shock you|ચોંકાવનારું|ચોંકી જશો|વિશ્વાસ નહીં કરો|જાણીને ચોંકી|જુઓ શું થયું/i;
+const dchk=()=>{try{return JSON.parse(localStorage.getItem("gn.dchk")||"{}");}catch(e){return {};}};
+function setChk(t,k,v){const o=dchk();o[t]=o[t]||{};o[t][k]=v;try{localStorage.setItem("gn.dchk",JSON.stringify(o));}catch(e){}}
+function winLeft(iso){const h=(Date.now()-new Date(iso).getTime())/3600000;return isFinite(h)?48-h:null;}
+/* plain checklist, no score: some checks are done by the code (marked આપમેળે), two need the editor's tick */
+function checklist(x){
+  const wrap=el("div","dsc-cl"),saved=(dchk()[x.title])||{},fix=[];
+  const row=(ok,txt,auto)=>{const r=el("div","dsc-clr "+(ok===true?"y":ok===false?"n":"q"));r.append(el("span",null,ok===true?"✓":ok===false?"✗":"?"),el("span",null,txt+(auto?" (આપમેળે)":"")));wrap.append(r);};
+  const nm=LANES.hasName(x.title);row(nm,"હેડલાઇનમાં નામ/સ્થળ છે",true);if(!nm)fix.push("હેડલાઇનમાં મુખ્ય વ્યક્તિ કે સ્થળનું નામ ઉમેરો");
+  const cons=x.lane&&x.lane.lane==="push"?true:x.lane&&x.lane.lane==="consider"?null:false;row(cons,"ગુજરાત પર અસર",true);if(cons!==true)fix.push("'ગુજરાતમાં શું બદલાય છે' એક લીટીમાં લખો");
+  const cl=!CLICKY.test(x.title);row(cl,"હેડલાઇન વચન કરતાં વધુ નથી કહેતી",true);if(!cl)fix.push("ચોંકાવનારા શબ્દો કાઢો; લેખ જે સાબિત કરે તે જ લખો");
+  const wl=winLeft(x.published);if(wl!=null){row(wl>6?true:wl>0?null:false,"Discover વિન્ડો ખુલ્લી"+(wl>0?" (લગભગ "+Math.round(wl)+" કલાક બાકી)":" (પૂરી)"),true);if(wl<=6)fix.push("વિન્ડો પૂરી થવા આવી: હમણાં જ પ્રકાશિત કરો");}
+  [["orig","મૌલિક વિગત છે (અમારો પોતાનો અવાજ/દસ્તાવેજ/ડેટા)","અમારી પોતાની એક વિગત ઉમેરો: અવાજ, દસ્તાવેજ કે આંકડા"],["img","મોટી સાચી તસવીર (1200px+, સાચી વ્યક્તિ/સ્થળ, ઓછું લખાણ, હક સાફ)","સાચી ઘટનાની 1200px+ તસવીર લો, લોગો/સ્ક્રીનશૉટ નહીં"]].forEach(([k,t,f])=>{
+    const l=el("label","dsc-clr "+(saved[k]?"y":"q")),cb=document.createElement("input");cb.type="checkbox";cb.checked=!!saved[k];
+    cb.onchange=()=>{setChk(x.title,k,cb.checked);l.className="dsc-clr "+(cb.checked?"y":"q");};
+    l.append(cb,el("span",null,t+" (તમે ટિક કરો)"));wrap.append(l);if(!saved[k])fix.push(f);
+  });
+  if(fix.length){const f=el("div","dsc-fix");f.append(el("b",null,"મુખ્ય સુધારા: "),document.createTextNode(fix.slice(0,2).join(" · ")));wrap.append(f);}
+  return wrap;
+}
+function skipBox(x,kind,after){
+  const d=el("div","md-dec"),mk=(cls,t,fn)=>{const b=el("button","md-b "+cls,t);b.type="button";b.onclick=fn;return b;};
+  const prev=DEC.last(x.title,"discover");
+  if(prev){d.append(el("div","md-state "+(prev.act==="made"?"":"s"),(prev.act==="made"?"✍ Will write":prev.act==="refresh_ready"?"♻ Ready to refresh":"⏭ Skip: "+(prev.reasonText||""))+" · "+(prev.who||"?")+" · "+DEC.istTime(prev.t)));
+    d.append(mk("u","↩ Undo",()=>{DEC.log({kind:"discover",act:"undo",title:x.title});after();}));return d;}
+  const why=document.createElement("select");const o0=document.createElement("option");o0.value="";o0.textContent="સ્કિપ માટે કારણ";why.append(o0);
+  DEC.SKIP_REASONS.forEach(r=>{const o=document.createElement("option");o.value=r[0];o.textContent=r[1];why.append(o);});
+  const hint=el("div","md-hint");
+  const need=()=>true;
+  d.append(mk("a","✍ Will write",()=>{hint.textContent="";if(!need())return;DEC.log({kind:"discover",act:"made",title:x.title,lane:x.lane?x.lane.lane:"",link:x.link||x.url||"",queue:kind});after();}),
+    mk("s","⏭ Skip",()=>{hint.textContent="";if(!need())return;if(!why.value){hint.textContent="કારણ પસંદ કરો.";return;}DEC.log({kind:"discover",act:"skip",title:x.title,lane:x.lane?x.lane.lane:"",reason:why.value,reasonText:DEC.reasonText(why.value),queue:kind});after();}),why,hint);
+  return d;
+}
+/* queues 2 and 3 use our own latest articles (from the Site audit feed) */
+function renderOwn(root,q){
+  const a=dData.audit||{},all=(a.articles||[]).filter(x=>!x.error);
+  if(!a.configured||!all.length){root.append(el("div","dsc-note","અમારા પોતાના લેખો Site audit ના ફીડમાંથી આવે છે. હજી ફીડ જોડાયેલું નથી કે લેખ મળ્યા નથી."));return;}
+  const age=x=>x.published?(Date.now()-new Date(x.published).getTime())/3600000:null;
+  const hasDates=all.some(x=>x.published);
+  const list=all.filter(x=>q==="old"?(age(x)!=null&&age(x)>=48):(age(x)==null||age(x)<48));
+  root.append(el("p","dsc-sub",q==="old"?"જૂની સ્ટોરી ફરી ત્યારે જ, જ્યારે સાચી નવી માહિતી ઉમેરાઈ હોય. ફક્ત તારીખ બદલવી ચાલશે નહીં.":"હમણાં લાઇવ કે આયોજિત લેખો: પ્રકાશન પહેલાં/પછી સુધારવા જેવી બાબતો."));
+  if(!hasDates)root.append(el("div","dsc-note",q==="old"?"ફીડમાં લેખની તારીખ હજી મળતી નથી (આગલા અપડેટ પછી મળશે), તેથી કયા લેખ જૂના છે તે હમણાં કહી શકાતું નથી.":"લેખની તારીખ ફીડમાં મળતી નથી, તેથી બધા લેખ અહીં બતાવ્યા છે."));
+  if(!list.length){root.append(el("div","dsc-note","આ કતારમાં હાલ કોઈ લેખ નથી."));return;}
+  list.forEach(x=>{
+    const c=el("article","dsc-card");c.style.setProperty("--dc","#1971c2");
+    const h=el("h3"),ln=el("a",null,x.title||x.url);ln.href=x.url;ln.target="_blank";ln.rel="noopener noreferrer";h.append(ln);
+    c.append(h,el("div","dsc-meta",(age(x)!=null?Math.round(age(x))+" કલાક પહેલાં પ્રકાશિત · ":"")+(x.total?x.passed+"/"+x.total+" ટેકનિકલ ચકાસણી પાસ":"")));
+    const fails=(x.checks||[]).filter(k=>!k.ok&&k.fix).slice(0,2);
+    if(fails.length){const f=el("div","dsc-fix");f.append(el("b",null,"મુખ્ય સુધારા: "),document.createTextNode(fails.map(k=>k.fix).join(" · ")));c.append(f);}
+    const cl=checklist(Object.assign({},x,{lane:{lane:"consider"},published:x.published||null}));c.append(cl);
+    if(q==="old"){
+      const inp=document.createElement("input");inp.type="text";inp.className="dsc-in";inp.style.fontSize="15px";inp.placeholder="નવું શું ઉમેર્યું? (નવી હકીકત/આંકડા/અવાજ, ઓછામાં ઓછા 20 અક્ષર)";
+      const hint=el("div","md-hint"),b=el("button","md-b a","♻ Ready to refresh");b.type="button";
+      b.onclick=()=>{hint.textContent="";
+        const t=inp.value.trim();if(t.length<20||/^(ફક્ત )?(તારીખ|date)/i.test(t)){hint.textContent="સાચી નવી માહિતી લખો. ફક્ત તારીખ બદલવી ચાલશે નહીં.";return;}
+        DEC.log({kind:"discover",act:"refresh_ready",title:x.title,link:x.url,queue:"old",extra:t});hint.textContent="✓ નોંધ્યું";};
+      c.append(inp,b,hint);
+    }else c.append(skipBox({title:x.title,url:x.url,lane:{lane:"consider"}},"opt",()=>render()));
+    root.append(c);
+  });
+}
 function renderPicks(root){
-  const p=dData.picks||[];
-  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Today's stories ranked by how well they suit Google Discover: human angle, answers a question, everyday interest, trending, local. Grim crime and pure politics rank lower. Score is a guide, not a promise. The \"standard prompt\" and \"image tip\" on each card are the same fixed text for every story of that type, not written for the story itself. For a real angle for a story, use the AI button above."));
-  if(!p.length){root.append(el("div","dsc-note","No picks yet. They appear after the next update."));return;}
+  root.append(el("h2",null,"Discover Picks"),el("p","dsc-sub","Three queues, no scores. ✍ Write new = today's stories we can write for Discover. 🛠 Fix = our live or planned articles. ♻ Refresh old = an old article with real new information."));
+  const qs=el("div","dsc-tabs");
+  [["write","✍ Write new"],["opt","🛠 Fix live / planned"],["old","♻ Refresh old"]].forEach(([k,t])=>{const b=el("button",null,t);b.type="button";b.setAttribute("aria-pressed",String(dQueue===k));b.onclick=()=>{dQueue=k;render();};qs.append(b);});
+  root.append(qs);
+  if(dQueue!=="write"){renderOwn(root,dQueue);return;}
+  renderWrite(root);
+}
+function renderWrite(root){
+  const lp=lanePicks(dData.picks||[]),p=lp.keep;
+  if(!p.length){root.append(el("div","dsc-note","No picks yet. They appear after the next update."));if(window.LANES){const hb0=LANES.hiddenBox(lp.hidden,"સ્ટોરી નિયમોથી છુપાવી");if(hb0)root.append(hb0);}return;}
   if(window.AIBAR){
     const cand=p.slice(0,18);
-    const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Below are today's candidate stories (from many outlets) for Google Discover. Choose the 8 best for OUR audience in Gujarat and write what we should do with each.\n\nOur readers: city traders and investors (gold and silver rates, markets, tax, budget), farmers (weather, માવઠું, crop and APMC prices, schemes), the Gujarati diaspora (visa, immigration), students and job seekers (exams, recruitment), and families (health, prices, fact-checks). Prefer stories that serve one of these groups.\n\nWhat Discover rewards: a human angle, a clear answer or explainer, everyday interest, local relevance, a strong original image. Grim crime, routine politics and press-note stories do poorly.\n\nFor each of your 8 picks, in order of strength, give: title = the original headline exactly as listed; text = three lines starting with '- ': 'Why:' (one line), 'Our headline:' (35 to 85 characters, same language as the original), 'Image:' (what photo to use or shoot).\n\nRules: use only facts in the listed headline. Do not invent details. If a story needs checking before we run it, say so in Why.\n\nCandidates (score = our rule score, outlets = how many covered it):\n"+cand.map((x,i)=>(i+1)+". "+x.title.slice(0,120)+" ["+(KIND[x.kind]||x.kind)+", "+x.outlets+" outlet"+(x.outlets>1?"s":"")+", score "+x.score+"]").join("\n");
+    const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Below are today's candidate stories (from many outlets) for Google Discover. Choose the 8 best for OUR audience in Gujarat and write what we should do with each.\n\nOur readers: city traders and investors (gold and silver rates, markets, tax, budget), farmers (weather, માવઠું, crop and APMC prices, schemes), the Gujarati diaspora (visa, immigration), students and job seekers (exams, recruitment), and families (health, prices, fact-checks). Prefer stories that serve one of these groups.\n\nWhat Discover rewards: a human angle, a clear answer or explainer, everyday interest, local relevance, a strong original image. Grim crime, routine politics and press-note stories do poorly.\n\nFor each of your 8 picks, in order of strength, give: title = the original headline exactly as listed; text = three lines starting with '- ': 'Why:' (one line), 'Our headline:' (35 to 85 characters, same language as the original), 'Image:' (what photo to use or shoot).\n\nRules: use only facts in the listed headline. Do not invent details. If a story needs checking before we run it, say so in Why.\n\nCandidates (lane = our plain rule: PUSH, CONSIDER or HOLD; outlets = how many covered it). Prefer PUSH, and say in Why if you pick a HOLD story:\n"+cand.map((x,i)=>(i+1)+". "+x.title.slice(0,120)+" ["+(KIND[x.kind]||x.kind)+", "+x.outlets+" outlet"+(x.outlets>1?"s":"")+(x.lane?", lane "+x.lane.lane.toUpperCase():"")+"]").join("\n");
     const bx=el("div","dsc-box");bx.append(AIBAR.make(pk,"AI picks",{key:"picks",plan:true,allLabel:"Copy all picks",btn:"⭐ Pick for me"}));root.append(bx);
   }
   const g=el("div","dsc-grid");
   p.forEach(x=>{
-    const c=el("article","dsc-card");c.style.setProperty("--dc",col(x.score));
-    const top=el("div","dsc-top"),ring=el("div","dsc-ring");ring.style.setProperty("--p",x.score);ring.append(el("span",null,String(x.score)));
+    const c=el("article","dsc-card");c.style.setProperty("--dc",x.lane?LCOL[x.lane.lane]:col(x.score));
+    const top=el("div","dsc-top"),ring=el("div",x.lane?"dsc-lanebox":"dsc-ring");if(x.lane)ring.append(LANES.chip(x.lane));else{ring.style.setProperty("--p",x.score);ring.append(el("span",null,String(x.score)));}
     const h=el("h3");const a=el("a",null,x.title);a.href=x.link;a.target="_blank";a.rel="noopener noreferrer";h.append(a);
     const w=el("div");w.append(h,el("div","dsc-meta",KIND[x.kind]+" · "+x.outlets+" outlet"+(x.outlets>1?"s":"")+" · "+ago(x.published)));
     top.append(ring,w);c.append(top);
+    if(x.lane)c.append(LANES.whyLine(x.lane));
     const why=el("div","dsc-why");(x.priority||[]).forEach(q=>why.append(el("span",null,"★ "+q)));x.why.forEach(q=>why.append(el("span",null,q)));c.append(why);
-    const d1=el("div","dsc-do");d1.append(el("b",null,"Standard prompt for this type of story: "),x.angle);c.append(d1);
-    const d2=el("div","dsc-do");d2.append(el("b",null,"Standard image tip: "),x.image_tip);c.append(d2);
+    c.append(checklist(x));c.append(skipBox(x,"write",()=>render()));
     g.append(c);});
   root.append(g);
+  if(window.LANES){const hb=LANES.hiddenBox(lp.hidden,"સ્ટોરી નિયમોથી છુપાવી");if(hb)root.append(hb);}
 }
 /* ---- Headline helper v2: first the story's DNA, then headlines written from the DNA, then checked in code ---- */
 const DNA_FIELDS=[["Entities","મુખ્ય નામ"],["News","સમાચાર શું છે"],["Tension","ટેન્શન / સવાલ"],["Consequence","વાચક માટે અસર"],["Search words","લોકો શું સર્ચ કરે"],["Only we have","ફક્ત આપણી પાસે"],["Must not claim","શું ન લખવું"]];
@@ -138,11 +217,11 @@ function headFlags(h,src,dna){
   return f;
 }
 function renderChecker(root){
-  root.append(el("h2",null,"Headline helper"),el("p","dsc-sub","Paste a BBC story link or the story text (Gujarati or English). Step 1 finds the story's DNA: the names, the news and the real tension. You can correct it. Step 2 writes a ranked Top 3 plus options for Discover, Search, Homepage and Social, and checks every headline in code. A headline alone is too little for the tool to find the tension, so paste the story text where you can."));
+  root.append(el("h2",null,"Headline helper"),el("p","dsc-sub","Paste a BBC story link (it reads the story and starts by itself) or the story text (Gujarati or English). Step 1 finds the story's DNA: the names, the news and the real tension. You can correct it. Step 2 writes a ranked Top 3 plus options for Discover, Search, Homepage and Social, and checks every headline in code. A headline alone is too little for the tool to find the tension, so paste the story text where you can."));
   const box=el("div","dsc-box"),ta=document.createElement("textarea");ta.className="dsc-in";ta.placeholder="Paste the story link above, or the story text here...";ta.value=dText;
   const cnt=el("div","small"),out=el("div","hv-out"),msg=el("div","small");
-  const go=el("button","hv-go","✍ હેડલાઇન બનાવો (DNA → હેડલાઇન)");go.type="button";
-  if(window.AIBAR&&AIBAR.linkRow)box.append(AIBAR.linkRow(ta));
+  const go=el("button","hv-go","✍ Write headlines (DNA → headline)");go.type="button";
+  if(window.AIBAR&&AIBAR.linkRow)box.append(AIBAR.linkRow(ta,null,()=>go.click()));
   box.append(ta,cnt,go,(window.AIBAR&&AIBAR.sensRow?AIBAR.sensRow():el("span")),msg,out,el("div","small","આ AI નો ડ્રાફ્ટ છે. દરેક નામ, આંકડો અને તારીખ ચકાસીને જ પ્રકાશિત કરો; અંતિમ મંજૂરી પત્રકારની. અપ્રકાશિત સ્ટોરી, સ્ત્રોતનાં નામ અને પીડિત કે સગીરની વિગતો માટે ન્યૂઝરૂમ નીતિ પાળો."));root.append(box);
   const draw=()=>{dText=ta.value;const n=vlen(ta.value.trim());cnt.textContent=n?n+" characters":"";};
   ta.addEventListener("input",draw);draw();
@@ -165,11 +244,11 @@ function renderChecker(root){
         if(r.why)c.append(el("div","hv-w","કેમ સારી: "+r.why));
         const chips=el("div","hv-chips");ents.forEach(e=>{const has=inText(e,r.h);chips.append(el("span","hv-chip"+(has?" on":""),(has?"✓ ":"")+e));});if(ents.length)c.append(chips);
         const fl=headFlags(r.h,src,dna);if(fl.length)c.append(el("div","aiflag","⚠ ચકાસો: "+fl.join(" · ")));
-        const row=el("div","hv-row"),cp=el("button",null,"📋 કૉપી"),ed=el("button",null,"✏ સુધારીને કૉપી");cp.type=ed.type="button";
-        cp.onclick=()=>{AIBAR.copyText(r.h).then(()=>{cp.textContent="✓ કૉપી થયું";setTimeout(()=>cp.textContent="📋 કૉપી",1500);});};
-        ed.onclick=()=>{if(c.querySelector(".hv-edit"))return;const inp=document.createElement("input");inp.type="text";inp.className="hv-edit";inp.value=r.h;const ok=el("button",null,"📋 આ કૉપી કરો");ok.type="button";
+        const row=el("div","hv-row"),cp=el("button",null,"📋 Copy"),ed=el("button",null,"✏ Edit and copy");cp.type=ed.type="button";
+        cp.onclick=()=>{AIBAR.copyText(r.h).then(()=>{cp.textContent="✓ Copied";setTimeout(()=>cp.textContent="📋 Copy",1500);});};
+        ed.onclick=()=>{if(c.querySelector(".hv-edit"))return;const inp=document.createElement("input");inp.type="text";inp.className="hv-edit";inp.value=r.h;const ok=el("button",null,"📋 Copy this");ok.type="button";
           const upd=()=>{m.textContent=vlen(inp.value)+" અક્ષર · "+wordCount(inp.value)+" શબ્દ";};inp.addEventListener("input",upd);
-          ok.onclick=()=>AIBAR.copyText(inp.value).then(()=>{ok.textContent="✓ કૉપી થયું";setTimeout(()=>ok.textContent="📋 આ કૉપી કરો",1500);});
+          ok.onclick=()=>AIBAR.copyText(inp.value).then(()=>{ok.textContent="✓ Copied";setTimeout(()=>ok.textContent="📋 Copy this",1500);});
           c.append(inp,ok);inp.focus();};
         row.append(cp,ed);c.append(row);wrap.append(c);});
     });
@@ -182,7 +261,7 @@ function renderChecker(root){
     DNA_FIELDS.forEach(([k,lab])=>{const r=el("label","hv-f");r.append(el("b",null,lab));const t=document.createElement("textarea");t.rows=2;t.value=dna[k]||"";t.addEventListener("input",()=>{dna[k]=t.value;});r.append(t);
       if(k==="Entities"){String(dna.Entities||"").split(/[,،;]/).map(s=>s.trim()).filter(Boolean).forEach(e=>{if(!inText(e,ta.value))r.append(el("div","aiflag","⚠ “"+e+"” સ્ટોરીમાં મળ્યું નહીં. AI એ ઉમેર્યું હશે."));});}
       d.append(r);});
-    const re=el("button","hv-go2","🔁 સુધારેલા DNA થી ફરી હેડલાઇન");re.type="button";re.onclick=()=>writeHeads();d.append(re);
+    const re=el("button","hv-go2","🔁 Rewrite from edited DNA");re.type="button";re.onclick=()=>writeHeads();d.append(re);
     out.prepend(d);
   }
   let tick=null;

@@ -86,7 +86,7 @@ function drawFacts(res,sum){res.innerHTML="";
     cb.onchange=()=>{f.on=cb.checked;r.className="fx"+(f.on?"":" off");sOut={};upd();};tx.oninput=()=>{f.text=tx.value;sOut={};};
     const chip=el("b",null,"F"+f.id);chip.title="દબાવો: આ તથ્યને હૂક / સહાયક / પૃષ્ઠભૂમિમાં ખસેડો";chip.style.cursor="pointer";chip.onclick=()=>{f.cat=TIERS[(TIERS.indexOf(f.cat)+1)%3];f.on=f.cat!=="Background";sOut={};drawFacts(res,sum);};
     r.append(cb,chip,tx);res.append(r);});});
-  const add=el("div","fx-add"),ai=document.createElement("input"),ab=el("button",null,"＋ મારું તથ્ય");ab.type="button";ai.placeholder="કોઈ તથ્ય ખૂટે છે? અહીં લખો (સ્ટોરીમાંથી ચકાસેલું જ)";
+  const add=el("div","fx-add"),ai=document.createElement("input"),ab=el("button",null,"＋ Add my fact");ab.type="button";ai.placeholder="કોઈ તથ્ય ખૂટે છે? અહીં લખો (સ્ટોરીમાંથી ચકાસેલું જ)";
   ab.onclick=()=>{const v=ai.value.trim();if(!v)return;sFacts.push({id:Math.max(0,...sFacts.map(f=>f.id))+1,cat:"Supporting",text:v,on:true});sOut={};drawFacts(res,sum);};
   add.append(ai,ab);res.append(add);
   function upd(){sum.textContent=sFacts.filter(f=>f.on).length+" / "+sFacts.length+" તથ્ય ટિક કર્યાં. F-નંબર દબાવીને હૂક/સહાયક/પૃષ્ઠભૂમિ બદલો. ફક્ત ટિક કરેલાંમાંથી પોસ્ટ લખાશે.";}
@@ -108,20 +108,20 @@ function drawOut(res,o){res.innerHTML="";
       const op=el("div","opt"),t=el("div","t",shown);const n=vlen(body.replace(/\s*\|\s*/g," "));t.append(el("span","cc",n+" અક્ષર · "+words(body)+" શબ્દ"));op.append(t);
       const fl=AIBAR.check(body,src).concat(g.fl.filter(x=>!/^ટૅગ F/.test(x)));
       if(fl.length)op.append(el("div","aiflag","⚠ ચકાસો: "+fl.join(" · ")));
-      const b=el("button",null,"📋 કૉપી");b.type="button";b.onclick=()=>{AIBAR.copyText(shown).then(()=>{b.textContent="✓ કૉપી થયું";setTimeout(()=>b.textContent="📋 કૉપી",1500);});};op.append(b);v.append(op);});
+      const b=el("button",null,"📋 Copy");b.type="button";b.onclick=()=>{AIBAR.copyText(shown).then(()=>{b.textContent="✓ Copied";setTimeout(()=>b.textContent="📋 Copy",1500);});};op.append(b);v.append(op);});
     if(shownN)res.append(v);});
-  if(!res.children.length)res.append(el("div","aiflag","🚫 AI ના વિકલ્પોમાં નિયમ વિરુદ્ધના શબ્દો (એંગેજમેન્ટ-બેઇટ/ક્લિકબેઇટ) હતા, તેથી કાઢી નાખ્યા. 🔁 નવા વિકલ્પો દબાવો."));
+  if(!res.children.length)res.append(el("div","aiflag","🚫 AI ના વિકલ્પોમાં નિયમ વિરુદ્ધના શબ્દો (એંગેજમેન્ટ-બેઇટ/ક્લિકબેઇટ) હતા, તેથી કાઢી નાખ્યા. 🔁 New options દબાવો."));
 }
 
 function render_(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="સ્ટોરીની લિંક કે લખાણ મૂકો અને એક બટન દબાવો. પોસ્ટના વિકલ્પો મળશે.";
   const root=el("div","sp"),P=PLAT[sPlat];root.style.setProperty("--pc",P.col);
-  root.append(el("h2",null,"Social Media"),el("p","sp-sub","સ્ટોરીની BBC લિંક કે લખાણ મૂકો અને એક જ બટન દબાવો. AI પોસ્ટના વિકલ્પો આપશે. સ્ત્રોતમાં ન હોય તેવા આંકડા કે નામ લાલ ચેતવણીમાં આવે છે."));
+  root.append(el("h2",null,"Social Media"),el("p","sp-sub","સ્ટોરીની BBC લિંક મૂકો, બાકીનું કામ આપમેળે થશે (લખાણ પણ મૂકી શકાય). AI પોસ્ટના વિકલ્પો આપશે. સ્ત્રોતમાં ન હોય તેવા આંકડા કે નામ લાલ ચેતવણીમાં આવે છે."));
   const c1=el("div","sp-box");c1.append(el("label","sp-lab","સ્ટોરી"));
   const ta=document.createElement("textarea");ta.className="sp-in";ta.placeholder="સ્ટોરીનું લખાણ અહીં પેસ્ટ કરો, અથવા ઉપર BBC લિંક મૂકો...";ta.value=sText;
   const cnt=el("div","sp-cnt");
-  c1.append(AIBAR.linkRow(ta),ta,cnt);root.append(c1);
+  c1.append(AIBAR.linkRow(ta,null,()=>g1.click()),ta,cnt);root.append(c1);
   const draw=()=>{sText=ta.value;const t=ta.value.trim();cnt.textContent=t?vlen(t)+" characters, "+words(t)+" words":"";};ta.addEventListener("input",draw);draw();
   const f1=AIBAR.card("social:write"),inf=AIBAR.INFO["social:write"],row1=el("div","row"),g1=el("button","go",inf.btn),m1=el("div","msg");g1.type="button";row1.append(g1);
   f1.append(row1,AIBAR.sensRow(),m1);root.append(f1);
@@ -132,34 +132,34 @@ function render_(){
   const stop=()=>{clearInterval(tm);sBusy=false;g1.disabled=false;g1.textContent=inf.btn;};
   function writeOnly(plat,after){                     /* posts from the ticked facts + angle (one request) */
     const on=sFacts.filter(f=>f.on&&f.text.trim());if(!on.length){say("ઓછામાં ઓછું એક તથ્ય ટિક કરો.");return;}
-    sBusy=true;g1.disabled=true;g1.textContent="AI લખી રહ્યું છે…";clock(PLAT[plat].name+" પોસ્ટ લખી રહ્યા છે…");
+    sBusy=true;g1.disabled=true;g1.textContent="AI is writing…";clock(PLAT[plat].name+" પોસ્ટ લખી રહ્યા છે…");
     AIBAR.ask(writePrompt(on),r=>{stop();if(r.error){say(r.error);return;}
       sOut[plat]={plat:plat,items:r.items,model:r.model,src:sourceText(),facts:sFacts.map(f=>({id:f.id,text:f.text})),hookFacts:on.filter(f=>f.cat==="Hook"||f.cat==="Supporting").map(f=>f.text)};
-      say((r.cut?"જવાબ લાંબો હોવાથી છેલ્લો ભાગ કપાયો છે. 🔁 નવા વિકલ્પો દબાવો. ":"આ AI નો ડ્રાફ્ટ છે. ")+"લાલ ચેતવણી હોય ત્યાં સ્ત્રોત સાથે મેળવો."+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:""));drawWrap();if(after)after();},{plan:true,temp:0.85,timeout:100});}
+      say((r.cut?"જવાબ લાંબો હોવાથી છેલ્લો ભાગ કપાયો છે. 🔁 New options દબાવો. ":"આ AI નો ડ્રાફ્ટ છે. ")+"લાલ ચેતવણી હોય ત્યાં સ્ત્રોત સાથે મેળવો."+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:""));drawWrap();if(after)after();},{plan:true,temp:0.85,timeout:100});}
   function twoStep(t){                                /* fallback if the combined answer was unusable: facts first, then posts, still without another click */
     clock("તથ્યો કાઢી રહ્યા છે…");
     AIBAR.ask(factsPrompt(t),r=>{if(r.error){stop();say(r.error);return;}
       const s=splitCombined(r.items);if(s.facts.length<2){stop();say("AI એ તથ્યો આપ્યાં નહીં. બટન ફરી દબાવો.");return;}
       sFacts=s.facts;setAngle(s.ang);sOut={};drawWrap();writeOnly(sPlat);},{plan:true,temp:0.2,timeout:100});}
   g1.onclick=()=>{if(sBusy)return;const t=ta.value.trim();if(t.length<60){say("પહેલાં સ્ટોરીનું લખાણ કે લિંક મૂકો.");return;}
-    sBusy=true;g1.disabled=true;g1.textContent="AI કામ કરી રહ્યું છે…";clock("તથ્ય, એંગલ અને પોસ્ટ બની રહ્યાં છે…");const plat=sPlat;
+    sBusy=true;g1.disabled=true;g1.textContent="AI is working…";clock("તથ્ય, એંગલ અને પોસ્ટ બની રહ્યાં છે…");const plat=sPlat;
     AIBAR.ask(combinedPrompt(t),r=>{
       if(r.error){stop();say(r.error);return;}
       const s=splitCombined(r.items);
       if(s.facts.filter(f=>f.on).length<2||!s.posts.length){twoStep(t);return;}
       stop();sFacts=s.facts;sNext=sFacts.length+1;setAngle(s.ang);
       sOut={};sOut[plat]={plat:plat,items:s.posts,model:r.model,src:t+"\n"+sFacts.map(f=>f.text).join("\n"),facts:sFacts.map(f=>({id:f.id,text:f.text})),hookFacts:sFacts.filter(f=>f.on).map(f=>f.text)};
-      say("તૈયાર. આ AI નો ડ્રાફ્ટ છે, હકીકત ચકાસીને જ વાપરો."+(s.idsOk?"":" (તથ્ય નંબર ફરી ગોઠવ્યા છે, ટૅગ ચકાસો.)")+(r.cut?" જવાબ કપાયો છે, 🔁 🔁 નવા વિકલ્પો દબાવો.":"")+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:""));
+      say("તૈયાર. આ AI નો ડ્રાફ્ટ છે, હકીકત ચકાસીને જ વાપરો."+(s.idsOk?"":" (તથ્ય નંબર ફરી ગોઠવ્યા છે, ટૅગ ચકાસો.)")+(r.cut?" જવાબ કપાયો છે, 🔁 🔁 New options દબાવો.":"")+(r.model?" [AI: "+r.model+"]":"")+(typeof r.left==="number"?" · આજે Google ની બાકી વિનંતી: "+r.left:""));
       drawWrap();},{plan:true,temp:0.6,timeout:100});};
   function drawWrap(){wrap.innerHTML="";if(!sFacts.length)return;
     /* platform tabs + posts */
     const f2=el("div","ai"),tabs=el("div","sp-tabs");
     Object.keys(PLAT).forEach(k=>{const b=el("button",null,PLAT[k].name);b.type="button";b.style.setProperty("--pc",PLAT[k].col);b.setAttribute("aria-pressed",String(k===sPlat));b.onclick=()=>{if(sBusy)return;sPlat=k;root.style.setProperty("--pc",PLAT[k].col);drawWrap();if(!sOut[k])writeOnly(k);};tabs.append(b);});
-    const r2=el("div","res"),rw=el("button","go","🔁 નવા વિકલ્પો");rw.type="button";rw.onclick=()=>{if(!sBusy)writeOnly(sPlat);};
+    const r2=el("div","res"),rw=el("button","go","🔁 New options");rw.type="button";rw.onclick=()=>{if(!sBusy)writeOnly(sPlat);};
     f2.append(tabs,el("div","row"),r2);f2.querySelector(".row").append(rw);wrap.append(f2);
     if(sOut[sPlat])drawOut(r2,sOut[sPlat]);else r2.append(el("div","small","આ પ્લૅટફૉર્મ માટે પોસ્ટ બની રહી છે…"));
   }
-  if(sBusy){g1.disabled=true;g1.textContent="AI કામ કરી રહ્યું છે…";clock("કામ ચાલુ છે…");}else if(sMsg)m1.textContent=sMsg;
+  if(sBusy){g1.disabled=true;g1.textContent="AI is working…";clock("કામ ચાલુ છે…");}else if(sMsg)m1.textContent=sMsg;
   drawWrap();
   root.append(el("div","sp-note","અપ્રકાશિત સ્ટોરી, સ્ત્રોતનાં નામ અને પીડિત કે સગીરની વિગતો માટે ન્યૂઝરૂમ નીતિ પાળો. AI ના લખાણની હકીકત હંમેશાં ચકાસો. લાલ ચેતવણી ફક્ત આંકડા અને અંગ્રેજી નામ તપાસે છે, ગુજરાતી નામ તમે જાતે ચકાસો. એંગેજમેન્ટ-બેઇટ અને ક્લિકબેઇટ શબ્દવાળા વિકલ્પો આપમેળે કાઢી નંખાય છે. પ્રકાશન પહેલાં નક્કી કરેલા પત્રકારની મંજૂરી જરૂરી છે."));
   page.append(root);

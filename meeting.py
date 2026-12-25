@@ -139,9 +139,11 @@ RULES = """OUR REQUIREMENTS AND BBC GUJARATI-STYLE STANDARDS:
 OUT = """Give exactly one section per story. title = 'સ્ટોરી N: ' plus a short Gujarati slot tag (for example ગુજરાત/નાગરિક, ક્રાઇમ, રાજકારણ, બિઝનેસ, આરોગ્ય, ફીચર, ઇતિહાસ, પ્રેરણા, સ્પોર્ટ્સ, યુવા/મહિલા, ડાયસ્પોરા, વાઇરલ). text = lines starting with '- ', in this order:
 - 'હેડલાઇન:' one Gujarati headline
 - 'કેમ આજે:' one sentence on what is new and why readers care
+- 'કોને અસર:' who in Gujarat is affected and how, in one short line (for a story with no direct effect, write: સીધી અસર નથી)
 - 'એંગલ:' our own angle, how we add value beyond the outlets
 - 'ચકાસવું અને ફોન:' what to confirm and which official body or person to call
 - 'ફોર્મેટ:' text, explainer, long video, Short or card, plus one detail on what to show
+- 'પ્રયાસ:' how much work: S (quick update), M (standard article), L (explainer or service story) or XL (field reporting or video), with the reason in a few words
 - 'આધાર:' the codes of the stories used, for example C3, C7. Write 'AI આઇડિયા' if it is a feature idea that is not based on a listed story.
 Write everything in simple Gujarati. Keep codes, proper nouns and acronyms in English."""
 
@@ -155,7 +157,7 @@ def build_prompt(cands, trends, yt, disc, now, trim=0):
     for i, c in enumerate(cs, 1):
         d = disc.get(c["title"])
         lines.append(f"- C{i} | {c['kind']} | {c['title'][:105]} | {c['n']} outlet{'s' if c['n'] > 1 else ''} ({c['source']}) | {fmt_age(now, c['newest'])} ago"
-                     + (" | priority" if c["priority"] else "") + (f" | Discover {d['score']}/100" if d else ""))
+                     + (" | priority" if c["priority"] else ""))
     t = [f"- {x['geo']}: {x['q']}" + (f" ({x['traffic']})" if x["traffic"] else "") + (" [sport]" if x["sports"] else "") + (f" - {x['news'][0][:70]}" if x["news"] else "") for x in trends[:max(4, 10 - trim)]]
     v = [f"- {x['title'][:80]} | {x['channel']} | {x.get('per_hour', 0)}/hr" for x in yt["videos"][:max(3, 5 - trim)]]
     q = [f"- {x['q'][:110]}" for x in yt["questions"][:max(2, 4 - trim)]]
