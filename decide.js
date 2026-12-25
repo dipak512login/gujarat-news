@@ -98,7 +98,7 @@ function hookPrompt(it,fmt,im){
 }
 function card(items,m){
   const box=el("section","vd");
-  box.append(el("h3",null,"🎬 આજનો વીડિયો નિર્ણય"),el("p","vd-s","આજની યાદીમાંથી વીડિયો માટે 5 સૂચન. ફોર્મેટ અમારા નિયમોથી, હૂક AI થી. લંબાઈનો આધાર: એશિયા-પૅસિફિકમાં ન્યૂઝ ચેનલોને સૌથી વધુ જોડાણ ખૂબ ટૂંકા (30 સેકન્ડ સુધી) અને લાંબા (15–20 મિનિટ) વીડિયોમાં મળે છે (Tubular Labs)."));
+  box.append(el("h3",null,"🎬 Video ideas for today"),el("p","vd-s","આજની યાદીમાંથી વીડિયો માટે 5 સૂચન. ફોર્મેટ અમારા નિયમોથી, હૂક AI થી. લંબાઈનો આધાર: એશિયા-પૅસિફિકમાં ન્યૂઝ ચેનલોને સૌથી વધુ જોડાણ ખૂબ ટૂંકા (30 સેકન્ડ સુધી) અને લાંબા (15–20 મિનિટ) વીડિયોમાં મળે છે (Tubular Labs)."));
   const cand=items.map(it=>{const im=impact(it.hl+" "+it.lines.map(l=>l.v).join(" ")+" "+it.sources.map(s=>s.title).join(" "));return {it,im,fm:formatFor(it,im)};});
   const pick=cand.filter(x=>!x.fm.n&&!x.it.nosrc).sort((a,b)=>LANES.RANK[a.it.lane.lane]-LANES.RANK[b.it.lane.lane]||(b.im.length-a.im.length)||((a.it.ageH||0)-(b.it.ageH||0))).slice(0,5);
   const none=cand.filter(x=>x.fm.n);
@@ -115,62 +115,41 @@ function oneCard(x,redraw){
   d.append(el("div","vd-r",x.fm.why));
   if(x.im.length){const w=el("div");w.append(impactChips(x.im));w.firstChild.style.marginLeft="0";d.append(w);d.append(Object.assign(el("div","imp-q"),{innerHTML:""}));d.lastChild.append(el("b",null,"વાચક માટે સવાલ: "),document.createTextNode(x.im[0].q));}
   const who=lineOf(it,"કોને અસર");if(who){const p=el("div","vd-r");p.append(el("b",null,"કોને અસર: "),document.createTextNode(who));d.append(p);}
-  if(window.AIBAR)d.append(AIBAR.make(()=>hookPrompt(it,x.fm,x.im),"AI hooks",{key:"vd:hooks",compact:true,plan:true,btn:"✨ 3 હૂક",allLabel:"📋 બધા હૂક કૉપી કરો"}));
+  if(window.AIBAR)d.append(AIBAR.make(()=>hookPrompt(it,x.fm,x.im),"AI hooks",{key:"vd:hooks",compact:true,plan:true,btn:"✨ 3 hooks",allLabel:"📋 Copy all"}));
   const prev=DEC.last(it.hl,"video");
   if(prev&&prev.act!=="undo"){
-    d.append(el("div","vd-st",prev.act==="make"?"✅ બનાવીશું: "+(prev.owner||"")+(prev.deadline?" · "+prev.deadline:"")+" · "+(prev.format||""):"⏭ આજે નહીં: "+(prev.reasonText||DEC.reasonText(prev.reason))));
-    const u=el("button","vd-b s","↩ પાછું");u.type="button";u.onclick=()=>{DEC.log({kind:"video",act:"undo",title:it.hl});redraw();};d.append(u);
+    d.append(el("div","vd-st",prev.act==="make"?"✅ Will make: "+(prev.owner||"")+(prev.deadline?" · "+prev.deadline:"")+" · "+(prev.format||""):"⏭ Not today: "+(prev.reasonText||DEC.reasonText(prev.reason))));
+    const u=el("button","vd-b s","↩ Undo");u.type="button";u.onclick=()=>{DEC.log({kind:"video",act:"undo",title:it.hl});redraw();};d.append(u);
     return d;
   }
   const row=el("div","vd-row");
-  const fs=document.createElement("select");["Short ≤30 સે.","એક્સપ્લેનર 8+ મિનિટ","લાઇવ","હવામાન (પ્રેઝન્ટર સિરીઝ)"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;fs.append(o);});
+  const fs=document.createElement("select");["Short ≤30 sec","Explainer 8+ min","Live","Weather (presenter series)"].forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v;fs.append(o);});
   const guess=x.fm.f.indexOf("હવામાન")===0?3:x.fm.f.indexOf("Short ≤30 સે.")===0&&x.fm.f.indexOf("+")<0?0:1;fs.selectedIndex=guess;
-  const ow=document.createElement("input");ow.type="text";ow.placeholder="માલિક";ow.size=9;ow.value=localStorage.getItem("gn.lastowner")||"";
+  const ow=document.createElement("input");ow.type="text";ow.placeholder="Owner";ow.size=9;ow.value=localStorage.getItem("gn.lastowner")||"";
   const dl=document.createElement("input");dl.type="time";dl.value="16:00";
-  const ok=el("button","vd-b","✅ બનાવીશું");ok.type="button";ok.onclick=()=>{if(!ow.value.trim()){ow.focus();return;}try{localStorage.setItem("gn.lastowner",ow.value.trim());}catch(e){}DEC.log({kind:"video",act:"make",title:it.hl,lane:it.lane.lane,owner:ow.value.trim(),deadline:dl.value,format:fs.value});redraw();};
-  const why=document.createElement("select");[["","આજે નહીં: કારણ"],["no_capacity","ક્ષમતા નથી"],["low_impact","અસર ઓછી"],["no_angle","વીડિયો એંગલ નથી"],["better_text","લખાણ તરીકે વધુ સારું"],["cannot_verify","ચકાસી શકાતું નથી"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;why.append(o);});
-  const no=el("button","vd-b s","⏭ આજે નહીં");no.type="button";no.onclick=()=>{if(!why.value){why.focus();return;}DEC.log({kind:"video",act:"skip",title:it.hl,lane:it.lane.lane,reason:why.value,reasonText:why.selectedOptions[0].textContent});redraw();};
+  const ok=el("button","vd-b","✅ Will make");ok.type="button";ok.onclick=()=>{if(!ow.value.trim()){ow.focus();return;}try{localStorage.setItem("gn.lastowner",ow.value.trim());}catch(e){}DEC.log({kind:"video",act:"make",title:it.hl,lane:it.lane.lane,owner:ow.value.trim(),deadline:dl.value,format:fs.value});redraw();};
+  const why=document.createElement("select");[["","Not today: reason"],["no_capacity","No capacity"],["low_impact","Low impact"],["no_angle","No video angle"],["better_text","Better as text"],["cannot_verify","Cannot verify"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;why.append(o);});
+  const no=el("button","vd-b s","⏭ Not today");no.type="button";no.onclick=()=>{if(!why.value){why.focus();return;}DEC.log({kind:"video",act:"skip",title:it.hl,lane:it.lane.lane,reason:why.value,reasonText:why.selectedOptions[0].textContent});redraw();};
   row.append(fs,ow,dl,ok,why,no);d.append(row);
   return d;
 }
 
 /* ---- 3. local pulse ---- */
 const CITIES=[["Ahmedabad","અમદાવાદ","ahmedabad|amdavad","અમદાવાદ"],["Surat","સુરત","surat","સુરત"],["Vadodara","વડોદરા","vadodara|baroda","વડોદરા"],["Rajkot","રાજકોટ","rajkot","રાજકોટ"],["Bhavnagar","ભાવનગર","bhavnagar","ભાવનગર"],["Jamnagar","જામનગર","jamnagar","જામનગર"],["Kutch","કચ્છ","kutch|kachchh|bhuj","કચ્છ|ભુજ"],["Gandhinagar","ગાંધીનગર","gandhinagar","ગાંધીનગર"],["Junagadh","જૂનાગઢ","junagadh|gir","જૂનાગઢ|ગીર"],["North Gujarat","ઉત્તર ગુજરાત","mehsana|banaskantha|palanpur|patan","મહેસાણા|બનાસકાંઠા|પાલનપુર|પાટણ"]].map(c=>({en:c[0],gu:c[1],re:rx(c[2],c[3])}));
-let pulseCity="";
 function pulse(){
   const box=el("section","lp");
-  const d=(typeof state!=="undefined"&&state.data)||{};
-  box.append(el("h3",null,"📍 લોકલ પલ્સ"),el("p","lp-s","લોકો શું શોધે છે અને જુએ છે, ન્યૂઝ ચેનલોની બહાર પણ. Google Trends ફક્ત રાજ્ય સ્તરનું આપે છે, એટલે શહેરનું ફિલ્ટર શીર્ષકમાં શહેરના નામ પરથી ચાલે છે. શહેર પ્રમાણે વ્યૂ ફક્ત અમારી ચેનલના YouTube Analytics માં જ દેખાય, જે હજી જોડાયેલું નથી."));
-  const chips=el("div","lp-ch");
-  [{en:"",gu:"બધું"}].concat(CITIES).forEach(c=>{const b=el("button",null,c.gu);b.type="button";b.setAttribute("aria-pressed",String(pulseCity===c.en));b.onclick=()=>{pulseCity=c.en;box.replaceWith(pulse());};chips.append(b);});
-  box.append(chips);
-  const city=CITIES.find(c=>c.en===pulseCity);
-  const ok=t=>!city||city.re.test(t||"");
-  /* Google Trends, Gujarat */
-  const g=(d.trends||[]).find(t=>t.name==="Gujarat"&&t.ok)||null;
-  box.append(el("h4",null,"🔎 ગુજરાતમાં વધતા સર્ચ (Google Trends)"));
-  const tg=el("div","lp-g");
-  const tr=g?g.items.filter(t=>!t.sports&&ok(t.query+" "+(t.news||[]).map(n=>n.title).join(" "))).slice(0,8):[];
-  tr.forEach(t=>{const i=el("div","lp-i");i.append(el("b",null,t.query));
-    const m=el("div","m");m.append((t.traffic?t.traffic+" સર્ચ":"વધતું")+" · ");
-    if(!(t.news||[]).length)m.append(el("span","gap","ભરોસાપાત્ર આઉટલેટમાં હજી હેડલાઇન નથી: ગૅપ"));else m.append((t.news.length)+" હેડલાઇન મળી");
-    i.append(m);
-    const im=impact(t.query);if(im.length){i.append(impactChips(im));i.lastChild.style.marginLeft="0";}
-    tg.append(i);});
-  if(!tr.length)tg.append(el("p","lp-s",g?"આ ફિલ્ટરમાં કોઈ સર્ચ નથી.":"Google Trends નો ડેટા હજી આવ્યો નથી."));
-  box.append(tg);
-  /* creators and shows beating their own usual */
-  const y=d.youtube||{},ins=y.insights||{};
-  const vir=(ins.viral||[]).filter(v=>ok(v.title)&&(v.vs_avg||0)>=1.3).sort((a,b)=>(b.vs_avg||0)-(a.vs_avg||0)).slice(0,8);
-  box.append(el("h4",null,"▶ ન્યૂઝ ચેનલોની બહાર: પોતાના સામાન્ય કરતાં વધુ જોવાયેલા વીડિયો"));
+  const dd=(typeof state!=="undefined"&&state.data)||{};
+  box.append(el("h3",null,"📍 Local pulse"),el("p","lp-s","ન્યૂઝ ચેનલોની બહારના વીડિયો, જે પોતાની ચેનલના સામાન્ય કરતાં વધુ જોવાયા છે: વ્લૉગ, વાર્તા, પૉડકાસ્ટ, ખાણી-પીણી, ખેતી, ગામ-શહેરની વાતો. આ ફક્ત અમારી ચેનલ યાદીના વીડિયો છે. લોકલ ચેનલ ઉમેરશો તો અહીં વધુ આવશે."));
+  const y=dd.youtube||{},ins=y.insights||{};
+  const vir=(ins.viral||[]).filter(v=>(v.vs_avg||0)>=1.3).sort((a,b)=>(b.vs_avg||0)-(a.vs_avg||0)).slice(0,12);
   const vg=el("div","lp-g");
   vir.forEach(v=>{const i=el("div","lp-i");const a=el("a",null,v.title);a.href=v.url;a.target="_blank";a.rel="noopener noreferrer";const b=el("b");b.append(a);i.append(b);
     const w=v.vs_avg>=2.5?"ઘણું વધારે":"વધારે";i.append(el("div","m",v.channel+" · સામાન્ય કરતાં "+w+" · "+(v.views!=null?Number(v.views).toLocaleString("en-IN")+" વ્યૂ":"")));
     const im=impact(v.title);if(im.length){i.append(impactChips(im));i.lastChild.style.marginLeft="0";}
     vg.append(i);});
-  if(!vir.length)vg.append(el("p","lp-s","આ ફિલ્ટરમાં કોઈ વીડિયો નથી. ચેનલ યાદી વધારશો તો અહીં વધુ આવશે."));
+  if(!vir.length)vg.append(el("p","lp-s","હાલ કોઈ વીડિયો નથી. ચેનલ યાદી વધારશો તો અહીં વધુ આવશે."));
   box.append(vg);
-  box.append(el("p","lp-s","ચેનલ યાદી youtube_channels.json માં છે. લોકલ ક્રિએટર, વ્લૉગ, પૉડકાસ્ટ, ખેતી કે ગામની ચેનલ ઉમેરવી હોય તો નામ કે લિંક મોકલો."));
+  box.append(el("p","lp-s","ચેનલ યાદી youtube_channels.json માં છે. ઉમેરવા માટે ચેનલનું નામ કે લિંક મોકલો."));
   return box;
 }
 

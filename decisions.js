@@ -5,7 +5,7 @@
 (function(){
 "use strict";
 const KEY="gn.log.v1",NAME="gn.editor",CAP="gn.cap.";
-const SKIP_REASONS=[["not_gujarat","ગુજરાત માટે પૂરતું નથી"],["low_impact","અસર ઓછી"],["no_angle","BBC એંગલ નથી"],["pr_only","ફક્ત PR"],["cannot_verify","ચકાસી શકાતું નથી"],["no_capacity","ક્ષમતા નથી"],["legal_hold","કાનૂની હોલ્ડ"],["watch_trigger","વૉચ: ટ્રિગર આવે ત્યારે"]];
+const SKIP_REASONS=[["not_gujarat","Not enough for Gujarat"],["low_impact","Low impact"],["no_angle","No BBC angle"],["pr_only","PR only"],["cannot_verify","Cannot verify"],["no_capacity","No capacity"],["legal_hold","Legal hold"],["watch_trigger","Watch: until a trigger"],["better_text","Better as text"]];
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}};
 const istDay=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(d||new Date());

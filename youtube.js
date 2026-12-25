@@ -314,7 +314,7 @@ function renderYouTube(d){
         root.append(box);
       }
     }
-    if(window.AIBAR&&ideas.length)root.append(el("div","small","Press 🎬 આ આઇડિયા વિકસાવો on a card to get titles, a hook, a script outline, a shoot list and a thumbnail idea. AI drafts: check every fact before you shoot."));
+    if(window.AIBAR&&ideas.length)root.append(el("div","small","Press 🎬 Develop this idea on a card to get titles, a hook, a script outline, a shoot list and a thumbnail idea. AI drafts: check every fact before you shoot."));
     if(!ideas.length)root.append(el("div","ynote","No ideas yet. They appear when big stories or trends are found."));
     const g=el("div","ideas"),hidI=[];
     const shownIdeas=ideas.filter(i=>{
@@ -338,7 +338,7 @@ function renderYouTube(d){
       c.append(el("div","small",i.why));
       if(window.AIBAR){
         const pk=()=>"You are a senior news editor at a Gujarati digital newsroom. Turn this video idea into a ready production plan for our team.\n\nIdea: "+i.title+"\nStyle: "+(i.style||"")+" ("+(i.style_tag||"")+")\nFormat: "+(i.format==="short"?"YouTube Short, vertical, under 60 seconds":"long video, 3 to 5 minutes")+"\nHook so far: "+(i.hook||"")+"\nBeats so far: "+(i.beats||[]).join("; ")+"\nWhy now: "+(i.why||"")+(i.ref?"\nSimilar video that did well: "+i.ref.title+" ("+i.ref.channel+", "+nfmt(i.ref.views)+" views)":"")+"\n\nGive these sections (title = section name, text = lines starting with '- '):\n1. Titles: 3 YouTube title options, 55 to 85 characters, in the language of the idea, specific and not clickbait.\n2. Hook: the first 3 seconds, spoken and on screen.\n3. Script outline: the beats in order with a rough time for each.\n4. Shoot list: places, people to speak to, and key shots, including b-roll.\n5. Thumbnail: a 3 to 5 word text and the picture to use.\n6. Verify first: what facts must be confirmed before we shoot or publish, and any sensitivity (victims, minors, allegations) to check with the editor.\n\nRules: use only facts given above. Do not invent names, numbers or quotes. Make it our own original version, not a copy of the similar video.";
-        c.append(AIBAR.make(pk,"",{key:"idea:"+i.title,plan:true,compact:true,btn:"🎬 આ આઇડિયા વિકસાવો",allLabel:"📋 પ્લાન કૉપી કરો"}));}
+        c.append(AIBAR.make(pk,"",{key:"idea:"+i.title,plan:true,compact:true,btn:"🎬 Develop this idea",allLabel:"📋 Copy all"}));}
       if(i.ref&&(!window.LANES||!LANES.itemChecks(i.title,[i.ref.title],"").length)){const m=el("div","mini");m.append(thumbImg(i.ref));const t=el("div","small");t.append("Seen on "+i.ref.channel+": ",ytLink(i.ref.title,i.ref.url));m.append(t);c.append(m);}
       g.append(c);});
     root.append(g);

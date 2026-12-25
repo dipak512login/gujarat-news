@@ -4,6 +4,8 @@ const CHECKER_DESK_URL="https://muse.ai/s/editor-s-checker-desk-ke70dxayyxkmu/3i
 /* true = show it inside the page (only works if the Checker Desk site allows being framed); false = big button that opens it in this same browser tab */
 const CHECKER_DESK_EMBED=false;
 (function(){
+/* Checker Desk is shown on the test copy only until its login is sorted out */
+if(!/\/test(\/|$)/.test(location.pathname))return;
 const css=`
 .cd .cd-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:2px 0 8px}
 .cd .cd-bar h2{margin:0;font-family:var(--serif);font-size:22px;flex:1;min-width:140px}
@@ -18,11 +20,11 @@ function render_(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="Editor's Checker Desk: અહીં જ ખૂલે છે, નવી ટૅબ ખોલવાની જરૂર નથી.";
   const root=el("div","cd"),bar=el("div","cd-bar");
-  const a=document.createElement("a");a.className="cd-open";a.href=CHECKER_DESK_URL;a.target="_blank";a.rel="noopener noreferrer";a.textContent="↗ નવી ટૅબમાં ખોલો";
+  const a=document.createElement("a");a.className="cd-open";a.href=CHECKER_DESK_URL;a.target="_blank";a.rel="noopener noreferrer";a.textContent="↗ Open in new tab";
   bar.append(el("h2",null,"Checker Desk"),a);
   if(!CHECKER_DESK_EMBED){
-    a.target="_self";a.removeAttribute("rel");a.textContent="↗ Checker Desk ખોલો";
-    const card=el("div","cd-card"),big=document.createElement("a");big.className="cd-big";big.href=CHECKER_DESK_URL;big.textContent="Editor's Checker Desk ખોલો";
+    a.target="_self";a.removeAttribute("rel");a.textContent="↗ Open Checker Desk";
+    const card=el("div","cd-card"),big=document.createElement("a");big.className="cd-big";big.href=CHECKER_DESK_URL;big.target="_self";big.textContent="Open Editor's Checker Desk";
     card.append(el("div",null,"Checker Desk આ જ બ્રાઉઝર ટૅબમાં ખૂલશે. ડૅશબોર્ડ પર પાછા આવવા માટે બ્રાઉઝરનું ← Back બટન દબાવો."),big,el("div","cd-note","આ સાઇટ ડૅશબોર્ડની અંદર ખૂલવા દેતી નથી, તેથી પૂરા પેજ તરીકે ખૂલે છે."));
     $("hint").textContent="Editor's Checker Desk: આ જ બ્રાઉઝર ટૅબમાં ખૂલે છે.";root.append(el("h2",null,"Checker Desk"),card);page.append(root);return;}
   const f=document.createElement("iframe");f.src=CHECKER_DESK_URL;f.title="Editor's Checker Desk";f.loading="lazy";f.referrerPolicy="no-referrer";
