@@ -63,7 +63,7 @@ function quick(copy,src){
   return out;
 }
 const FS={"CONTRADICTS":["#fde8e8","#8a1f1f","સ્ત્રોતથી વિરુદ્ધ"],"NOT IN SOURCES":["#fff3bf","#7c5e00","સ્ત્રોતમાં નથી"],"CHANGED":["#ffe8cc","#a04a00","બદલાયેલું"],"STRONGER":["#f3d9fa","#6b2c91","સ્ત્રોત કરતાં વધુ મજબૂત"],"ATTRIBUTION":["#d0ebff","#1864ab","કોણે કહ્યું / કર્યું"]};
-function verdict(){if(!lOut)return null;const its=[];(lOut.items||[]).forEach(it=>String(it.text||"").split("\n").forEach(l=>{const p=parseLine(l);if(p.quote&&!/^SUMMARY$/i.test(p.quote))its.push({t:it.title||"",p:p});}));
+function verdict(){if(!lOut)return null;if(lOut.failed&&lOut.done)return {c:"#b3261e",h:"તપાસ પૂરી થઈ નથી — AI વ્યસ્ત",w:lOut.failed+" ભાગ તપાસાયા નહીં. આ ‘કોઈ સમસ્યા નથી’ એવો અર્થ નથી. થોડી વાર પછી ફરી ચલાવો."};const its=[];(lOut.items||[]).forEach(it=>String(it.text||"").split("\n").forEach(l=>{const p=parseLine(l);if(p.quote&&!/^SUMMARY$/i.test(p.quote))its.push({t:it.title||"",p:p});}));
   const st=x=>FS[(x.p.fix||"").toUpperCase()],cnt=k=>its.filter(x=>x.t.indexOf(k)===0).length;
   const con=its.filter(x=>(x.p.fix||"").toUpperCase()==="CONTRADICTS").length,bbc=cnt("BBC"),unv=its.filter(x=>{const s=(x.p.fix||"").toUpperCase();return s==="NOT IN SOURCES"||s==="CHANGED"||s==="ATTRIBUTION"||s==="STRONGER";}).length,lang=cnt("જોડણી")+cnt("વ્યાકરણ"),q=(lOut.quick||[]).length;
   if(con)return {c:"#b3261e",h:"અટકાવો — સ્ત્રોત સાથે વિરોધ",w:con+" દાવો સ્ત્રોતથી વિરુદ્ધ છે. પહેલા આ ઉકેલો."};
@@ -96,20 +96,21 @@ function draw(res){res.innerHTML="";if(!lOut)return;
       res.append(d);});});
   if(lOut.summary)res.append(el("div","lg-ok","સ્ત્રોત સાથે સરખામણી: "+lOut.summary));
   if(lOut.notes&&lOut.notes.length)lOut.notes.forEach(t=>res.append(el("div","aiflag",t)));
-  if(!n)res.append(el("div","lg-ok","✓ કોઈ મુદ્દો મળ્યો નહીં. છતાં અંતિમ ચકાસણી તમારે જ કરવી."));}
+  if(!n&&!lOut.failed)res.append(el("div","lg-ok","✓ કોઈ મુદ્દો મળ્યો નહીં. છતાં અંતિમ ચકાસણી તમારે જ કરવી."));}
 
-const askP=(p,o)=>new Promise(r=>AIBAR.ask(p,r,o));
+const askOnce=(p,o)=>new Promise(r=>AIBAR.ask(p,r,o));
+const askP=async(p,o)=>{let r=await askOnce(p,o);for(let i=0;i<2&&r&&r.error;i++){await new Promise(z=>setTimeout(z,20000));r=await askOnce(p,o);}return r;};
 async function runAll(copy,srcText,prog,onUpdate){
   const S=sentences(copy.slice(0,MAXC)),parts=chunks(S,CH),hasSrc=srcText&&srcText.trim().length>30;
   lOut={items:[],hasSrc:!!hasSrc,done:false,src:copy.slice(0,MAXC),quick:quick(copy.slice(0,MAXC),srcText),notes:[],summary:""};onUpdate();
   const steps=parts.length+(hasSrc?parts.length:0);let k=0,model="";
-  for(const ch of parts){k++;prog("Step "+k+" of "+steps+": reading every word, sentences "+(ch.from+1)+"–"+(ch.from+ch.list.length)+"…");
+  for(const ch of parts){k++;prog("Step "+k+" of "+steps+" (if AI is busy, it retries after 20 s): reading every word, sentences "+(ch.from+1)+"–"+(ch.from+ch.list.length)+"…");
     const r=await askP(langPrompt(ch),{plan:true,temp:0.1,timeout:100});
-    if(r.error){lOut.notes.push("Language check, part "+(parts.indexOf(ch)+1)+": "+r.error);}else{lOut.items=lOut.items.concat(r.items);model=r.model||model;}
+    if(r.error){lOut.failed=(lOut.failed||0)+1;lOut.notes.push("ભાષા તપાસ, ભાગ "+(parts.indexOf(ch)+1)+" થઈ શકી નહીં: "+r.error);}else{lOut.items=lOut.items.concat(r.items);model=r.model||model;}
     onUpdate();}
   if(hasSrc){for(const ch of parts){k++;prog("Step "+k+" of "+steps+": comparing sentences "+(ch.from+1)+"–"+(ch.from+ch.list.length)+" with the sources…");
     const r=await askP(factPrompt(ch,srcText),{plan:true,temp:0.1,timeout:100});
-    if(r.error){lOut.notes.push("Source comparison, part "+(parts.indexOf(ch)+1)+": "+r.error);}else{lOut.items=lOut.items.concat(r.items.map(x=>Object.assign({},x,{title:"સ્ત્રોત સાથે સરખામણી"})));model=r.model||model;}
+    if(r.error){lOut.failed=(lOut.failed||0)+1;lOut.notes.push("સ્ત્રોત સરખામણી, ભાગ "+(parts.indexOf(ch)+1)+" થઈ શકી નહીં: "+r.error);}else{lOut.items=lOut.items.concat(r.items.map(x=>Object.assign({},x,{title:"સ્ત્રોત સાથે સરખામણી"})));model=r.model||model;}
     onUpdate();}}
   else lOut.notes.push("કોઈ સ્ત્રોત આપ્યો નથી, તેથી તથ્યોની સ્ત્રોત સાથે સરખામણી થઈ નથી. ફક્ત ભાષા અને BBC તપાસ થઈ.");
   if(copy.length>MAXC)lOut.notes.push("ફક્ત પહેલા "+MAXC+" અક્ષર તપાસાયા. બાકીનો ભાગ અલગથી તપાસો.");
