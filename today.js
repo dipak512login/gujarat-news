@@ -130,6 +130,16 @@ function renderMeeting(box){
   fetch("meeting.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("none");return r.json();}).then(m=>drawMeeting(box,m)).catch(()=>{box.innerHTML="";const h=el("div","md-h");h.append(el("h3",null,"🗓 Today's meeting list"));box.append(h,el("div","md-warn","આજની યાદી હજી તૈયાર નથી. તે રોજ સવારે 6:30 પછી આપોઆપ બને છે. થોડા સમય પછી ફરી જુઓ."));});
 }
 let tdSec="story";
+/* one story at a time: a fuller brief (what rivals did, our gap, which official paper to find, calls, risk, when to drop it). Uses only what is on the card; never invents. */
+function briefPrompt(it){
+  const ls=it.lines.map(l=>l.k+": "+l.v).join("\n"),src=it.sources.map((s,j)=>"S"+(j+1)+" | "+s.source+" | "+s.title+" | "+s.age).join("\n")||"(no source: this is an AI idea)";
+  return "You are a senior news editor at a Gujarati digital newsroom (BBC Gujarati standards), writing a one-story reporting brief for a reporter. Use ONLY the story card and the source list below. Never invent facts, names, figures, quotes, documents, document numbers or web links. If something is not in the data, write 'ચકાસો' and say who or what to check. Write in simple Gujarati; keep proper nouns and acronyms in English.\n\nSTORY CARD:\nHeadline: "+it.hl+"\n"+ls+"\n\nSOURCES (outlets that already carry it):\n"+src+"\n\nReturn these sections (title = exact name), each line starting with '- ':\n- 'સ્પર્ધકે શું કર્યું' (what the listed outlets have, judged only from their headlines; name the outlet)\n- 'BBC માટે ખૂટતો ખૂણો' (what nobody has covered yet: our extra value)\n- 'ચકાસવાનો પ્રમાણભૂત દસ્તાવેજ' (the kind of official paper to look for: GR, circular, court order, FIR, budget document, press note, and which department issues it; say plainly that you have not seen it)\n- 'રિપોર્ટિંગ કોલ' (who to call by ROLE or office, with the one question to ask each)\n- 'જોખમ' (attribution, privacy, victim, minor, court and fairness risks)\n- 'મહેનત અને ક્યારે બંધ કરવી' (effort S/M/L/XL and the trigger to drop the story)";
+}
+function briefBox(it,i){
+  const w=el("div","md-brief");
+  w.append(AIBAR.make(()=>briefPrompt(it),"Story brief",{key:"td:brief:"+i,plan:true,btn:"📝 Full story brief"}));
+  return w;
+}
 function drawMeeting(box,m){
     box.innerHTML="";
     const day=DEC.istDay();
@@ -182,6 +192,7 @@ function drawMeeting(box,m){
       else sr.append(document.createTextNode("સ્ત્રોત નથી, ચકાસો"));
       const b=el("button","md-copy","📋 Copy");b.type="button";b.onclick=()=>copyText(cardText(it,i),b);
       row.append(sr,b);c.append(row);
+      if(window.AIBAR)c.append(briefBox(it,i));
       c.append(decisionBox(it,()=>drawMeeting(box,m)));
       grid.append(c);
     });
