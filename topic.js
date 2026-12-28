@@ -31,10 +31,6 @@ function item(x){
   if(x.summary)c.append(el("div","tp-sum",x.summary));return c;
 }
 function topic(){return tData&&(tData.topics||[])[0];}
-function aiPrompt(t){
-  const by=g=>t.items.filter(i=>i.group===g).slice(0,12).map(i=>"- "+i.source+": "+i.title).join("\n")||"(none yet)";
-  return "You are a senior news editor at a Gujarati digital newsroom. Story being followed: "+t.title+". Below are only public headlines collected so far.\n\nBBC English:\n"+by("bbc")+"\n\nOther world outlets:\n"+by("world")+"\n\nIndian English outlets:\n"+by("india")+"\n\nGujarati outlets:\n"+by("gujarati")+"\n\nWrite in Gujarati. Give 4 short items: (1) what BBC English is stressing that others are not, (2) what Gujarati outlets have not covered yet, (3) one explainer angle for Gujarati readers (India, Gujarati diaspora in the US, oil or trade impact) only if the headlines support it, (4) what to verify before we publish. Use only the headlines above; never invent facts, numbers or quotes. Mark anything unconfirmed as unconfirmed.";
-}
 function renderT(){
   const page=$("page");page.innerHTML="";
   $("hint").textContent="A developing world story: what BBC English and other world outlets publish, and how Gujarati and Indian outlets in our feeds cover it.";
@@ -42,14 +38,12 @@ function renderT(){
   if(!tData){page.append(el("p",null,"Loading..."));return;}
   const t=topic();if(!t){page.append(el("p",null,"No story is being followed right now."));return;}
   const root=el("div","tp"),by={};COLS.forEach(c=>by[c[0]]=t.items.filter(i=>i.group===c[0]));
-  root.append(el("h2",null,"🌎 "+(t.title_gu||t.title)),el("p","tp-sub",t.title+" · followed until "+ist(t.end)+(t.active?"":" (tracking finished, showing what was saved)")+" · updated "+ist(tData.generated)));
+  root.append(el("h2",null,"US-Cuba: "+t.title),el("p","tp-sub",t.title+" · followed until "+ist(t.end)+(t.active?"":" (tracking finished, showing what was saved)")+" · updated "+ist(tData.generated)));
   const tiles=el("div","tp-tiles");COLS.forEach(c=>{const d=el("div","tp-tile");d.style.setProperty("--tc",c[2]);d.append(el("div","k",c[1]),el("div","n",String(by[c[0]].length)));tiles.append(d);});root.append(tiles);
   const bad=(t.feeds||[]).filter(f=>!f.ok);
   if(!t.items.length)root.append(el("div","tp-note","Nothing matched yet. Some outlets may not have published, or their feeds may be down. See the feed list at the bottom."));
   else if(!by.bbc.length)root.append(el("div","tp-note","BBC English has no story on this in the feeds we read so far. That can be real, or the BBC feed may be missing it. Check the BBC site before you decide."));
   if(by.bbc.length&&!by.gujarati.length)root.append(el("div","tp-note","BBC English has this, but none of our Gujarati outlets do yet: an open lane for a Gujarati version."));
-  const ai=window.AIBAR&&t.items.length?AIBAR.make(()=>aiPrompt(t),"Cuba angles",{key:"tp:"+t.id,plan:true,btn:"✨ Gujarati angles and gaps",compact:true}):null;
-  if(ai)root.append(ai);
   COLS.forEach(c=>{const col=el("section","tp-col");col.style.setProperty("--tc",c[2]);col.append(el("h3",null,c[1]+" ("+by[c[0]].length+")"));
     if(!by[c[0]].length)col.append(el("div","small","Nothing yet."));by[c[0]].forEach(x=>col.append(item(x)));root.append(col);});
   const d=el("details","tp-feeds");d.append(el("summary",null,"Which feeds were read"+(bad.length?" ("+bad.length+" not working)":"")));
@@ -58,10 +52,10 @@ function renderT(){
   d.append(ul);root.append(d);page.append(root);
 }
 const nav=document.querySelector("nav.views"),btn=document.createElement("button");
-btn.className="view";btn.setAttribute("role","tab");btn.id="v-topic";btn.setAttribute("aria-selected","false");btn.textContent="🌎 Cuba tracker";btn.hidden=true;
+btn.className="view";btn.setAttribute("role","tab");btn.id="v-topic";btn.setAttribute("aria-selected","false");btn.textContent="US-Cuba";btn.hidden=true;
 nav.appendChild(btn);viewBtns.topic=btn;btn.onclick=()=>{state.view="topic";tData=null;render();};
 fetch("topic.json?t="+Date.now(),{cache:"no-store"}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{
-  const t=(j.topics||[])[0];if(t){btn.hidden=false;btn.textContent="🌎 "+(t.title_gu||t.title);}
+  const t=(j.topics||[])[0];if(t){btn.hidden=false;btn.textContent="US-Cuba";}
 }).catch(()=>{tGone=true;});
 function load(){
   if(tData||tLoading)return;tLoading=true;
