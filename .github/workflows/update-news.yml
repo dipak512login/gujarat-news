@@ -70,6 +70,17 @@ jobs:
         if: steps.stagecheck.outputs.has == '1'
         continue-on-error: true
         run: python build_stage.py
+      - name: Publish to the private site (never stops the live site)
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Private site: skipped (Cloudflare secrets not set)"; exit 0
+          fi
+          npx --yes wrangler@4 pages deploy site --project-name gujarat-news-desk --branch main --commit-dirty=true
+          echo "Private site: published to gujarat-news-desk.pages.dev"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
