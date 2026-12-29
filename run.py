@@ -377,13 +377,6 @@ try:                                                              # ask search e
 except Exception as e:
     print("robots.txt not written:", type(e).__name__)
 
-try:                                                              # the login screen file must be published next to index.html
-    import shutil
-    os.makedirs("site", exist_ok=True)
-    shutil.copy("gate.js", "site/gate.js")
-except Exception as e:
-    print("gate.js not copied:", type(e).__name__)
-
 def build_gap_step():
     import gap
     gap.build_gap()
