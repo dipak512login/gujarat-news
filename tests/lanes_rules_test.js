@@ -36,6 +36,13 @@ const cases=[
  ["national no link","RBI keeps repo rate unchanged, says governor","national","consider",true],
  ["Delhi fire w/ deaths>=10","Fire at Delhi factory kills 12","national","consider",null],
  ["cricket","India beat Australia in thrilling T20 match","national","never"],
+ ["Morbi family reunion (Akila)","મોરબીમાં મૈત્રી, મંથન અને સંગીતનો ત્રિવેણી સંગમ: 'પારિવારિક મિલન અને અમૃત મંથન'માં છલકાયો વિચારોનો વૈભવ","gujarat","never"],
+ ["Morbi dance competition","મોરબીમાં ચિલ્ડ્રન ડેવલપમેન્ટ ફાઉન્ડેશન દ્વારા યોજાઈ ઓપન ગુજરાત ડાન્સ કોમ્પીટીશન","gujarat","never"],
+ ["Morbi bar honour","મોરબી બાર એસોસિએશનના પ્રમુખનું પરશુરામધામ ખાતે દ્વારા સન્માન.","gujarat","never"],
+ ["Mann ki Baat Anand","આણંદમાં 'મન કી બાત'નો 141મો એપિસોડ સાંભળ્યો: ગુજરાત ભાજપ પ્રદેશ પ્રમુખ અજયભાઈ બ્રહ્મભટ્ટ સહિત ભાજપના આગેવાન","gujarat","never"],
+ ["Junagadh IG inspection","જૂનાગઢમાં રેલવે આઇજી પોલીસ - ટ્રેનનુ ચેકીંગ કર્યુ: અસ્વચ્છતા મુદ્દે પોલીસ કર્મીને ખખડાવ્યા","gujarat","never"],
+ ["PM Samman Nidhi still service","પીએમ કિસાન સન્માન નિધિનો નવો હપ્તો ગુજરાતના ખેડૂતોને મળશે","gujarat","push"],
+ ["Kashmir family stuck","ત્રણ દિવસથી કાશ્મીરમાં ફસાયો વડોદરાનો પરિવાર, ભારે હિમવર્ષા વચ્ચે હાલત બની કફોડી","gujarat","consider"],
  ["bank fraud arrests (routine)","Cyber fraud gang held in Surat for duping 20 people","gujarat","never"],
 ];
 let bad=0;

@@ -35,6 +35,10 @@ const RITUAL=rx("pays? (?:tribute|homage)|tributes?|paid (?:tribute|homage)|homa
  "શ્રદ્ધાંજલિ|પુષ્પાંજલિ|પુષ્પાંજલી|જન્મજયંતી|જન્મ જયંતી|પુણ્યતિથિ|હારતોરા|શુભેચ્છા|ભાવાંજલિ");
 const PR=rx("(?:school|college|university|institute)[^.|]{0,60}(?:festival|annual day|annual function|fest|celebrat\\w+)|(?:festival|fest) of [a-z ]+|annual day|annual function|inaugurat\\w*|foundation stone|bhoomi ?pujan|bhumi ?pujan|shilanyas|expos?|trade fairs?|exhibition (?:begins|opens|inaugurated)|award ceremony|awards? night|felicitat\\w+|launch(?:es|ed)? (?:of )?(?:new )?(?:product|model|brand|collection|store|showroom)|(?:opens?|opened|launch(?:es|ed)?|unveil(?:s|ed)?|inaugurat\\w*) (?:its |a |an |the |new )*(?:\\d+[- ](?:room|key|bed|seater)\\s+)?(?:\\w+ ){0,3}(?:hotel|resort|restaurant|cafe|store|showroom|outlet|branch|mall|franchise|clinic|salon)|\\d+[- ](?:room|key) (?:hotel|resort)|(?:opens?|opened|launch(?:es|ed)?) [^.|]{0,25}\\d+[- ](?:room|key)|(?:hotel|resort|restaurant|store|showroom|branch)s? (?:opens|opened|launched|inaugurated)|brand ambassador|ribbon|unveil(?:s|ed)? (?:statue|logo)|grand opening",
  "લોકાર્પણ|ખાતમુહૂર્ત|શિલાન્યાસ|ભૂમિપૂજન|ઉદ્ઘાટન|એક્સ્પો|એક્સપો|પ્રદર્શનનો પ્રારંભ|વાર્ષિકોત્સવ|વાર્ષિક દિન|સન્માન સમારોહ|એવોર્ડ સમારોહ|ઇન્ટરનેશનલ સ્કૂલ|શાળામાં[^.|]{0,40}(?:મહોત્સવ|ઉજવણી)|(?:સ્કૂલ|શાળા|કોલેજ)[^.|]{0,40}ફેસ્ટિવલ|બ્રાન્ડ એમ્બેસેડર|શોરૂમ ઓપનિંગ|પ્રોડક્ટ લોન્ચ|નવી કાર લોન્ચ");
+const LOCALEV=rx("(?:honou?red|felicitated|felicitation|dance competition|quiz competition|mann ki baat|satsang|bhajan sandhya|lok ?dayro)",
+ "સન્માન(?!\\s*નિધિ)|સન્માનિત|સન્માનીત|સ્નેહ ?મિલન|પારિવારિક મિલન|મન કી બાત|મનકી બાત|સત્સંગ|ભજન સંધ્યા|લોકડાયરો|શોભાયાત્રા|કોમ્પીટીશન|કોમ્પિટિશન|(?:સ્પર્ધા|કાર્યક્રમ|સમારોહ|મહોત્સવ|શિબિર|સેમિનાર|વર્કશોપ|મિલન)[^.|]{0,40}(?:યોજાય|યોજાઈ|યોજાયો|યોજાયું|આયોજન)|(?:યોજાય|યોજાઈ|યોજાયો|યોજાયું|આયોજન)[^.|]{0,40}(?:સ્પર્ધા|કાર્યક્રમ|સમારોહ|મહોત્સવ|શિબિર|સેમિનાર|વર્કશોપ|મિલન)");
+const INSPECT=rx("inspection|inspects|inspected|surprise check",
+ "નિરીક્ષણ|ઇન્સ્પેક્શન|ઈન્સ્પેક્શન|ચેકીંગ કર્યું|ચેકિંગ કર્યું|ખખડાવ્યા");
 const CONSEQ=rx("jobs?|recruit\\w*|vacanc\\w+|hiring|employment|water supply|bus service|flights?|train|metro|hospital|beds|scholarship|subsid\\w+|compensation|relief|prices?|fares?",
  "નોકરી|ભરતી|રોજગાર|પાણી પુરવઠો|બસ સેવા|ફ્લાઇટ|ટ્રેન|મેટ્રો|હોસ્પિટલ|સ્કોલરશિપ|સહાય|વળતર|ભાવ|ભાડું");
 const DISTANT=rx("fires?|blaze|gutted|quakes?|earthquakes?|tremors?|landslides?|avalanches?|cloudburst|bus accident|road accident|collision|blasts?|explosions?|floods?|flash floods?|stampede|boat capsize|derail\\w*|house ?boats?|cylinder blast",
@@ -72,6 +76,8 @@ const RULES=[
  {id:"crime2",lane:"consider",flag:"sensitive",t:c=>CRIME.test(c.text)&&ESCAL.test(c.text),gu:"ગુનો પણ મોટો/સંસ્થાકીય પાસું: વરિષ્ઠ સંપાદકની ચકાસણી સાથે",en:"Crime with scale or an institutional angle: senior-editor check first"},
  {id:"crime",lane:"never",t:c=>CRIME.test(c.text),gu:"રોજિંદો ગુનો: મોટા પાયે નહીં, સંસ્થાકીય ખામી કે ચુકાદો નથી",en:"Routine crime: no scale, institutional failure or court angle"},
  {id:"court",lane:"push",t:c=>c.guj&&COURT.test(c.text),gu:"કોર્ટનો આદેશ જેની અસર ગુજરાત પર છે",en:"Court order that affects Gujarat"},
+ {id:"localev",lane:"never",t:c=>LOCALEV.test(c.text)&&!ESCAL.test(c.text)&&c.deaths<1,gu:"સ્થાનિક કાર્યક્રમ/સન્માન/સ્પર્ધા: જાહેર અસર નથી",en:"Local event, honour or competition: no public consequence"},
+ {id:"inspect",lane:"never",t:c=>INSPECT.test(c.text)&&!ESCAL.test(c.text)&&c.deaths<1,gu:"સામાન્ય નિરીક્ષણ/ચેકિંગ: પરિણામ કે નિર્ણય નથી",en:"Routine inspection or check: no outcome or decision"},
  {id:"service",lane:"push",t:c=>c.guj&&SERVICE.test(c.text),gu:"ગુજરાતના લોકો માટે સીધી અસર: નોકરી/સેવા/યોજના/ભાવ. એક જ આઉટલેટ હોય તો પણ આપણે લઈ શકીએ",en:"Direct consequence for people in Gujarat (jobs, services, schemes, prices). One outlet is enough"},
  {id:"weather",lane:"push",t:c=>c.guj&&WEATHER.test(c.text),gu:"હવામાન/ખેતી: ગુજરાતના જિલ્લાઓ માટે ચેતવણી કે ભાવ",en:"Weather/farming alert or price for Gujarat districts"},
  {id:"govt",lane:"push",t:c=>c.guj&&GOVT.test(c.text),gu:"સરકારનો નિર્ણય/પરિણામ જે ગુજરાતને અસર કરે",en:"Government decision or result that affects Gujarat"},
@@ -103,7 +109,9 @@ function classify(o,opt){
   if(hit.flag)flags.push(hit.flag);
   if(hit.lane!=="never"&&SENSITIVE.test(text)&&flags.indexOf("sensitive")<0)flags.push("sensitive");
   if((o.sources||[]).some(s=>/^bbc/i.test(String(s))))flags.push("bbc");
-  return {lane:hit.lane,low:!!hit.low,rule:hit.id,gu:hit.gu,en:hit.en,flags:flags};
+  const nsrc=new Set((o.sources||[]).map(String)).size;
+  const lowFlag=!!hit.low||(hit.id==="plain"&&nsrc<=1);                   /* a Gujarat story with no stated consequence and one outlet sinks below the others */
+  return {lane:hit.lane,low:lowFlag,rule:hit.id,gu:hit.gu,en:hit.en,flags:flags};
 }
 
 /* ---------- checks for a curated item: headline vs source, category vs source, age ---------- */
