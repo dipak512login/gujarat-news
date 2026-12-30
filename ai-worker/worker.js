@@ -1,7 +1,7 @@
 // Free AI helper for the newsroom dashboard. Runs on Cloudflare Workers (free plan).
 // It keeps the API key secret, only answers our website, and only accepts our own kinds of editing prompts.
 // If Google's model is busy ("high demand") it waits a moment, retries, then tries the next free model.
-const ALLOWED_ORIGINS = ["https://dipak512login.github.io"];
+const ALLOWED_ORIGINS = ["https://gujarat-news-desk.pages.dev", "https://dipak512login.github.io"];
 const PROMPT_STARTS = ["You are a senior sub-editor at a Gujarati", "You are a social media editor at a Gujarati", "You are a senior news editor at a Gujarati"];
 const FORMAT = "\n\nOUTPUT FORMAT (overrides any format above): reply with ONLY a JSON array, no markdown, no extra words. Each item is an object {\"text\": \"the rewritten version\", \"why\": \"one short line on what you changed\"}.";
 const FORMAT_PLAN = "\n\nOUTPUT FORMAT (overrides any format above): reply with ONLY a JSON array, no markdown, no extra words. Each item is one section of the plan: {\"title\": \"section name\", \"text\": \"the content; put each point on its own line starting with '- '\"}.";
