@@ -111,14 +111,14 @@
   {"name": "Yahoo: Gujarat women", "section": "angles", "lang": "en", "engine": "yahoo", "search": "Gujarat women ground report", "angle_filter": true},
   {"name": "Yahoo: Gujarat explained", "section": "angles", "lang": "en", "engine": "yahoo", "search": "Gujarat explained OR analysis", "angle_filter": true},
   {"name": "Yahoo: Gujarat villages", "section": "angles", "lang": "en", "engine": "yahoo", "search": "Gujarat villagers OR farmers story", "angle_filter": true},
-{"name": "News18 Gujarati", "section": "gujarat", "lang": "gu", "url": "https://gujarati.news18.com/commonfeeds/v1/guj/rss/latest.xml"},
+{"name": "News18 Gujarati", "section": "gujarat", "lang": "gu", "url": "https://gujarati.news18.com/commonfeeds/v1/guj/rss/latest.xml", "enabled": false},
 {"name": "I Am Gujarat", "section": "gujarat", "lang": "gu", "url": "https://www.iamgujarat.com/sitemap/rssfeed.xml"},
 {"name": "Vibes Of India", "section": "gujarat", "lang": "en", "url": "https://www.vibesofindia.com/feed/"},
-{"name": "Maktoob Media", "section": "national", "lang": "en", "url": "https://maktoobmedia.com/feed"},
+{"name": "Maktoob Media", "section": "national", "lang": "en", "url": "https://maktoobmedia.com/feed", "enabled": false},
 {"name": "The Wire", "section": "national", "lang": "en", "url": "https://feeds.thewire.in/home.xml"},
 {"name": "RBI", "section": "govt", "lang": "en", "url": "https://www.rbi.org.in/pressreleases_rss.xml", "all_india": true},
-{"name": "SEBI", "section": "govt", "lang": "en", "url": "https://www.sebi.gov.in/sebirss.xml", "all_india": true},
-{"name": "Google News: PIB Gujarat", "section": "govt", "lang": "en", "search": "site:pib.gov.in Gujarat when:2d", "local": true},
+{"name": "SEBI", "section": "govt", "lang": "en", "url": "https://www.sebi.gov.in/sebirss.xml", "all_india": true, "enabled": false},
+{"name": "Google News: PIB Gujarat", "section": "govt", "lang": "en", "search": "site:pib.gov.in Gujarat when:2d"},
 {"name": "Google News: CMO Gujarat", "section": "govt", "lang": "en", "search": "site:cmogujarat.gov.in when:2d", "local": true},
 {"name": "Google News: Gujarat Information", "section": "govt", "lang": "en", "search": "site:gujaratindia.gov.in when:2d", "local": true}
 ]

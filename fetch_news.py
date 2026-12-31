@@ -961,6 +961,10 @@ def main():
             if not source:
                 source = source_from_link(link) if eng in ("bing", "yahoo") else feed["name"]
             source = domain_name(it.get("source_url", "")) or canon(source)     # the outlet's own web address is the most reliable name
+            title = title.lstrip("-–| ").strip()
+            if not title or norm_name(title) == norm_name(source):
+                count(skipped, "empty headline")        # e.g. a government page whose headline is only the site name
+                continue
             if blocked_source(source, link, it.get("source_url", "")):
                 count(skipped, "social media and aggregators")
                 continue

@@ -44,7 +44,7 @@ class EndToEnd(unittest.TestCase):
         data = {"x1": [it("Gujarat signs MoU worth 500 crore with Tata in Dholera", "Divya Bhaskar", "http://a/1"),
                        it("Gujarat signs MoU worth 500 crore with Tata in Dholera", "Jamawat", "http://a/2"),
                        it("Three killed in Rajkot road accident", "Sandesh", "http://a/3")],
-                "x2": [it("RBI cancels licence of a Gujarat cooperative bank", "RBI", "http://r/1")],
+                "x2": [it("- RBI", "RBI", "http://r/2"), it("RBI cancels licence of a Gujarat cooperative bank", "RBI", "http://r/1")],
                 "x3": [it("Parliament passes new bill", "Times of India", "http://t/1")]}
         old = (F.fetch, F.add_summaries, F.build_explainers, F.trends_cached, F.save_summary_cache, F.load_summary_cache, os.getcwd(), sys.modules.get("youtube_news"))
         F.fetch = lambda feed: (feed, data[feed["url"]], None)
@@ -72,7 +72,14 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(acc["section"], "gujarat")
         rbi = [c for c in news["clusters"] if "RBI" in c["title"]][0]
         self.assertEqual(rbi["section"], "govt")
+        self.assertFalse([c for c in news["clusters"] if c["title"].strip("-– ").strip() in ("", "RBI")])
         self.assertEqual([c for c in news["clusters"] if "Parliament" in c["title"]][0]["section"], "national")
 
 if __name__ == "__main__":
     unittest.main()
+
+class Titles(unittest.TestCase):
+    def test_empty_title_dropped(self):
+        os.chdir(ROOT)
+        F.GOVT.clear(); F.GOVT.update(F.load_govt())
+        self.assertEqual(F.norm_name("- CMO Gujarat".lstrip("-–| ")), F.norm_name("CMO Gujarat"))
