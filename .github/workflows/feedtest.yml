@@ -1,0 +1,12 @@
+name: feed-test
+on:
+  push:
+    branches: [feedtest]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 feedtest/diag.py
