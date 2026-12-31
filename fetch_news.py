@@ -11,9 +11,9 @@ from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 
 IST = timezone(timedelta(hours=5, minutes=30))
-MAX_AGE_HOURS = {"gujarat": 24, "national": 24, "business": 36, "angles": 24 * 30}   # older stories are dropped
-MAX_ITEMS = {"gujarat": 700, "national": 300, "business": 200, "angles": 220}
-MAX_CLUSTERS = {"gujarat": 300, "national": 200, "business": 120}
+MAX_AGE_HOURS = {"gujarat": 24, "national": 24, "business": 36, "govt": 36, "angles": 24 * 30}   # older stories are dropped
+MAX_ITEMS = {"gujarat": 700, "national": 300, "business": 200, "govt": 250, "angles": 220}
+MAX_CLUSTERS = {"gujarat": 300, "national": 200, "business": 120, "govt": 150}
 UA = "Mozilla/5.0 (compatible; GujaratNewsDashboard/3.0)"
 GN_LANG = {"en": "hl=en-IN&gl=IN&ceid=IN:en", "gu": "hl=gu&gl=IN&ceid=IN:gu"}
 GAPS = {"google": 0.8, "bing": 1.0, "yahoo": 1.0}
@@ -30,6 +30,8 @@ EXPLAINER_CACHE = "cache/explainers.json"
 EXPLAINER_REFRESH_MINUTES = 90
 EXPLAINER_MODEL = os.environ.get("EXPLAINER_MODEL", "claude-sonnet-5-5")
 TRUSTED = set()
+GOVT_FILE = "govt_sources.json"          # government sources: always kept, and shown in the Govt tab
+GOVT = set()
 RUNCACHE = "runcache"                    # remembered between runs by the workflow
 SUMMARY_CACHE_FILE = RUNCACHE + "/summaries.json"
 TRENDS_CACHE_FILE = RUNCACHE + "/trends.json"
@@ -119,8 +121,26 @@ def load_trusted():
         return set()
     return {norm_name(n) for n in data.get("trusted", []) if str(n).strip()}
 
+def load_govt():
+    try:
+        data = json.load(open(GOVT_FILE, encoding="utf-8"))
+    except Exception:
+        return set()
+    return {norm_name(n) for n in data.get("names", []) if str(n).strip()}
+
+def is_govt_source(name):
+    return norm_name(name) in GOVT
+
 def is_trusted(name):
-    return (not TRUSTED) or norm_name(name) in TRUSTED
+    return (not TRUSTED) or norm_name(name) in TRUSTED or is_govt_source(name)
+
+# Government announcements: MoUs, launches, approvals, transfers. They are kept (in the Govt tab), not thrown away.
+GOVT_RE = re.compile(r"\b(mous?|inks?|signs? (?:an? )?(?:mou|pact|agreement)|memorandum|pact with|policy (?:launched|unveiled|approved|announced)|launch(?:es|ed)? (?:scheme|policy|portal|yojana|campaign)|cabinet (?:approves|decision|nod|clears)|approves? (?:policy|scheme|proposal)|flag(?:s|ged)? off|inaugurat\w+|foundation stone|bhoomi ?pujan|e-?lokarpan|lokarpan|tenure (?:extended|extension)|extension of tenure|appoint(?:s|ed)? (?:new|as)|transfers? of (?:ias|ips|gas)|reshuffle|upgraded to|incentives?|subsid(?:y|ies)|allots?|sanction(?:s|ed)? (?:rs|₹)|crore (?:project|sanctioned|allocated)|invites? applications|notification issued|guidelines issued)\b|એમઓયુ|સમજૂતી કરાર|નીતિ જાહેર|લોકાર્પણ|ખાતમુહૂર્ત|બદલીના હુકમ|ફ્લેગ ઓફ", re.I)
+GOVT_HARD = re.compile(r"\b(dead|death|dies|died|killed|arrest\w*|accused|fir|probe|scam|fraud|collapse\w*|protest\w*|stir|agitation|court|high court|hc |sc |petition|allegation\w*|alleges?|congress (?:slams|attacks|alleges)|opposition|accident|fire|flood|tragedy|clash\w*)\b|મોત|ધરપકડ|વિરોધ|આક્ષેપ|કોર્ટ|હાઈકોર્ટ|અકસ્માત", re.I)
+
+def is_govt_announcement(title, summary=""):
+    text = title + " " + (summary or "")
+    return bool(GOVT_RE.search(text)) and not GOVT_HARD.search(title)
 
 def gujarat_relevant(title, summary, lang, feed):
     """A Gujarat-section story must be about Gujarat: a Gujarat place in the headline or summary (unless the feed itself is Gujarat-only)."""
@@ -147,7 +167,9 @@ CANON = [("દિવ્ય ભાસ્કર", "Divya Bhaskar"), ("ગુજર
          ("mongabay", "Mongabay India"), ("down to earth", "Down To Earth"), ("indiaspend", "IndiaSpend"), ("better india", "The Better India"),
          ("frontline", "Frontline"), ("bbc", "BBC"), ("firstpost", "Firstpost"), ("news minute", "The News Minute"), ("newslaundry", "Newslaundry"),
          ("people's archive", "People's Archive of Rural India")]
-DOMAINS = [("gujarati.indianexpress.com", "Indian Express Gujarati"), ("gujarati.news18.com", "News18 Gujarati"), ("gujarati.abplive.com", "ABP Asmita"),
+DOMAINS = [("maktoobmedia.com", "Maktoob Media"), ("vibesofindia.com", "Vibes Of India"), ("iamgujarat.com", "I Am Gujarat"), ("cmogujarat.gov.in", "CMO Gujarat"),
+           ("gujaratindia.gov.in", "Gujarat Government"), ("rbi.org.in", "RBI"), ("sebi.gov.in", "SEBI"), ("phulchhab.com", "Phulchhab"), ("kutchmitradaily.com", "Kutch Mitra"),
+           ("bombaysamachar.com", "Mumbai Samachar"), ("mumbaisamachar.com", "Mumbai Samachar"), ("gujaratfirst.com", "Gujarat First"), ("gstv.in", "GSTV"), ("etvbharat.com", "ETV Bharat"), ("gujarati.indianexpress.com", "Indian Express Gujarati"), ("gujarati.news18.com", "News18 Gujarati"), ("gujarati.abplive.com", "ABP Asmita"),
            ("sandesh.com", "Sandesh"), ("ahmedabadmirror.com", "Ahmedabad Mirror"), ("ddnews.gov.in", "DD News"), ("pib.gov.in", "PIB"), ("newsonair.gov.in", "All India Radio"),
            ("reuters.com", "Reuters"), ("ptinews.com", "PTI"), ("aninews.in", "ANI"), ("deccanherald.com", "Deccan Herald"), ("outlookindia.com", "Outlook India"),
            ("tribuneindia.com", "The Tribune"), ("telegraphindia.com", "The Telegraph"), ("businesstoday.in", "Business Today"), ("caravanmagazine.in", "The Caravan"),
@@ -896,6 +918,8 @@ def main():
     feeds = feeds + priority_feeds(prios)
     TRUSTED.clear()
     TRUSTED.update(load_trusted())
+    GOVT.clear()
+    GOVT.update(load_govt())
     skipped, untrusted = {}, {}
     count = lambda d, k: d.__setitem__(k, d.get(k, 0) + 1)
     print(f"Trusted list: {len(TRUSTED)} outlets" if TRUSTED else "No trusted list found: all outlets are kept")
@@ -949,9 +973,9 @@ def main():
             lang = detect_lang(title)
             if lang == "hi":
                 continue                                # no Hindi
-            if sec != "gujarat" and lang != "en" and not (sec == "angles" and lang == "gu"):
+            if sec not in ("gujarat", "govt") and lang != "en" and not (sec == "angles" and lang == "gu"):
                 continue
-            if sec == "gujarat" and not gujarat_relevant(title, it["summary"], lang, feed):
+            if sec in ("gujarat", "govt") and not gujarat_relevant(title, it["summary"], lang, feed) and not (sec == "govt" and feed.get("all_india")):
                 count(skipped, "not about Gujarat")
                 continue
             summary = "" if eng == "google" else good_summary(it["summary"], title)
@@ -966,17 +990,23 @@ def main():
                 themes = find_themes(title + " " + it["summary"])
                 region = find_region(title + " " + it["summary"])
             low = title.lower()
+            home = sec
+            if sec == "gujarat" and (is_govt_source(source) or is_govt_announcement(title, it["summary"])):
+                home = "govt"                           # Gujarat government announcements go to the Govt tab, not Top News
+            elif sec == "national" and is_govt_source(source):
+                home = "govt"
             prio = match_priority(title + " " + it["summary"], sec, prios) if sec in ("gujarat", "national", "angles") else []
             rec = {
                 "title": title, "link": link, "source": source, "published": d.isoformat(), "lang": lang, "priority": prio,
                 "cities": [c for c, ws in CITIES.items() if any(w in low or w in title for w in ws)] if sec == "gujarat" else [],
-                "topics": topics, "themes": themes, "section": sec, "summary": summary,
+                "topics": topics, "themes": themes, "section": home, "summary": summary,
             }
             if sec == "angles":
                 rec["types"], rec["region"] = types, region
             key = norm(title)
             if not key:
                 continue
+            bucket = sections[home]
             if key in bucket["seen"]:
                 first = bucket["seen"][key]             # same headline, another outlet: counted, not listed twice
                 if summary and not first["summary"]:
@@ -987,7 +1017,7 @@ def main():
                 bucket["items"].append(rec)
             for rel in it["related"]:                   # other outlets Google lists for the same story
                 rsrc, rtitle = canon(rel["source"]), rel["title"]
-                if (rsrc and rtitle and rsrc != source and sec in ("gujarat", "national") and detect_lang(rtitle) != "hi"
+                if (rsrc and rtitle and rsrc != source and home in ("gujarat", "national", "govt") and detect_lang(rtitle) != "hi"
                         and is_trusted(rsrc) and not blocked_source(rsrc) and not is_sports(rtitle)):
                     bucket["extra"].append({**rec, "title": rtitle, "link": rel["link"], "source": rsrc, "summary": "",
                                             "topics": find_topics(rtitle) if sec == "gujarat" else []})

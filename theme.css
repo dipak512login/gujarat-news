@@ -2,7 +2,7 @@
    To go back to the old newspaper look, delete the line  <link rel="stylesheet" href="theme.css">  that run.py adds, or delete this file. */
 :root{
   --bg:#eef1f8; --panel:#ffffff; --ink:#172033; --muted:#5d667a; --line:#dde3f0; --rule:#dde3f0;
-  --c-guj:#e8590c; --c-nat:#3b5bdb; --c-crime:#e03131; --c-pol:#0c8599; --c-biz:#2f9e44; --c-ang:#7048e8; --c-cap:#e67700;
+  --c-guj:#e8590c; --c-nat:#3b5bdb; --c-crime:#e03131; --c-pol:#0c8599; --c-biz:#2f9e44; --c-govt:#5c6b80; --c-ang:#7048e8; --c-cap:#e67700;
   --shadow:0 1px 2px rgba(23,32,51,.06),0 6px 18px rgba(23,32,51,.07);
   --shadow-up:0 2px 4px rgba(23,32,51,.08),0 12px 26px rgba(23,32,51,.12);
   --radius:14px;
@@ -10,7 +10,7 @@
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#0e1424;--panel:#172033;--ink:#edf1fb;--muted:#9aa6c0;--line:#27324b;--rule:#27324b;
-    --c-guj:#ff922b;--c-nat:#748ffc;--c-crime:#ff8787;--c-pol:#3bc9db;--c-biz:#69db7c;--c-ang:#b197fc;--c-cap:#ffa94d;
+    --c-guj:#ff922b;--c-nat:#748ffc;--c-crime:#ff8787;--c-pol:#3bc9db;--c-biz:#69db7c;--c-govt:#aab8cc;--c-ang:#b197fc;--c-cap:#ffa94d;
     --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25);--shadow-up:0 2px 4px rgba(0,0,0,.35),0 12px 26px rgba(0,0,0,.35)}
 }
 body{background:var(--bg);background-image:radial-gradient(1200px 380px at 10% -80px,color-mix(in srgb,var(--sec) 14%,transparent),transparent 70%)}
