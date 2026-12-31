@@ -227,6 +227,7 @@ function prepare(clusters){
   const keep=[],hidden=[];
   merged.forEach(c=>{
     const L=classify({title:c.title,text:c.items.map(i=>i.title).join(" . ")+" . "+(c.summary||""),section:c.section,cities:c.cities,sources:c.items.map(i=>i.source)});
+    if(c.section==="govt"&&L.lane==="never"){L.lane="hold";L.low=true;}   /* the Govt tab keeps every announcement; nothing is hidden there */
     c._lane=L;
     if(L.lane==="never")hidden.push({title:c.title,lane:L,section:c.section,outlets:c.items.length});else keep.push(c);
   });
