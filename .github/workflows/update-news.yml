@@ -2,7 +2,7 @@ name: Update Gujarat news
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "17,47 * * * *"
   workflow_dispatch:
     inputs:
       capsule:
