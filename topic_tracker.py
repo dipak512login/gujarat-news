@@ -133,9 +133,9 @@ def merge(history, new):
             seen[k] = x
     return sorted(seen.values(), key=lambda x: x["published"], reverse=True)
 
-def build_topic(now=None, fetcher=fetch, config=CONFIG, out_path="site/topic.json"):
+def build_topic(now=None, fetcher=fetch):
     now = now or datetime.now(IST)
-    cfg = json.load(open(config, encoding="utf-8"))
+    cfg = json.load(open(CONFIG, encoding="utf-8"))
     try:
         news = json.load(open("site/news.json", encoding="utf-8"))
     except Exception:
@@ -161,7 +161,7 @@ def build_topic(now=None, fetcher=fetch, config=CONFIG, out_path="site/topic.jso
         json.dump(items, open(path, "w", encoding="utf-8"), ensure_ascii=False)
         out["topics"].append({"id": t["id"], "title": t["title"], "title_gu": t.get("title_gu", ""), "start": t["start"], "end": end.isoformat(timespec="minutes"),
                               "active": active, "items": items, "feeds": status})
-    json.dump(out, open(out_path, "w", encoding="utf-8"), ensure_ascii=False)
+    json.dump(out, open("site/topic.json", "w", encoding="utf-8"), ensure_ascii=False)
     print("topic tracker:", [(x["id"], len(x["items"])) for x in out["topics"]])
 
 if __name__ == "__main__":
