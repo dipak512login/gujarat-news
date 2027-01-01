@@ -392,12 +392,16 @@ def build_meeting_step():
     import meeting
     meeting.build_meeting()
 
+def build_ai_top_step():
+    import ai_top
+    ai_top.build_ai_top()
+
 if __name__ == "__main__":
     add_extra_feeds()
     import angles_filter
     angles_filter.install(F)
     F.main()
-    for step in (enrich_capsules, build_events, build_discover_step, build_gap_step, build_desk_step, build_meeting_step, patch_page):               # extras after the main update; they can never stop the news
+    for step in (enrich_capsules, build_events, build_discover_step, build_gap_step, build_desk_step, build_meeting_step, build_ai_top_step, patch_page):               # extras after the main update; they can never stop the news
         try:
             step()
         except Exception as e:

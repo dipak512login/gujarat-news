@@ -60,10 +60,25 @@ const WEATHER=rx("cold wave|heat ?wave|cyclone|unseasonal rain|rain alert|red al
 const DIASPORA=rx("visa|immigration|h-?1b|green card|tariff|remittance|deport\\w*|gujaratis? (?:abroad|in (?:us|usa|canada|uk|australia))",
  "વિઝા|ઇમિગ્રેશન|ડિપોર્ટ|ગ્રીન કાર્ડ|ટેરિફ|વિદેશમાં ગુજરાતી");
 
+const FILLER=rx("horoscope|rashifal|zodiac|happy new year|new year(?:'s)? (?:party|celebrations?|eve|wishes|resolutions?)|welcomes? 20\\d\\d",
+ "રાશિફળ|ભવિષ્યવાણી|જન્માક્ષર|નવા વર્ષની ઉજવણી|ન્યૂ યર સેલિબ્રેશન|હેપ્પી ન્યૂ યર|ઉમળકાભેર 20\\d\\d|20\\d\\dને આવકાર");
+const CHANGES=rx("(?:from|starting|effective|beginning) (?:today|tomorrow|midnight|january 1|1 january|jan\\.? 1|1st)|changes? (?:from|starting|effective) today|new rules? (?:from|come|take|kick)|(?:comes?|come|coming|takes?|taking) (?:into )?(?:force|effect)|from today[^.|]{0,40}(?:rules?|changes?|prices?|fares?|charges?)|what changes",
+ "આજથી|1 જાન્યુઆરીથી|નવા નિયમ|ફેરફારો? થઈ રહ્યા|ફેરફાર લાગુ|લાગુ થશે|લાગુ થયા|અમલમાં");
+const EVERGREEN=rx("how to apply|step[- ]by[- ]step|documents? required|eligibility criteria|everything you need to know|home remedies|tips (?:to|for)|know the process|benefits of",
+ "જાણો (?:અરજીની|કેવી રીતે|પ્રક્રિયા|પાત્રતા|યોજના|સંપૂર્ણ)|અરજીની રીત|અરજી પ્રક્રિયા|જરૂરી દસ્તાવેજો|ઘરેલુ ઉપાય|ફાયદા");
+const CHANGEW=rx("deadline|last date|extended|hike|cut|increase|decrease|raised|lowered|announced|declared|released|notified|new rate|from (?:today|tomorrow)|begins?|starts?|ends?",
+ "છેલ્લી તારીખ|મુદત|વધારો|ઘટાડો|જાહેર કર્યું|જાહેર થયું|જાહેર થયા|શરૂ થ|આજથી|નવા દર|લંબાવ");
+const ABROAD=rx("indians? (?:missing|killed|dead|stranded|trapped|held|detained|among|crew)|indian (?:sailors?|crew|nationals?|students?)|sailors?|crew members?|hormuz|oil tanker|crude(?: oil)? prices?|oil prices?|fuel prices?",
+ "ભારતીયો?[^.|]{0,30}(?:ગુમ|મોત|ફસાયા|અટવાયા|નાવિક)|નાવિક|હોર્મુઝ|ઓઈલ ટેન્કર|ઓઇલ ટેન્કર|ક્રૂડ ઓઈલ|ક્રૂડના ભાવ");
+const POLIT=rx("chief minister|\\bcm\\b|cabinet|assembly|election|by-?poll|\\bbjp\\b|congress|\\baap\\b|minister|mla|\\bmp\\b|sarpanch|local body|municipal",
+ "મુખ્યમંત્રી|કેબિનેટ|વિધાનસભા|ચૂંટણી|પેટાચૂંટણી|ભાજપ|કોંગ્રેસ|આમ આદમી|મંત્રી|ધારાસભ્ય|સાંસદ|પાલિકા|પંચાયત");
+
 /* A rule: id, lane, test(ctx), reason in Gujarati, reason in English. First match wins. */
 const RULES=[
  {id:"sports",lane:"never",t:c=>SPORTS.test(c.text),gu:"રમત/એસ્પોર્ટ્સ: સમાચાર ફીડમાં નહીં (સંપાદક જાતે ઉમેરી શકે)",en:"Sports/esports: not in news feeds (an editor can add one by hand)"},
  {id:"private",lane:"never",t:c=>PRIVATE.test(c.text),gu:"અંગત જીવનની ઘટના: જાહેર અસર નથી",en:"Private-life item: no public consequence"},
+ {id:"filler",lane:"never",t:c=>FILLER.test(c.text)&&c.deaths<1,gu:"કૅલેન્ડર/રાશિફળ/ઉજવણીનું ભરણું: સમાચાર નથી",en:"Calendar filler (horoscope, New Year celebration): not news"},
+ {id:"changes",lane:"push",t:c=>CHANGES.test(c.text)&&!PR.test(c.text)&&!SPORTS.test(c.text),gu:"આજથી શું બદલાય છે: લોકોના જીવનને સીધી અસર કરતા નવા નિયમ/ફેરફાર",en:"What changes today: new rules or changes that affect people directly"},
  {id:"mou",lane:"hold",t:c=>MOU.test(c.text),gu:"MoU/સમિટ: નોકરી-રોકાણ સાચાં સાબિત થાય ત્યાં સુધી PR. પહેલાં ચકાસો",en:"MoU/summit: PR until the jobs and investment are verified"},
  {id:"visit",lane:"consider",t:c=>VIP.test(c.text)&&VISIT.test(c.text),gu:"VIP મુલાકાત: નિર્ણય કે અસર આવે ત્યારે જ આગળ વધારો",en:"VIP visit: push only when it brings a decision or consequence for Gujarat"},
  {id:"cyber",lane:"consider",t:c=>CYBER.test(c.text)&&CYBER_WHO.test(c.text),gu:"સાયબર ઘટના: ગ્રાહકે શું કરવું તે સર્વિસ એંગલ અને તાજી ચકાસણી સાથે જ લો",en:"Cyber incident: only as a service story (what customers should do) with fresh checks"},
@@ -71,6 +86,7 @@ const RULES=[
  {id:"ritual",lane:"consider",low:true,t:c=>RITUAL.test(c.text),gu:"નિયમિત વિધિ/શ્રદ્ધાંજલિ: બધા આઉટલેટ્સનું એકસરખું, અમારું ઉમેરણ નથી",en:"Routine ritual/tribute: every outlet has the same version, nothing for us to add"},
  {id:"pr",lane:"never",t:c=>PR.test(c.text)&&!CONSEQ.test(c.text),gu:"PR/સમારોહ: જાહેર અસર જણાવી નથી",en:"PR/ceremony: no public consequence stated"},
  {id:"pr2",lane:"hold",t:c=>PR.test(c.text),gu:"સમારોહ છે પણ અસરના શબ્દો છે: અસર સાચી છે કે નહીં ચકાસો",en:"Ceremony, but it mentions a consequence: verify it first"},
+ {id:"abroad",lane:"consider",t:c=>ABROAD.test(c.text),gu:"ભારતીયો/ઓઈલ-ભાવ સાથે જોડાયેલી વિદેશી ઘટના: ગુજરાત-ભારત અસર તપાસો",en:"World event with an Indian or fuel-price link: check the Gujarat/India impact"},
  {id:"distant",lane:"never",t:c=>DISTANT.test(c.text)&&!c.guj&&c.deaths<10,gu:"ગુજરાત સાથે સંબંધ નથી: બીજા રાજ્યની ઘટના",en:"No Gujarat link: an incident elsewhere"},
  {id:"bigdeath",lane:"push",t:c=>c.guj&&c.deaths>=5,gu:"ગુજરાતમાં મોટી ઘટના: ઘણા લોકોનાં મોત",en:"Major incident in Gujarat: several deaths"},
  {id:"crime2",lane:"consider",flag:"sensitive",t:c=>CRIME.test(c.text)&&ESCAL.test(c.text),gu:"ગુનો પણ મોટો/સંસ્થાકીય પાસું: વરિષ્ઠ સંપાદકની ચકાસણી સાથે",en:"Crime with scale or an institutional angle: senior-editor check first"},
@@ -78,6 +94,7 @@ const RULES=[
  {id:"court",lane:"push",t:c=>c.guj&&COURT.test(c.text),gu:"કોર્ટનો આદેશ જેની અસર ગુજરાત પર છે",en:"Court order that affects Gujarat"},
  {id:"localev",lane:"never",t:c=>LOCALEV.test(c.text)&&!ESCAL.test(c.text)&&c.deaths<1,gu:"સ્થાનિક કાર્યક્રમ/સન્માન/સ્પર્ધા: જાહેર અસર નથી",en:"Local event, honour or competition: no public consequence"},
  {id:"inspect",lane:"never",t:c=>INSPECT.test(c.text)&&!ESCAL.test(c.text)&&c.deaths<1,gu:"સામાન્ય નિરીક્ષણ/ચેકિંગ: પરિણામ કે નિર્ણય નથી",en:"Routine inspection or check: no outcome or decision"},
+ {id:"evergreen",lane:"consider",low:true,t:c=>EVERGREEN.test(c.text)&&!CHANGEW.test(c.text)&&c.deaths<1,gu:"સદાબહાર સમજૂતી/કેવી રીતે અરજી કરવી: કંઈ નવું બન્યું નથી, ઓછી પ્રાથમિકતા",en:"Evergreen how-to/explainer: nothing new has happened, low priority"},
  {id:"service",lane:"push",t:c=>c.guj&&SERVICE.test(c.text),gu:"ગુજરાતના લોકો માટે સીધી અસર: નોકરી/સેવા/યોજના/ભાવ. એક જ આઉટલેટ હોય તો પણ આપણે લઈ શકીએ",en:"Direct consequence for people in Gujarat (jobs, services, schemes, prices). One outlet is enough"},
  {id:"weather",lane:"push",t:c=>c.guj&&WEATHER.test(c.text),gu:"હવામાન/ખેતી: ગુજરાતના જિલ્લાઓ માટે ચેતવણી કે ભાવ",en:"Weather/farming alert or price for Gujarat districts"},
  {id:"govt",lane:"push",t:c=>c.guj&&GOVT.test(c.text),gu:"સરકારનો નિર્ણય/પરિણામ જે ગુજરાતને અસર કરે",en:"Government decision or result that affects Gujarat"},
@@ -270,6 +287,19 @@ document.head.appendChild(css);
 
 window.LANES={hasName:t=>GUJ.test(low(t))||VIP.test(low(t))||/\b[A-Z][a-z]{2,}\b[^.|]{0,24}\b[A-Z][a-z]{2,}\b/.test(String(t||"")),itemChecks:itemChecks,ageHours:ageHours,similar:(a,b)=>same(toks(a),toks(b)),classify:classify,prepare:prepare,mergeDuplicates:mergeDuplicates,mergePicks:mergePicks,RANK:RANK,LABEL:LABEL,chip:chip,whyLine:whyLine,hiddenBox:hiddenBox,eventKey:eventKey,RULES:RULES};
 
+/* How big a story is: lane, then deaths, politics, big decisions, what changes today, how many outlets and how fresh. */
+function score(r){
+  const c=r.c,L=c._lane||{lane:"consider"},txt=low([c.title].concat(c.items.map(i=>i.title)).join(" . ")+" . "+(c.summary||""));
+  let v={push:40,consider:15,hold:0,never:-50}[L.lane]||0;
+  if(L.low)v-=22;
+  if(L.rule==="changes")v+=18;else if(L.rule==="bigdeath")v+=12;else if(L.rule==="govt")v+=10;else if(L.rule==="court")v+=8;else if(L.rule==="abroad")v+=6;
+  v+=Math.min(deathsIn(txt),20)*1.5;
+  if(POLIT.test(txt))v+=12;
+  v+=Math.min(new Set(c.items.map(i=>i.source)).size,5)*7;
+  const age=(Date.now()-Math.max.apply(null,c.items.map(i=>new Date(i.published).getTime())))/3600000;
+  v+=age<1?6:age<3?3:0;
+  return v;
+}
 /* ---------- hook into Top News (no change to layout) ---------- */
 function hook(){
   if(typeof window.topRows!=="function"||typeof window.story!=="function"||typeof window.renderTop!=="function"){setTimeout(hook,200);return;}
@@ -280,9 +310,9 @@ function hook(){
     const d2=Object.assign({},d,{clusters:p.clusters});
     const res=oTop(d2,cfg);
     const idx=new Map(res.rows.map((r,i)=>[r,i]));
-    const rows=res.rows.slice(0,res.main).sort((a,b)=>{                       /* priority stories stay first; then Push, Consider, Hold; same order as before inside a lane */
+    const rows=res.rows.slice(0,res.main).sort((a,b)=>{                       /* priority stories stay first; then the newsworthiness score; ties keep the old order */
       const pa=(a.prio&&a.prio.length)?0:1,pb=(b.prio&&b.prio.length)?0:1;
-      return pa-pb||RANK[a.c._lane.lane]-RANK[b.c._lane.lane]||((a.c._lane.low?1:0)-(b.c._lane.low?1:0))||idx.get(a)-idx.get(b);
+      return pa-pb||score(b)-score(a)||idx.get(a)-idx.get(b);
     }).concat(res.rows.slice(res.main));
     rows.forEach(r=>{r.lane=r.c._lane;});
     return {rows:rows,main:res.main,prio:res.prio};

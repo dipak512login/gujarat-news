@@ -44,6 +44,13 @@ const cases=[
  ["PM Samman Nidhi still service","પીએમ કિસાન સન્માન નિધિનો નવો હપ્તો ગુજરાતના ખેડૂતોને મળશે","gujarat","push"],
  ["Kashmir family stuck","ત્રણ દિવસથી કાશ્મીરમાં ફસાયો વડોદરાનો પરિવાર, ભારે હિમવર્ષા વચ્ચે હાલત બની કફોડી","gujarat","consider"],
  ["bank fraud arrests (routine)","Cyber fraud gang held in Surat for duping 20 people","gujarat","never"],
+ ["Ganga Swarupa how-to","Ganga Swarupa Yojana : વિધવા મહિલાઓને દર મહિને મળે છે ₹1,250ની આજીવન સહાય! જાણો અરજીની રીત","gujarat","consider",true],
+ ["4 changes from today (Gujarati)","આજે, એટલે કે 1 જાન્યુઆરી 2027થી 4 મોટા ફેરફારો થઈ રહ્યા છે: ઓનલાઈન શોપિંગ, લોન રિકવરી, બેંક","national","push"],
+ ["new rules from today","New rules from January 1: banks, airlines and e-commerce see big changes","national","push"],
+ ["Hormuz sailors","Tension rises again in Hormuz: oil tanker attacked, 3 sailors including 2 Indians missing","national","consider"],
+ ["horoscope","કુંભ રાશિ વાર્ષિક રાશિફળ 2027: પરિવર્તન, પ્રગતિ અને પ્રમોશનના યોગ","gujarat","never"],
+ ["New Year welcome filler","અમદાવાદ સહિત ગુજરાતમાં ઉમળકાભેર 2027ને આવકાર: CG રોડ પર લોકોનો ભારે જમાવડો","gujarat","never"],
+ ["scheme with deadline still push","Gujarat extends last date to apply for scholarship scheme till January 15","gujarat","push"],
 ];
 let bad=0;
 for(const [label,title,sec,exp,low] of cases){
