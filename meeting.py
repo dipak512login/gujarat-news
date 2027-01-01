@@ -170,13 +170,13 @@ def build_prompt(cands, trends, yt, disc, now, trim=0):
             + "\n\nViewer questions from comments (ideas only, not facts):\n" + ("\n".join(q) or "(none)"))
 
 # ---------------- the AI helper ----------------
-def ask_worker(prompt):
+def ask_worker(prompt, plan=True):
     url = load_json("ai_config.json", {}).get("worker_url")
     if not url:
         raise RuntimeError("no AI helper address in ai_config.json")
     last = ""
     for attempt in range(3):
-        req = Request(url, data=json.dumps({"prompt": prompt, "mode": "plan"}).encode("utf-8"),
+        req = Request(url, data=json.dumps({"prompt": prompt, **({"mode": "plan"} if plan else {})}).encode("utf-8"),
                       headers={"Content-Type": "application/json", "Origin": ORIGIN, "User-Agent": UA})
         try:
             with urlopen(req, timeout=150) as r:

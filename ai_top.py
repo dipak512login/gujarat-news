@@ -41,7 +41,7 @@ RULES = """Choose the 10 stories that should lead the Gujarat home page right no
 What belongs at the top: big incidents with deaths or large public impact in Gujarat; politics and big government decisions; what changes from today (new rules, prices, deadlines that affect many people); court orders that affect Gujarat; major public-service stories; a world event only if Indians or Gujarat are directly affected.
 What must NOT be at the top: ceremonies, inaugurations, MoU or policy announcements with no stated public effect; routine crime; evergreen how-to or explainer stories (how to apply, benefits of a scheme); horoscopes, celebration or New Year filler; local honours and competitions; private-life items; trivia reported by one outlet.
 More outlets reporting a story is a useful signal but not decisive. Use only the headlines given. Do not add facts."""
-OUT = """Reply with JSON only, no other text: {"picks":[{"c":"S4","why":"<=14 words in Gujarati, why this deserves its place"}, ...]} with exactly 10 picks, best first, each code used once."""
+OUT = """Reply with a JSON array of exactly 10 items, best first, each story code used once. For each item, "text" is only the story code (for example "S4") and "why" is at most 14 words in Gujarati saying why it deserves its place."""
 
 def build_prompt(cands, now, trim=0):
     cs = cands[:len(cands) - trim] if trim else cands
@@ -53,26 +53,25 @@ def build_prompt(cands, now, trim=0):
 
 def parse_picks(text, cands):
     t = re.sub(r"^```(?:json)?\s*|\s*```$", "", (text or "").strip())
-    tries = [t]
-    m = re.search(r"\{.*\}", t, re.S)
-    if m:
-        tries.append(m.group())
     data = None
-    for cand in tries:
+    for cand in (t, (re.search(r"\[.*\]", t, re.S) or re.search(r"\{.*\}", t, re.S) or [None])[0]):
+        if not cand:
+            continue
         try:
             data = json.loads(cand)
             break
         except Exception:
             pass
-    picks = data.get("picks", []) if isinstance(data, dict) else []
+    if isinstance(data, dict):
+        data = data.get("picks") or data.get("items") or []
     out, seen = [], set()
-    for p in picks if isinstance(picks, list) else []:
+    for p in data if isinstance(data, list) else []:
         if not isinstance(p, dict):
             continue
-        m = re.search(r"\d+", str(p.get("c", "")))
+        m = re.search(r"\bS(\d+)\b", str(p.get("text") or p.get("c") or p.get("title") or ""), re.I)
         if not m:
             continue
-        i = int(m.group()) - 1
+        i = int(m.group(1)) - 1
         if i < 0 or i >= len(cands) or i in seen:
             continue
         seen.add(i)
@@ -89,7 +88,7 @@ def due(now, existing, manual):
 
 def build_ai_top(now=None, ask=None):
     import meeting
-    ask = ask or meeting.ask_worker
+    ask = ask or (lambda p: meeting.ask_worker(p, plan=False))
     now = now or F.datetime.now(F.IST)
     existing = load_json(CACHE, None)
     os.makedirs("site", exist_ok=True)
@@ -113,7 +112,7 @@ def build_ai_top(now=None, ask=None):
     res = ask(prompt)
     picks = parse_picks(res.get("result", ""), cands)
     if len(picks) < 6:
-        print("AI top: the AI gave only", len(picks), "usable picks; keeping the earlier list")
+        print("AI top: the AI gave only", len(picks), "usable picks; keeping the earlier list. Reply started:", str(res.get("result", ""))[:300].replace("\n", " "))
         return
     out = {"at": now.isoformat(), "candidates": len(cands), "items": picks}
     os.makedirs("cache", exist_ok=True)

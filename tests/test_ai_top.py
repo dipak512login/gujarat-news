@@ -27,12 +27,12 @@ class T(unittest.TestCase):
         self.assertLess(len(p), 12000)
     def test_parse(self):
         c = [{"title": f"T{i}"} for i in range(12)]
-        good = json.dumps({"picks": [{"c": "S3", "why": "a"}, {"c": "S1", "why": "b"}, {"c": "S3", "why": "dup"}, {"c": "S99", "why": "bad"}, {"c": "x", "why": "bad"}]})
+        good = json.dumps([{"text": "S3", "why": "a"}, {"text": "S1 | headline", "why": "b"}, {"text": "S3", "why": "dup"}, {"text": "S99", "why": "bad"}, {"text": "x", "why": "bad"}])
         r = ai_top.parse_picks("```json\n" + good + "\n```", c)
         self.assertEqual([x["title"] for x in r], ["T2", "T0"])
         self.assertEqual(ai_top.parse_picks("I cannot do that", c), [])
         self.assertEqual(ai_top.parse_picks('{"picks": "nonsense"}', c), [])
-        self.assertEqual(len(ai_top.parse_picks('noise {"picks":[{"c":"S1","why":"x"}]} noise', c)), 1)
+        self.assertEqual(len(ai_top.parse_picks('noise [{"text":"S1","why":"x"}] noise', c)), 1)
     def run_in_tmp(self, reply, existing=None):
         tmp = tempfile.mkdtemp(); old = os.getcwd()
         try:
@@ -45,7 +45,7 @@ class T(unittest.TestCase):
         finally:
             os.chdir(old); shutil.rmtree(tmp, ignore_errors=True)
     def test_good_reply_saved(self):
-        reply = json.dumps({"picks": [{"c": f"S{i}", "why": "કારણ"} for i in range(1, 11)]})
+        reply = json.dumps([{"text": f"S{i}", "why": "કારણ"} for i in range(1, 11)])
         out = self.run_in_tmp(reply)
         self.assertEqual(len(out["items"]), 10)
     def test_bad_reply_keeps_old(self):
