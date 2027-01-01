@@ -16,6 +16,7 @@
   {"name": "TV9 Gujarati", "section": "gujarat", "lang": "gu", "url": "https://tv9gujarati.com/gujarat/feed", "local": true},
   {"name": "Times of India", "section": "gujarat", "lang": "en", "url": "https://timesofindia.indiatimes.com/rssfeeds/-2128821153.cms", "local": true},
   {"name": "DeshGujarat", "section": "gujarat", "lang": "en", "url": "https://www.deshgujarat.com/feed/", "local": true},
+  {"name": "Indian Express Gujarati", "section": "gujarat", "lang": "gu", "search": "site:gujarati.indianexpress.com when:1d", "local": true},
   {"name": "The Indian Express", "section": "gujarat", "lang": "en", "search": "site:indianexpress.com/article/cities/ahmedabad when:1d", "local": true},
   {"name": "Divya Bhaskar", "section": "gujarat", "lang": "gu", "search": "ગુજરાત site:divyabhaskar.co.in when:1d"},
   {"name": "Gujarat Samachar", "section": "gujarat", "lang": "gu", "search": "ગુજરાત site:gujaratsamachar.com when:1d"},
